@@ -5,6 +5,7 @@ description: Download Partiels for macOS, Windows and Linux, and the Vamp plugin
 
 import { LinkButton, Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
 import LatestRelease from '../../components/LatestRelease.astro';
+import ClaudeExtension from '../../components/ClaudeExtension.astro';
 import PluginBundles from '../../components/PluginBundles.astro';
 import { pluginsDownloadUrl } from '../../lib/github';
 
@@ -69,9 +70,16 @@ Partiels uses Vamp plugins to analyse sounds. A collection of plugins based on a
 
 The <a href={pluginsDownloadUrl('Partiels-Vamp-Plugins-Manuals.zip')}>manuals of the plugins</a> are also available.
 
+## Claude extension
+
+The Claude extension gives the [Claude desktop application](https://claude.ai/download) access to the document open in Partiels via the [MCP server](../manual/#173-mcp-server) of the AI agent. Open the extension file with the Claude desktop application, which shows a window to install or uninstall the extension.
+
+<ClaudeExtension />
+
+You can also open the extension from Partiels: in the settings of the AI agent, click on the button *MCP for the Claude Desktop Application*. The option *MCP Server* must be enabled in the same settings (it is enabled by default). On macOS, Partiels is launched automatically when Claude uses one of its tools.
+
 ## Previous and development versions
 
 <LinkCard title="All releases" description="Previous versions of Partiels with their release notes." href="https://github.com/Ircam-Partiels/Partiels/releases" />
-<LinkCard title="Neuralyzer (beta)" description="Test the AI chat assistant integrated in Partiels and share your feedback." href="https://github.com/orgs/Ircam-Partiels/discussions/348" />
 
 To build Partiels from the source code, please refer to the [repository](https://github.com/Ircam-Partiels/Partiels).
