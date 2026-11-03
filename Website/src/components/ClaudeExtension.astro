@@ -1,0 +1,19 @@
+---
+// The download button of the Claude extension (Partiels.mcpb), displayed if the latest release contains the extension
+// (or if the release cannot be retrieved), otherwise the extension is only available from Partiels
+import { LinkButton } from '@astrojs/starlight/components';
+import { getLatestReleaseAssetUrl, repositoryUrl } from '../lib/github';
+
+const assetUrl = await getLatestReleaseAssetUrl('Partiels.mcpb');
+const downloadUrl = assetUrl === undefined ? `${repositoryUrl}/releases/latest/download/Partiels.mcpb` : assetUrl;
+---
+
+{
+	downloadUrl ? (
+		<LinkButton href={downloadUrl} icon="download">
+			Claude extension (.mcpb)
+		</LinkButton>
+	) : (
+		<p>The extension file will be available with the next release of Partiels.</p>
+	)
+}

@@ -43,14 +43,30 @@ function cached<T>(url: string, useToken: boolean): Promise<T | null> {
 	return cache.get(url) as Promise<T | null>;
 }
 
+export interface ReleaseAsset {
+	name: string;
+	browser_download_url: string;
+}
+
 export interface Release {
 	tag_name: string;
 	html_url: string;
 	published_at: string;
+	assets?: ReleaseAsset[];
 }
 
 export function getLatestRelease(): Promise<Release | null> {
 	return cached<Release>('https://api.github.com/repos/Ircam-Partiels/Partiels/releases/latest', true);
+}
+
+// Gets the download URL of a file of the latest release: undefined if the release cannot be retrieved, null if the
+// release doesn't contain the file (the files added recently are not available until the next release)
+export async function getLatestReleaseAssetUrl(name: string): Promise<string | null | undefined> {
+	const release = await getLatestRelease();
+	if (!release) {
+		return undefined;
+	}
+	return release.assets?.find((asset) => asset.name === name)?.browser_download_url ?? null;
 }
 
 export interface Plugin {
