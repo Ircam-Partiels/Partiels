@@ -108,6 +108,11 @@ void Plugin::to_json(nlohmann::json& j, OutputExtra const& outputExtra)
     j["maxValue"] = outputExtra.maxValue;
     j["isQuantized"] = outputExtra.isQuantized;
     j["quantizeStep"] = outputExtra.quantizeStep;
+    // The value names are only saved if defined to preserve the format of the extra outputs without value names
+    if(!outputExtra.valueNames.empty())
+    {
+        j["valueNames"] = outputExtra.valueNames;
+    }
 }
 
 void Plugin::from_json(nlohmann::json const& j, OutputExtra& outputExtra)
@@ -121,6 +126,7 @@ void Plugin::from_json(nlohmann::json const& j, OutputExtra& outputExtra)
     outputExtra.maxValue = j.value("maxValue", outputExtra.maxValue);
     outputExtra.isQuantized = j.value("isQuantized", outputExtra.isQuantized);
     outputExtra.quantizeStep = j.value("quantizeStep", outputExtra.quantizeStep);
+    outputExtra.valueNames = j.value("valueNames", outputExtra.valueNames);
 }
 
 void Plugin::to_json(nlohmann::json& j, Parameter const& parameter)
@@ -413,6 +419,7 @@ void XmlParser::toXml<Plugin::OutputExtra>(juce::XmlElement& xml, juce::Identifi
     toXml(*child, "maxValue", value.maxValue);
     toXml(*child, "isQuantized", value.isQuantized);
     toXml(*child, "quantizeStep", value.quantizeStep);
+    toXml(*child, "valueNames", value.valueNames);
     xml.addChildElement(child.release());
 }
 
@@ -436,6 +443,8 @@ auto XmlParser::fromXml<Plugin::OutputExtra>(juce::XmlElement const& xml, juce::
     value.maxValue = fromXml(*child, "maxValue", defaultValue.maxValue);
     value.isQuantized = fromXml(*child, "isQuantized", defaultValue.isQuantized);
     value.quantizeStep = fromXml(*child, "quantizeStep", defaultValue.quantizeStep);
+    // The documents created before the support of the value names (IVE 0.0.9) don't define them (the list is empty)
+    value.valueNames = fromXml(*child, "valueNames", defaultValue.valueNames);
     return value;
 }
 

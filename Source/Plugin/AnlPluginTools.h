@@ -35,6 +35,46 @@ namespace Plugin
         //! @return true if the extra output has known extents [0, 1] and is quantized with a step of 1
         bool isToggleExtraOutput(OutputExtra const& output);
 
+        //! @brief Gets if the values of an extra output have names
+        //! @param output The description of the extra output
+        //! @return true if the extra output is quantized and defines value names
+        bool hasExtraValueNames(OutputExtra const& output);
+
+        //! @brief Gets the name of a value of an extra output
+        //! @details The name at index i of the value names of a quantized extra output is the name of the value
+        //! minValue + i * quantizeStep. The values out of the list (or with an empty name) have no name.
+        //! @param output The description of the extra output
+        //! @param value The value
+        //! @return The name of the value if it has one
+        std::optional<juce::String> getExtraValueName(OutputExtra const& output, float value);
+
+        //! @brief Gets the value of an extra output that corresponds to a name
+        //! @param output The description of the extra output
+        //! @param name The name of the value (case insensitive)
+        //! @return The value that corresponds to the name if it exists
+        std::optional<float> getExtraValueFromName(OutputExtra const& output, juce::String const& name);
+
+        //! @brief Converts a value of an extra output to a text
+        //! @param output The description of the extra output
+        //! @param value The value
+        //! @param numDecimals The number of decimals used if the value has no name
+        //! @return The name of the value if it has one, otherwise the value with the unit of the extra output
+        juce::String extraValueToString(OutputExtra const& output, float value, int numDecimals);
+
+        //! @brief Converts a text to a value of an extra output
+        //! @param output The description of the extra output
+        //! @param text The text (a name of a value or a number)
+        //! @return The value whose name matches the text if it exists, otherwise the number of the text
+        float extraValueFromString(OutputExtra const& output, juce::String const& text);
+
+        //! @brief Sets the conversion functions of a number field that represents the values of an extra output
+        //! @details If the values of the extra output have names, the number field displays and accepts the names
+        //! of the values, otherwise the default conversion functions of the number field are restored.
+        //! @param numberField The number field
+        //! @param output The description of the extra output
+        //! @param numDecimals The number of decimals used for the values without name
+        void setExtraValueConversion(NumberField& numberField, OutputExtra const& output, int numDecimals);
+
         //! @brief Creates an instance of a plugin
         //! @details The instance is not initialised. An exception is thrown if the plugin cannot be loaded.
         //! @param key The key of the plugin
