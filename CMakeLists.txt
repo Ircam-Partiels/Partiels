@@ -170,10 +170,11 @@ elseif(MSVC)
 endif()
 
 #### Partiels Application
+set(PARTIELS_BUNDLE_ID fr.ircam.dev.partiels)
 juce_add_gui_app(Partiels
     PRODUCT_NAME                        "Partiels"
     VERSION                             ${PARTIELS_VERSION_STRING}
-    BUNDLE_ID                           fr.ircam.dev.partiels
+    BUNDLE_ID                           ${PARTIELS_BUNDLE_ID}
     COMPANY_COPYRIGHT                   "Copyright 2026 Ircam"
     COMPANY_NAME                        "Ircam"
     COMPANY_WEBSITE                     "https://www.ircam.fr/"
@@ -215,6 +216,7 @@ target_sources(Partiels PRIVATE ${GlobalSources} ${PartielsSources})
 
 target_compile_definitions(Partiels PRIVATE
     APP_DOC_PREFIX="ptl"
+    PARTIELS_BUNDLE_ID="${PARTIELS_BUNDLE_ID}"
     DONT_SET_USING_JUCE_NAMESPACE=1
     JUCE_CATCH_UNHANDLED_EXCEPTIONS=1
     JUCE_DISABLE_JUCE_VERSION_PRINTING=1
@@ -251,6 +253,7 @@ file(GLOB PartielsResourceDataSources
     ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/About.txt
     ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/CP-LOGO-IRCAM-noir.svg
     ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/Pompidou-logo-noir-RS.png
+    ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/icon.png
     )
 juce_add_binary_data(AnlResourceData HEADER_NAME "AnlResourceData.h" NAMESPACE AnlResourceData SOURCES ${PartielsResourceDataSources})
 
@@ -261,6 +264,7 @@ file(GLOB PartielsCursorsDataSources ${PARTIELS_BINARYDATA_DIRECTORY}/Cursors/*.
 juce_add_binary_data(AnlCursorsData HEADER_NAME "AnlCursorsData.h" NAMESPACE AnlCursorsData SOURCES ${PartielsCursorsDataSources})
 
 file(GLOB PartielsNeuralyzerDataSources
+    ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/*.js
     ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/*.json
     ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/*.md
     ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/*.txt
@@ -468,6 +472,13 @@ elseif(UNIX AND NOT APPLE)
     add_dependencies(PartielsPackage Partiels)
 endif()
 
+# The extension of Partiels for the Claude desktop application (independent of the platform)
+add_custom_target(PartielsClaudeExtension
+    COMMAND $<TARGET_FILE:Partiels> --mcpb --output=${CMAKE_CURRENT_BINARY_DIR}/Partiels.mcpb
+    BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/Partiels.mcpb
+    COMMENT "Creating the Claude extension Partiels.mcpb")
+add_dependencies(PartielsClaudeExtension Partiels)
+
 ### Format ###
 find_program(CLANG_FORMAT_EXE "clang-format" HINTS "C:/Program Files/LLVM/bin")
 if(CLANG_FORMAT_EXE)
@@ -578,6 +589,16 @@ add_test(NAME Version COMMAND Partiels --version)
 set_tests_properties(Version PROPERTIES PASS_REGULAR_EXPRESSION "${PARTIELS_BUILD_TAG}")
 
 add_test(NAME Help COMMAND Partiels --help)
+
+add_test(NAME ClaudeExtension COMMAND Partiels --mcpb --output=${TESTS_OUTPUT_DIRECTORY}/Partiels.mcpb)
+
+# Checks the Claude extension and that its MCP relay and the MCP host of Partiels behave the same way
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE)
+    add_test(NAME McpRelay COMMAND ${NODE_EXECUTABLE} ${TESTS_DIRECTORY}/McpRelayTest.js $<TARGET_FILE:Partiels> ${CMAKE_CURRENT_BINARY_DIR}/TestsClaudeExtension)
+else()
+    message(STATUS "Node.js not found: the McpRelay test is disabled")
+endif()
 
 add_test(NAME CleanDirectory COMMAND ${CMAKE_COMMAND} -E remove_directory ${TESTS_OUTPUT_DIRECTORY})
 
