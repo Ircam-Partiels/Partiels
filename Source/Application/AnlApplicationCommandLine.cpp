@@ -331,6 +331,21 @@ Application::CommandLine::CommandLine()
                  std::cout << json.dump(4) << std::endl;
              }
          }});
+    addCommand(
+        {"--mcpb",
+         "--mcpb [options]",
+         "Creates the extension of Partiels for the Claude desktop application (MCP Bundle).\n\t"
+         "--output|-o <outputfile> Defines the path of the output file (required).",
+         "",
+         [](juce::ArgumentList const& args)
+         {
+             auto const outputFile = args.getFileForOption("-o|--output").withFileExtension("mcpb");
+             auto const result = Neuralyzer::Mcp::Server::createClaudeExtension(outputFile);
+             if(result.failed())
+             {
+                 fail(result.getErrorMessage());
+             }
+         }});
 }
 
 Application::CommandLine::~CommandLine()
