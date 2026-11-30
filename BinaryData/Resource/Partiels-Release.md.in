@@ -6,6 +6,7 @@
 - Linux: [Partiels-Linux.tar.gz](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Linux.tar.gz)
 - Manual: [Partiels-Manual.pdf](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Manual.pdf)
 - Patchs: [Partiels-Patchs.zip](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Patchs.zip)
+- Claude Extension: [Partiels.mcpb](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels.mcpb)
 ### Partiels Vamp Plugin Bundles @PARTIELS_VAMP_PLUGINS_TAG@
 @PARTIELS_VAMP_PLUGINS_BUNDLES@
 - Manuals: [Partiels-Vamp-Plugins-Manuals.zip](https://github.com/Ircam-Partiels/Partiels-Vamp-Plugins/releases/download/@PARTIELS_VAMP_PLUGINS_TAG@/Partiels-Vamp-Plugins-Manuals.zip)
