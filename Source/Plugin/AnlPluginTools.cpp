@@ -32,6 +32,93 @@ bool Plugin::Tools::isToggleExtraOutput(OutputExtra const& output)
     return output.hasKnownExtents && isToggleRange(output.minValue, output.maxValue, output.isQuantized, output.quantizeStep);
 }
 
+static float getExtraValueNameStep(Plugin::OutputExtra const& output)
+{
+    return std::abs(output.quantizeStep) > std::numeric_limits<float>::epsilon() ? output.quantizeStep : 1.0f;
+}
+
+bool Plugin::Tools::hasExtraValueNames(OutputExtra const& output)
+{
+    return output.isQuantized && !output.valueNames.empty();
+}
+
+std::optional<juce::String> Plugin::Tools::getExtraValueName(OutputExtra const& output, float value)
+{
+    if(!hasExtraValueNames(output) || !std::isfinite(value))
+    {
+        return {};
+    }
+    auto const step = getExtraValueNameStep(output);
+    auto const position = std::round((value - output.minValue) / step);
+    if(position < 0.0f || position >= static_cast<float>(output.valueNames.size()))
+    {
+        return {};
+    }
+    // The value must correspond to a quantized value
+    static auto constexpr tolerance = 1e-3f;
+    if(std::abs(output.minValue + position * step - value) > std::abs(step) * tolerance)
+    {
+        return {};
+    }
+    auto const& name = output.valueNames.at(static_cast<size_t>(position));
+    if(name.empty())
+    {
+        return {};
+    }
+    return juce::String(name);
+}
+
+std::optional<float> Plugin::Tools::getExtraValueFromName(OutputExtra const& output, juce::String const& name)
+{
+    if(!hasExtraValueNames(output) || name.isEmpty())
+    {
+        return {};
+    }
+    auto const it = std::find_if(output.valueNames.cbegin(), output.valueNames.cend(), [&](auto const& valueName)
+                                 {
+                                     return name.equalsIgnoreCase(juce::String(valueName));
+                                 });
+    if(it == output.valueNames.cend())
+    {
+        return {};
+    }
+    auto const position = static_cast<float>(std::distance(output.valueNames.cbegin(), it));
+    return output.minValue + position * getExtraValueNameStep(output);
+}
+
+juce::String Plugin::Tools::extraValueToString(OutputExtra const& output, float value, int numDecimals)
+{
+    auto const name = getExtraValueName(output, value);
+    if(name.has_value())
+    {
+        return name.value();
+    }
+    return Format::valueToString(value, numDecimals) + juce::String(output.unit);
+}
+
+float Plugin::Tools::extraValueFromString(OutputExtra const& output, juce::String const& text)
+{
+    auto const trimmedText = text.trim();
+    return getExtraValueFromName(output, trimmedText).value_or(trimmedText.getFloatValue());
+}
+
+void Plugin::Tools::setExtraValueConversion(NumberField& numberField, OutputExtra const& output, int numDecimals)
+{
+    if(!hasExtraValueNames(output))
+    {
+        numberField.setConversionFunctions(nullptr, nullptr);
+        return;
+    }
+    numberField.setConversionFunctions([=](double value)
+                                       {
+                                           return extraValueToString(output, static_cast<float>(value), numDecimals);
+                                       },
+                                       [=](juce::String const& text)
+                                       {
+                                           return static_cast<double>(extraValueFromString(output, text));
+                                       });
+}
+
 juce::String Plugin::Tools::getParameterTooltip(Parameter const& parameter)
 {
     auto tooltip = juce::String(parameter.description);
@@ -340,5 +427,119 @@ void Plugin::InputProperty::setInputs(juce::StringPairArray const& availableInpu
         entry.setSelectedId(mInputIds.indexOf(inputCopy.getReference(0)) + 2, juce::NotificationType::dontSendNotification);
     }
 }
+
+class ExtraValueNamesUnitTest
+: public juce::UnitTest
+{
+public:
+    ExtraValueNamesUnitTest()
+    : juce::UnitTest("ExtraValueNames", "Plugin")
+    {
+    }
+
+    ~ExtraValueNamesUnitTest() override = default;
+
+    void runTest() override
+    {
+        Plugin::OutputExtra program;
+        program.identifier = "program";
+        program.name = "Program";
+        program.description = "The General MIDI program";
+        program.hasKnownExtents = true;
+        program.minValue = -1.0f;
+        program.maxValue = 128.0f;
+        program.isQuantized = true;
+        program.quantizeStep = 1.0f;
+        program.valueNames = {"Unknown", "Acoustic Grand Piano", "", "Electric Grand Piano"};
+
+        Plugin::OutputExtra confidence;
+        confidence.identifier = "confidence";
+        confidence.name = "Confidence";
+        confidence.unit = "dB";
+        confidence.hasKnownExtents = true;
+        confidence.minValue = 0.0f;
+        confidence.maxValue = 1.0f;
+
+        beginTest("names");
+        {
+            expect(Plugin::Tools::hasExtraValueNames(program));
+            expect(!Plugin::Tools::hasExtraValueNames(confidence));
+            expect(Plugin::Tools::getExtraValueName(program, -1.0f) == juce::String("Unknown"));
+            expect(Plugin::Tools::getExtraValueName(program, 0.0f) == juce::String("Acoustic Grand Piano"));
+            expect(Plugin::Tools::getExtraValueName(program, 2.0f) == juce::String("Electric Grand Piano"));
+            // Empty names, values out of the list and values that are not quantized have no name
+            expect(!Plugin::Tools::getExtraValueName(program, 1.0f).has_value());
+            expect(!Plugin::Tools::getExtraValueName(program, -2.0f).has_value());
+            expect(!Plugin::Tools::getExtraValueName(program, 3.0f).has_value());
+            expect(!Plugin::Tools::getExtraValueName(program, 0.5f).has_value());
+            expect(!Plugin::Tools::getExtraValueName(confidence, 0.0f).has_value());
+            auto notQuantized = program;
+            notQuantized.isQuantized = false;
+            expect(!Plugin::Tools::getExtraValueName(notQuantized, 0.0f).has_value());
+        }
+
+        beginTest("values");
+        {
+            expectWithinAbsoluteError(Plugin::Tools::getExtraValueFromName(program, "acoustic grand piano").value_or(-10.0f), 0.0f, 1e-6f);
+            expectWithinAbsoluteError(Plugin::Tools::getExtraValueFromName(program, "Electric Grand Piano").value_or(-10.0f), 2.0f, 1e-6f);
+            expect(!Plugin::Tools::getExtraValueFromName(program, "Violin").has_value());
+            expect(!Plugin::Tools::getExtraValueFromName(confidence, "Unknown").has_value());
+        }
+
+        beginTest("strings");
+        {
+            expectEquals(Plugin::Tools::extraValueToString(program, 0.0f, 4), juce::String("Acoustic Grand Piano"));
+            expectEquals(Plugin::Tools::extraValueToString(program, 40.0f, 4), juce::String("40"));
+            expectEquals(Plugin::Tools::extraValueToString(confidence, 0.25f, 4), juce::String("0.25dB"));
+            expectWithinAbsoluteError(Plugin::Tools::extraValueFromString(program, " Unknown "), -1.0f, 1e-6f);
+            expectWithinAbsoluteError(Plugin::Tools::extraValueFromString(program, "40"), 40.0f, 1e-6f);
+            expectWithinAbsoluteError(Plugin::Tools::extraValueFromString(confidence, "0.5dB"), 0.5f, 1e-6f);
+        }
+
+        Plugin::Description description;
+        description.name = "Transcription";
+        description.extraOutputs = {program, confidence};
+
+        beginTest("xml");
+        {
+            juce::XmlElement xml("root");
+            XmlParser::toXml(xml, "description", description);
+            auto const restored = XmlParser::fromXml(xml, "description", Plugin::Description{});
+            expect(restored == description);
+            expect(restored.extraOutputs.size() == 2_z && restored.extraOutputs.front().valueNames == program.valueNames);
+
+            // The documents created before the support of the value names don't define them
+            std::function<void(juce::XmlElement&)> removeValueNames = [&](juce::XmlElement& element)
+            {
+                element.deleteAllChildElementsWithTagName("valueNames");
+                for(auto* child : element.getChildIterator())
+                {
+                    removeValueNames(*child);
+                }
+            };
+            removeValueNames(xml);
+            auto const legacy = XmlParser::fromXml(xml, "description", Plugin::Description{});
+            expect(legacy.extraOutputs.size() == 2_z && legacy.extraOutputs.front().valueNames.empty());
+            expect(legacy.extraOutputs.front().identifier == program.identifier);
+            expect(legacy.extraOutputs.back() == confidence);
+        }
+
+        beginTest("json");
+        {
+            nlohmann::json json = description;
+            expect(json.at("extraOutputs").at(0_z).contains("valueNames"));
+            // The value names are not saved if not defined
+            expect(!json.at("extraOutputs").at(1_z).contains("valueNames"));
+            auto const restored = json.get<Plugin::Description>();
+            expect(restored == description);
+
+            json.at("extraOutputs").at(0_z).erase("valueNames");
+            auto const legacy = json.get<Plugin::Description>();
+            expect(legacy.extraOutputs.size() == 2_z && legacy.extraOutputs.front().valueNames.empty());
+        }
+    }
+};
+
+static ExtraValueNamesUnitTest extraValueNamesUnitTest;
 
 ANALYSE_FILE_END
