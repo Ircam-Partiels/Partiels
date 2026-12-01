@@ -1,4 +1,5 @@
 #include "AnlTrackResultCell.h"
+#include "../../Plugin/AnlPluginTools.h"
 #include "../AnlTrackTools.h"
 
 ANALYSE_FILE_BEGIN
@@ -611,6 +612,8 @@ void Track::Result::CellExtra::update()
         mNumberField.setNumDecimalsDisplayed(4);
         auto const& outputs = mAccessor.getAttr<AttrType::description>().extraOutputs;
         mNumberField.setTextValueSuffix(mExtraIndex < outputs.size() ? outputs.at(mExtraIndex).unit : "");
+        // The values of an extra output with value names are displayed and edited with their names
+        Plugin::Tools::setExtraValueConversion(mNumberField, mExtraIndex < outputs.size() ? outputs.at(mExtraIndex) : Plugin::OutputExtra{}, 4);
         if(mExtraIndex < outputs.size() && outputs.at(mExtraIndex).hasKnownExtents)
         {
             auto const range = Tools::getExtraRange(mAccessor, mExtraIndex);
