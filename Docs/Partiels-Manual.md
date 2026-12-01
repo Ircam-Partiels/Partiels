@@ -876,7 +876,7 @@ The value range of point and column results can be adapted to optimize the graph
 <img src="Images/section-track-properties.9-v1.3.2.png" width="196"/>
 </p>
 
-- Extra Output Threshold: Some plugins support additional outputs. For these plugins, it is possible to define a threshold below which results are not displayed. If the values of the extra output are quantized, the threshold follows the same quantization step. If the extra output can only be 0 or 1, the threshold is displayed as a toggle button: when enabled, only the results whose extra value is 1 are displayed. These thresholds can also be managed collectively at the group level via the [group properties](#10-group-properties) window when multiple tracks share the same extra output names.
+- Extra Output Threshold: Some plugins support additional outputs. For these plugins, it is possible to define a threshold below which results are not displayed. If the values of the extra output are quantized, the threshold follows the same quantization step. If the extra output can only be 0 or 1, the threshold is displayed as a toggle button: when enabled, only the results whose extra value is 1 are displayed. If the plugin defines names for the quantized values of the extra output (e.g. the instruments of General MIDI programs), the threshold is displayed with the name of its value, and the names are also used to display the extra values in the tooltips and in the results table (the exported files keep the numeric values, the names being available in the extra description of the JSON format). These thresholds can also be managed collectively at the group level via the [group properties](#10-group-properties) window when multiple tracks share the same extra output names.
 
 #### 9.2.4. Visibility 
 
