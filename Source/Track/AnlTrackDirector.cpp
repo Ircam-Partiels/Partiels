@@ -1278,7 +1278,14 @@ void Track::Director::sanitizeExtraOutputs(NotificationType const notification)
                 {
                     auto const value = std::get<3>(elemData).at(i);
                     auto& extraOutput = extraOutputs[i];
-                    if(std::exchange(extraOutput.hasKnownExtents, true))
+                    // The minimum value of an extra output with value names is preserved because it defines the
+                    // values that correspond to the names
+                    if(Plugin::Tools::hasExtraValueNames(extraOutput))
+                    {
+                        auto const hadKnownExtents = std::exchange(extraOutput.hasKnownExtents, true);
+                        extraOutput.maxValue = std::max(hadKnownExtents ? extraOutput.maxValue : extraOutput.minValue, value);
+                    }
+                    else if(std::exchange(extraOutput.hasKnownExtents, true))
                     {
                         extraOutput.minValue = std::min(extraOutput.minValue, value);
                         extraOutput.maxValue = std::max(extraOutput.maxValue, value);

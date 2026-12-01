@@ -1,4 +1,5 @@
 #include "AnlTrackResultTable.h"
+#include "../../Plugin/AnlPluginTools.h"
 #include "../AnlTrackTools.h"
 #include "AnlTrackResultCell.h"
 
@@ -491,7 +492,7 @@ void Track::Result::Table::paintCell(juce::Graphics& g, int row, int columnId, i
             auto const& extraOutputs = mAccessor.getAttr<AttrType::description>().extraOutputs;
             if(index < extraOutputs.size())
             {
-                drawText(Format::valueToString(extra.at(index), 4) + extraOutputs.at(index).unit);
+                drawText(Plugin::Tools::extraValueToString(extraOutputs.at(index), extra.at(index), 4));
             }
             else
             {

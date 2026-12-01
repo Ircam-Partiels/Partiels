@@ -741,6 +741,7 @@ void Track::PropertyGraphicalSection::updateExtraThresholdProperties()
             juce::Range<double> const sliderRange{static_cast<double>(start), static_cast<double>(std::max(end, start + std::numeric_limits<float>::epsilon() * 100.0f))};
             slider->entry.setRange(sliderRange, step);
             slider->numberField.setRange(sliderRange, step, juce::NotificationType::dontSendNotification);
+            Plugin::Tools::setExtraValueConversion(slider->numberField, output, slider->numberField.getNumDecimalsDisplayed());
         }
     }
 }

@@ -119,7 +119,7 @@ namespace Track
                 {
                     auto const& extraOutput = extraOutputs.at(index);
                     auto const name = extraOutput.name.empty() ? juce::translate("Extra IDX").replace("IDX", juce::String(index + 1_z)) : juce::String(extraOutput.name);
-                    lines.add(name + ": " + Format::valueToString(extraValues.at(index), 4) + extraOutput.unit);
+                    lines.add(name + ": " + Plugin::Tools::extraValueToString(extraOutput, extraValues.at(index), 4));
                 }
                 else
                 {
