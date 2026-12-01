@@ -1168,6 +1168,7 @@ void Group::PropertyGraphicalsSection::updateExtraThresholds()
             propertySlider->entry.setRange(range, step);
             propertySlider->entry.setDoubleClickReturnValue(true, range.getStart());
             propertySlider->numberField.setRange(range, step, juce::NotificationType::dontSendNotification);
+            Plugin::Tools::setExtraValueConversion(propertySlider->numberField, output, propertySlider->numberField.getNumDecimalsDisplayed());
         }
 
         juce::StringArray trackNames;
