@@ -44,7 +44,7 @@ Document::Exporter::Options::Format Document::Exporter::Options::fromFileDescrip
         case Track::FileDescription::Format::csv:
             return Format::csv;
         case Track::FileDescription::Format::lab:
-            return Format::csv; // LAB uses CSV format but this allows more options when exporting
+            return Format::lab;
         case Track::FileDescription::Format::json:
             return Format::json;
         case Track::FileDescription::Format::cue:
