@@ -13,6 +13,7 @@
 - Fix: Fix the names of binaries when creating beta versions
 - Fix: Fix the property panels that block other windows on macOS
 - Imp: Display the extra thresholds as toggle buttons when the extra outputs can only be 0 or 1
+- Add: Display the names of the values of the extra outputs defined by the plugins (IVE 0.0.9), e.g. the instruments of General MIDI programs
 
 v2.5.2
 
