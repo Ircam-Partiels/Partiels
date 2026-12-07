@@ -328,9 +328,10 @@ void Application::Instance::shutdown()
     MiscDebug("Application", "Begin...");
     if(mCommandLine != nullptr)
     {
+        // The command line is deleted first so the analysis threads are stopped before the logger is deleted
+        mCommandLine.reset();
         juce::Logger::setCurrentLogger(nullptr);
         mLogger.reset();
-        mCommandLine.reset();
         return;
     }
 
