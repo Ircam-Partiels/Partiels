@@ -1,0 +1,38 @@
+name: CI Retry
+
+# Re-runs the CI when a macOS job never got a GitHub-hosted runner: the job is cancelled before any step
+# with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts".
+# A workflow cannot re-run itself while it is in progress, so this workflow is triggered once the CI completes.
+# Workflows triggered by workflow_run only run from the default branch.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  Retry:
+    runs-on: ubuntu-latest
+    # Limits the number of attempts in case the runners stay unavailable.
+    if: ${{ (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled') && github.event.workflow_run.run_attempt < 3 }}
+    steps:
+    - name: Re-run
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        RUN_ID: ${{ github.event.workflow_run.id }}
+      run: |
+        # macOS jobs of the last attempt that ended without running any step
+        jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select((.conclusion == "cancelled" or .conclusion == "failure") and ((.steps // []) | length) == 0 and any(.labels[]; startswith("macos"))) | .id')
+        for job in $jobs; do
+          # The check run of a job shares its identifier
+          if gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then
+            echo "Job $job did not get a runner, re-running the failed jobs of run $RUN_ID"
+            gh run rerun "$RUN_ID" --failed
+            exit 0
+          fi
+        done
+        echo "No macOS job failed to get a runner"
