@@ -1,11 +1,26 @@
 ---
 import { Card, CardGrid, Icon } from '@astrojs/starlight/components';
 import type { StarlightIcon } from '@astrojs/starlight/types';
-import { getPlugins, pluginsReleaseUrl, pluginsTag } from '../lib/github';
+import { getPlugins, pluginsReleaseUrl, pluginsTag, type Plugin } from '../lib/github';
 
 const distribution = await getPlugins();
 const plugins = distribution?.plugins;
 const minimumPartielsVersion = distribution?.minimumPartielsVersion;
+
+// The plugins are listed by group if the list defines the groups (the plugins without a known group are listed at
+// the end), otherwise in a single list
+interface Section {
+	name?: string;
+	plugins: Plugin[];
+}
+const groupNames = (distribution?.groups ?? []).map((group) => group.name);
+const sections: Section[] =
+	plugins && groupNames.length > 0
+		? [
+				...groupNames.map((name) => ({ name, plugins: plugins.filter((plugin) => plugin.group === name) })),
+				{ name: 'Other', plugins: plugins.filter((plugin) => !plugin.group || !groupNames.includes(plugin.group)) },
+			].filter((section) => section.plugins.length > 0)
+		: [{ plugins: plugins ?? [] }];
 
 interface Download {
 	icon: StarlightIcon;
@@ -34,33 +49,38 @@ function macosInfo(minVersion?: string, architectures?: string[]): string {
 
 {
 	plugins ? (
-		<CardGrid>
-			{plugins.map((plugin) => {
-				const platforms: Download[] = [
-					{ icon: 'apple', label: 'macOS', url: plugin.downloadUrlMacos, info: macosInfo(plugin.minVersionMacos, plugin.architecturesMacos) },
-					{ icon: 'seti:windows', label: 'Windows', url: plugin.downloadUrlWindows, info: '' },
-					{ icon: 'linux', label: 'Linux', url: plugin.downloadUrlLinux, info: '' },
-				];
-				const downloads = platforms.filter((download) => download.url);
-				return (
-					<Card title={plugin.name}>
-						<p>{plugin.libraryDescription}</p>
-						<p>
-							<strong>Analyses:</strong> {plugin.pluginDescription}
-						</p>
-						<ul class="downloads" aria-label={`Download ${plugin.name}`}>
-							{downloads.map(({ icon, label, url, info }) => (
-								<li>
-									<Icon name={icon} size="1.25rem" />
-									<a href={url}>{label}</a>
-									{info && <span class="info">{info}</span>}
-								</li>
-							))}
-						</ul>
-					</Card>
-				);
-			})}
-		</CardGrid>
+		sections.map((section) => (
+			<>
+				{section.name && <h3 id={`group-${section.name.toLowerCase()}`}>{section.name}</h3>}
+				<CardGrid>
+					{section.plugins.map((plugin) => {
+						const platforms: Download[] = [
+							{ icon: 'apple', label: 'macOS', url: plugin.downloadUrlMacos, info: macosInfo(plugin.minVersionMacos, plugin.architecturesMacos) },
+							{ icon: 'seti:windows', label: 'Windows', url: plugin.downloadUrlWindows, info: '' },
+							{ icon: 'linux', label: 'Linux', url: plugin.downloadUrlLinux, info: '' },
+						];
+						const downloads = platforms.filter((download) => download.url);
+						return (
+							<Card title={plugin.name}>
+								<p>{plugin.libraryDescription}</p>
+								<p>
+									<strong>Analyses:</strong> {plugin.pluginDescription}
+								</p>
+								<ul class="downloads" aria-label={`Download ${plugin.name}`}>
+									{downloads.map(({ icon, label, url, info }) => (
+										<li>
+											<Icon name={icon} size="1.25rem" />
+											<a href={url}>{label}</a>
+											{info && <span class="info">{info}</span>}
+										</li>
+									))}
+								</ul>
+							</Card>
+						);
+					})}
+				</CardGrid>
+			</>
+		))
 	) : (
 		<p>
 			The list of plugins is available on the <a href={pluginsReleaseUrl}>release page</a>{' '}

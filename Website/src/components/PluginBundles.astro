@@ -1,0 +1,102 @@
+---
+// The bundle installers of the Partiels Vamp Plugins: one per group of plugins (or a single one with all the plugins
+// for the legacy releases). With the os property, only the installers of this operating system are displayed (e.g.
+// in the tabs of the download page), otherwise a card per bundle displays the installers of all the operating systems.
+import { Card, CardGrid, LinkButton } from '@astrojs/starlight/components';
+import type { StarlightIcon } from '@astrojs/starlight/types';
+import { getPluginBundles, pluginsReleaseUrl, type PluginBundle } from '../lib/github';
+
+interface Props {
+	os?: 'macos' | 'windows' | 'linux';
+}
+
+interface Installer {
+	os: 'macos' | 'windows' | 'linux';
+	icon: StarlightIcon;
+	label: string;
+	extension: string;
+	url?: string;
+}
+
+function installers(bundle: PluginBundle): Installer[] {
+	return [
+		{ os: 'macos', icon: 'apple', label: 'macOS', extension: '.pkg', url: bundle.downloadUrlMacos },
+		{ os: 'windows', icon: 'seti:windows', label: 'Windows', extension: '.exe', url: bundle.downloadUrlWindows },
+		{ os: 'linux', icon: 'linux', label: 'Linux', extension: '.zip', url: bundle.downloadUrlLinux },
+	];
+}
+
+function pluginNames(bundle: PluginBundle): string {
+	return bundle.plugins.map((plugin) => plugin.name).join(', ');
+}
+
+const { os } = Astro.props;
+const bundles = await getPluginBundles();
+---
+
+{
+	!bundles ? (
+		<p>
+			The installers are available on the <a href={pluginsReleaseUrl}>release page</a> of the Partiels Vamp Plugins.
+		</p>
+	) : os ? (
+		<ul class="bundles not-content">
+			{bundles.map((bundle) => {
+				const installer = installers(bundle).find((candidate) => candidate.os === os);
+				return (
+					installer?.url && (
+						<li>
+							<LinkButton href={installer.url} icon="download">
+								{bundle.name} ({installer.extension})
+							</LinkButton>
+							<span class="plugins">{pluginNames(bundle)}</span>
+						</li>
+					)
+				);
+			})}
+		</ul>
+	) : (
+		<CardGrid>
+			{bundles.map((bundle) => (
+				<Card title={bundle.name} icon="rocket">
+					<p>{pluginNames(bundle)}</p>
+					<div class="sl-flex not-content bundle-buttons">
+						{installers(bundle)
+							.filter((installer) => installer.url)
+							.map((installer) => (
+								<LinkButton href={installer.url} icon={installer.icon} iconPlacement="start">
+									{installer.label} ({installer.extension})
+								</LinkButton>
+							))}
+					</div>
+				</Card>
+			))}
+		</CardGrid>
+	)
+}
+
+<style>
+	.bundles {
+		list-style: none;
+		padding: 0;
+	}
+
+	/* The button of each bundle is followed by the names of its plugins */
+	.bundles li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 1rem;
+		margin-block: 0.75rem;
+	}
+
+	/* The link buttons are rendered by Starlight, outside of the scope of this component */
+	.bundles :global(.sl-link-button) {
+		margin: 0;
+	}
+
+	.plugins {
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-sm);
+	}
+</style>
