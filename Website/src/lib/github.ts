@@ -65,10 +65,20 @@ export interface Plugin {
 	downloadUrlMacos?: string;
 	downloadUrlWindows?: string;
 	downloadUrlLinux?: string;
+	group?: string;
+}
+
+// A group of plugins distributed by a bundle installer
+export interface PluginGroup {
+	name: string;
+	downloadUrlMacos?: string;
+	downloadUrlWindows?: string;
+	downloadUrlLinux?: string;
 }
 
 export interface PluginDistribution {
 	minimumPartielsVersion?: string;
+	groups?: PluginGroup[];
 	plugins: Plugin[];
 }
 
@@ -81,4 +91,42 @@ export async function getPlugins(): Promise<PluginDistribution | null> {
 		return { plugins: distribution };
 	}
 	return distribution && Array.isArray(distribution.plugins) ? distribution : null;
+}
+
+// A bundle installer of plugins with the plugins it contains
+export interface PluginBundle {
+	name: string;
+	plugins: Plugin[];
+	downloadUrlMacos?: string;
+	downloadUrlWindows?: string;
+	downloadUrlLinux?: string;
+}
+
+// Gets the bundle installers of the plugins: one per group of plugins if the list defines the groups, otherwise a
+// single bundle installer that contains all the plugins (the legacy releases of the Partiels Vamp Plugins). Returns
+// null if the list of plugins cannot be retrieved.
+export async function getPluginBundles(): Promise<PluginBundle[] | null> {
+	const distribution = await getPlugins();
+	if (!distribution) {
+		return null;
+	}
+	const groups = Array.isArray(distribution.groups) ? distribution.groups : [];
+	if (groups.length === 0) {
+		return [
+			{
+				name: 'All plugins',
+				plugins: distribution.plugins,
+				downloadUrlMacos: pluginsDownloadUrl('Partiels-Vamp-Plugins-MacOS.pkg'),
+				downloadUrlWindows: pluginsDownloadUrl('Partiels-Vamp-Plugins-Windows.exe'),
+				downloadUrlLinux: pluginsDownloadUrl('Partiels-Vamp-Plugins-Linux.zip'),
+			},
+		];
+	}
+	return groups.map((group) => ({
+		name: group.name,
+		plugins: distribution.plugins.filter((plugin) => plugin.group === group.name),
+		downloadUrlMacos: group.downloadUrlMacos,
+		downloadUrlWindows: group.downloadUrlWindows,
+		downloadUrlLinux: group.downloadUrlLinux,
+	}));
 }

@@ -77,6 +77,13 @@ if(NOT PARTIELS_VAMP_PLUGINS_TAG OR PARTIELS_VAMP_PLUGINS_TAG STREQUAL "")
 endif()
 message(STATUS "Partiels Vamp Plugins: " ${PARTIELS_VAMP_PLUGINS_TAG})
 
+# The groups of plugins of this release of the Partiels Vamp Plugins, each one distributed by a bundle installer (see
+# the group property in resource/plugins.json of the Partiels Vamp Plugins): they are linked by the release notes, in
+# the order of the release. An empty list links the single bundle installer of the legacy releases.
+if(NOT DEFINED PARTIELS_VAMP_PLUGINS_GROUPS)
+    set(PARTIELS_VAMP_PLUGINS_GROUPS "Signal;Speech;Music")
+endif()
+
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/version.txt ${PARTIELS_BUILD_TAG})
 
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ChangeLog.txt "v${PARTIELS_BUILD_TAG}")
@@ -106,6 +113,23 @@ endif()
 add_custom_target(PartielsPatchs COMMAND ${CMAKE_COMMAND} -E tar "cfv" "${CMAKE_CURRENT_BINARY_DIR}/Partiels-Patchs.zip" --format=zip "*" WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Patchs/.")
 
 ### Publishing ###
+# The links of the bundle installers of the Partiels Vamp Plugins in the release notes, one line per operating system
+set(PARTIELS_VAMP_PLUGINS_DOWNLOAD_URL "https://github.com/Ircam-Partiels/Partiels-Vamp-Plugins/releases/download/${PARTIELS_VAMP_PLUGINS_TAG}")
+set(PARTIELS_VAMP_PLUGINS_BUNDLES "")
+foreach(PARTIELS_VAMP_PLUGINS_OS_ASSET "MacOS.pkg" "Windows.exe" "Linux.zip")
+    string(REGEX MATCH "^[^.]+" PARTIELS_VAMP_PLUGINS_OS "${PARTIELS_VAMP_PLUGINS_OS_ASSET}")
+    if(PARTIELS_VAMP_PLUGINS_GROUPS)
+        set(PARTIELS_VAMP_PLUGINS_LINKS "")
+        foreach(PARTIELS_VAMP_PLUGINS_GROUP ${PARTIELS_VAMP_PLUGINS_GROUPS})
+            list(APPEND PARTIELS_VAMP_PLUGINS_LINKS "[${PARTIELS_VAMP_PLUGINS_GROUP}](${PARTIELS_VAMP_PLUGINS_DOWNLOAD_URL}/Partiels-Vamp-Plugins-${PARTIELS_VAMP_PLUGINS_GROUP}-${PARTIELS_VAMP_PLUGINS_OS_ASSET})")
+        endforeach()
+        list(JOIN PARTIELS_VAMP_PLUGINS_LINKS ", " PARTIELS_VAMP_PLUGINS_LINKS)
+    else()
+        set(PARTIELS_VAMP_PLUGINS_LINKS "[Partiels-Vamp-Plugins-${PARTIELS_VAMP_PLUGINS_OS_ASSET}](${PARTIELS_VAMP_PLUGINS_DOWNLOAD_URL}/Partiels-Vamp-Plugins-${PARTIELS_VAMP_PLUGINS_OS_ASSET})")
+    endif()
+    list(APPEND PARTIELS_VAMP_PLUGINS_BUNDLES "- ${PARTIELS_VAMP_PLUGINS_OS}: ${PARTIELS_VAMP_PLUGINS_LINKS}")
+endforeach()
+list(JOIN PARTIELS_VAMP_PLUGINS_BUNDLES "\n" PARTIELS_VAMP_PLUGINS_BUNDLES)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/Partiels-Release.md.in ${CMAKE_CURRENT_BINARY_DIR}/Partiels-Release.md @ONLY)
 
 if(PARTIELS_MANUAL_ONLY)

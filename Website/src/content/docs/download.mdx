@@ -5,6 +5,7 @@ description: Download Partiels for macOS, Windows and Linux, and the Vamp plugin
 
 import { LinkButton, Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
 import LatestRelease from '../../components/LatestRelease.astro';
+import PluginBundles from '../../components/PluginBundles.astro';
 import { pluginsDownloadUrl } from '../../lib/github';
 
 Partiels is free software, available for macOS, Windows and Linux.
@@ -52,17 +53,17 @@ At startup, Partiels checks whether a new version has been released and offers t
 
 ## Vamp plugins
 
-Partiels uses Vamp plugins to analyse sounds. A collection of plugins based on audio engines developed at IRCAM and elsewhere is distributed for Partiels. You can install all of them with a single installer, or choose them individually on the [Vamp plugins page](../plugins/).
+Partiels uses Vamp plugins to analyse sounds. A collection of plugins based on audio engines developed at IRCAM and elsewhere is distributed for Partiels. You can install them with the bundle installers below, which group several plugins together, or choose them individually on the [Vamp plugins page](../plugins/).
 
 <Tabs syncKey="os">
 	<TabItem label="macOS" icon="apple">
-		<LinkButton href={pluginsDownloadUrl('Partiels-Vamp-Plugins-MacOS.pkg')} icon="download">All plugins (.pkg)</LinkButton>
+		<PluginBundles os="macos" />
 	</TabItem>
 	<TabItem label="Windows" icon="seti:windows">
-		<LinkButton href={pluginsDownloadUrl('Partiels-Vamp-Plugins-Windows.exe')} icon="download">All plugins (.exe)</LinkButton>
+		<PluginBundles os="windows" />
 	</TabItem>
 	<TabItem label="Linux" icon="linux">
-		<LinkButton href={pluginsDownloadUrl('Partiels-Vamp-Plugins-Linux.zip')} icon="download">All plugins (.zip)</LinkButton>
+		<PluginBundles os="linux" />
 	</TabItem>
 </Tabs>
 

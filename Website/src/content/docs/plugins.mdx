@@ -3,7 +3,7 @@ title: Vamp Plugins
 description: The Vamp plugins developed for Partiels, based on audio engines developed at IRCAM and elsewhere.
 ---
 
-import { Card, LinkButton } from '@astrojs/starlight/components';
+import PluginBundles from '../../components/PluginBundles.astro';
 import PluginList from '../../components/PluginList.astro';
 import { pluginsDownloadUrl } from '../../lib/github';
 
@@ -11,19 +11,13 @@ Partiels uses the [Vamp plugin technology](https://www.vamp-plugins.org/), an au
 
 Alongside Partiels, a wide range of analyses based on audio engines developed at IRCAM and elsewhere are ported to Vamp plugins.
 
-## Full bundle
+## Bundles
 
-<Card title="Install all the plugins at once" icon="rocket">
-	The full bundle contains all the Partiels Vamp plugins in a single installer. This is the easiest way to get all the analyses available in Partiels.
+The bundle installers group several plugins together (for example by kind of analysis). This is the easiest way to get the analyses available in Partiels: each installer lets you choose the plugins to install.
 
-	<div class="sl-flex not-content bundle-buttons">
-		<LinkButton href={pluginsDownloadUrl('Partiels-Vamp-Plugins-MacOS.pkg')} icon="apple" iconPlacement="start">macOS (.pkg)</LinkButton>
-		<LinkButton href={pluginsDownloadUrl('Partiels-Vamp-Plugins-Windows.exe')} icon="seti:windows" iconPlacement="start">Windows (.exe)</LinkButton>
-		<LinkButton href={pluginsDownloadUrl('Partiels-Vamp-Plugins-Linux.zip')} icon="linux" iconPlacement="start">Linux (.zip)</LinkButton>
-	</div>
+<PluginBundles />
 
-	See the [download page](../download/#vamp-plugins) to install Partiels and its plugins. The <a href={pluginsDownloadUrl('Partiels-Vamp-Plugins-Manuals.zip')}>manuals of the plugins</a> are also available.
-</Card>
+See the [download page](../download/#vamp-plugins) to install Partiels and its plugins. The <a href={pluginsDownloadUrl('Partiels-Vamp-Plugins-Manuals.zip')}>manuals of the plugins</a> are also available.
 
 ## Individual plugins
 
