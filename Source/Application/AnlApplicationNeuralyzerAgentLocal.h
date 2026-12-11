@@ -106,11 +106,16 @@ namespace Application
             //! @brief Gets the MTP model file next to a model file (or an empty file).
             static juce::File getMtpForModel(juce::File const& modelFile);
 
+            //! @brief Gets the name of a model from its file name (without the extension and the suffix of a split model).
+            static juce::String getModelName(juce::File const& modelFile);
+
             //! @brief The files and the URLs of a model, its multimodal projector and its optional MTP model.
+            //! @details The model file of a split model is its first file: the other files are downloaded next to it
+            //! from the same remote directory (see getModelBundleFiles()).
             struct ModelBundle
             {
-                juce::URL modelUrl;       //!< The URL of the model
-                juce::File modelFile;     //!< The model file
+                juce::URL modelUrl;       //!< The URL of the model (of the first file of a split model)
+                juce::File modelFile;     //!< The model file (the first file of a split model)
                 juce::URL projectorUrl;   //!< The URL of the multimodal projector
                 juce::File projectorFile; //!< The multimodal projector file
                 juce::URL mtpUrl;         //!< The URL of the MTP model (optional)
@@ -119,6 +124,12 @@ namespace Application
 
             //! @brief Gets the bundles of the models that can be downloaded.
             static std::vector<ModelBundle> getDefaultModelBundles();
+
+            //! @brief Gets the files of a model bundle with their URLs.
+            //! @param bundle The model bundle.
+            //! @return The files of the model (all the files of a split model), the multimodal projector and the
+            //! optional MTP model with their URLs.
+            static std::vector<std::pair<juce::File, juce::URL>> getModelBundleFiles(ModelBundle const& bundle);
 
             //! @brief Downloads the files of a model bundle that are not available locally.
             //! @details Once all the downloads end, the user is notified that the model has been downloaded or that

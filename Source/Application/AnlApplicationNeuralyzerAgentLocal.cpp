@@ -145,8 +145,10 @@ std::set<juce::File> Application::Neuralyzer::AgentLocal::getAvailableModels()
         auto const listedModels = root.findChildFiles(juce::File::TypesOfFileToFind::findFiles, true, "*.gguf");
         for(auto const& model : listedModels)
         {
+            // A split model is only loaded from its first file
             auto const fileName = model.getFileName();
-            if(!fileName.containsIgnoreCase("mmproj") && !fileName.containsIgnoreCase("mtp"))
+            auto const split = EngineLocal::getModelSplit(fileName);
+            if(!fileName.containsIgnoreCase("mmproj") && !fileName.containsIgnoreCase("mtp") && (!split.has_value() || split->index == 0))
             {
                 models.insert(model);
             }
@@ -263,6 +265,28 @@ std::vector<Application::Neuralyzer::AgentLocal::ModelBundle> Application::Neura
     return bundles;
 }
 
+juce::String Application::Neuralyzer::AgentLocal::getModelName(juce::File const& modelFile)
+{
+    auto const split = EngineLocal::getModelSplit(modelFile.getFileName());
+    return split.has_value() ? split->prefix : modelFile.getFileNameWithoutExtension();
+}
+
+std::vector<std::pair<juce::File, juce::URL>> Application::Neuralyzer::AgentLocal::getModelBundleFiles(ModelBundle const& bundle)
+{
+    std::vector<std::pair<juce::File, juce::URL>> files;
+    // The other files of a split model have the same names locally and remotely
+    for(auto const& modelFile : EngineLocal::getModelFiles(bundle.modelFile))
+    {
+        files.emplace_back(modelFile, modelFile == bundle.modelFile ? bundle.modelUrl : bundle.modelUrl.getParentURL().getChildURL(modelFile.getFileName()));
+    }
+    files.emplace_back(bundle.projectorFile, bundle.projectorUrl);
+    if(bundle.mtpFile != juce::File())
+    {
+        files.emplace_back(bundle.mtpFile, bundle.mtpUrl);
+    }
+    return files;
+}
+
 void Application::Neuralyzer::AgentLocal::downloadModelBundle(ModelBundle const& bundle, bool warnIfFailed)
 {
     // The errors are shared by the downloads of the files of the bundle so that the user is notified once all the
@@ -276,9 +300,9 @@ void Application::Neuralyzer::AgentLocal::downloadModelBundle(ModelBundle const&
         }
 
         auto& downloader = Instance::get().getNeuralyzerDownloaderManager();
-        for(auto const& bundleFile : {bundle.modelFile, bundle.projectorFile, bundle.mtpFile})
+        for(auto const& bundleFile : getModelBundleFiles(bundle))
         {
-            if(bundleFile != juce::File() && downloader.isDownloading(bundleFile))
+            if(downloader.isDownloading(bundleFile.first))
             {
                 return;
             }
@@ -290,7 +314,7 @@ void Application::Neuralyzer::AgentLocal::downloadModelBundle(ModelBundle const&
             {
                 auto const options = juce::MessageBoxOptions()
                                          .withIconType(juce::AlertWindow::AlertIconType::WarningIcon)
-                                         .withTitle(juce::translate("Failed to download the model MDLNAME").replace("MDLNAME", bundle.modelFile.getFileNameWithoutExtension()))
+                                         .withTitle(juce::translate("Failed to download the model MDLNAME").replace("MDLNAME", getModelName(bundle.modelFile)))
                                          .withMessage(juce::translate("Some files of the model cannot be downloaded:\nERRSTR\n\nWould you like to retry the download? The download can also be restarted later from the model menu of the agent settings.").replace("ERRSTR", errors->joinIntoString("\n")))
                                          .withButton(juce::translate("Retry"), 1)
                                          .withButton(juce::translate("Close"), 0);
@@ -305,8 +329,14 @@ void Application::Neuralyzer::AgentLocal::downloadModelBundle(ModelBundle const&
             return;
         }
 
-        // Ensure both the model and the projector are available (the download might have been cancelled)
-        if(!bundle.modelFile.existsAsFile() || !bundle.projectorFile.existsAsFile())
+        // Ensure both the model (all the files of a split model) and the projector are available (the download might
+        // have been cancelled)
+        auto const modelFiles = EngineLocal::getModelFiles(bundle.modelFile);
+        auto const hasModel = std::all_of(modelFiles.cbegin(), modelFiles.cend(), [](auto const& file)
+                                          {
+                                              return file.existsAsFile();
+                                          });
+        if(!hasModel || !bundle.projectorFile.existsAsFile())
         {
             return;
         }
@@ -314,7 +344,7 @@ void Application::Neuralyzer::AgentLocal::downloadModelBundle(ModelBundle const&
         auto const options = juce::MessageBoxOptions()
                                  .withIconType(juce::AlertWindow::AlertIconType::InfoIcon)
                                  .withTitle(juce::translate("Model Downloaded"))
-                                 .withMessage(juce::translate("Model MDLNAME and its projector have been downloaded. Would you like to open the agent settings to select the model now?").replace("MDLNAME", bundle.modelFile.getFileNameWithoutExtension()))
+                                 .withMessage(juce::translate("Model MDLNAME and its projector have been downloaded. Would you like to open the agent settings to select the model now?").replace("MDLNAME", getModelName(bundle.modelFile)))
                                  .withButton(juce::translate("Open"), 1)
                                  .withButton(juce::translate("Close"), 0);
         juce::AlertWindow::showAsync(options, [](int windowResult)
@@ -331,11 +361,9 @@ void Application::Neuralyzer::AgentLocal::downloadModelBundle(ModelBundle const&
     };
 
     auto& downloader = Instance::get().getNeuralyzerDownloaderManager();
-    downloader.startIfNecessary(bundle.modelFile, bundle.modelUrl, callback);
-    downloader.startIfNecessary(bundle.projectorFile, bundle.projectorUrl, callback);
-    if(bundle.mtpFile != juce::File())
+    for(auto const& bundleFile : getModelBundleFiles(bundle))
     {
-        downloader.startIfNecessary(bundle.mtpFile, bundle.mtpUrl, callback);
+        downloader.startIfNecessary(bundleFile.first, bundleFile.second, callback);
     }
 }
 
