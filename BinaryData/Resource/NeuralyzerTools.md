@@ -2,7 +2,7 @@
 
 Liste des 29 outils déclarés dans [BinaryData/Neuralyzer/ToolsList.json](../Neuralyzer/ToolsList.json), dans l'ordre du fichier.
 
-L'agent intégré dispose toujours de `search_docs` et `load_docs`. Les clients MCP externes n'y ont accès que si l'option *MCP Documentation Tools* est activée (par défaut) ; sinon, un appel à ces outils renvoie une erreur d'outil qui oriente vers la ressource `partiels://manual`. Les outils `read_files` et `elicit` sont réservés à l'agent intégré.
+L'agent intégré dispose toujours de `search_docs` et `load_docs`. Les clients MCP externes n'y ont accès que si l'option *MCP Documentation Tools* est activée (par défaut) ; sinon, un appel à ces outils renvoie une erreur d'outil qui oriente vers la ressource du manuel (`partiels://collection/documents/Partiels%20User%20Manual.md`). Les outils `read_files` et `elicit` sont réservés à l'agent intégré.
 
 | Outil | Description |
 | --- | --- |

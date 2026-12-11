@@ -1,0 +1,24 @@
+{
+  "queries": [
+    {
+      "query": "How do I change the window size of the FFT of a spectrogram?",
+      "relevant": [{"document": "How to configure a Fourier transform spectrogram", "section": "Window Size"}]
+    },
+    {
+      "query": "How can I transcribe the words spoken in an audio file?",
+      "relevant": [{"document": "Analysis Workflows", "section": "Analyze the text of the speech"}]
+    },
+    {
+      "query": "How do I improve the visualization of a group of tracks?",
+      "relevant": [{"document": "Graphical Workflows", "section": "Improve the visualization of a group"}]
+    },
+    {
+      "query": "How do I export the analysis results to a CSV file?",
+      "relevant": [{"document": "Partiels User Manual", "section": "7. Export analyses"}]
+    },
+    {
+      "query": "How do I change the color of a track?",
+      "relevant": [{"document": "Partiels User Manual", "section": "9.2.1. Colors"}]
+    }
+  ]
+}

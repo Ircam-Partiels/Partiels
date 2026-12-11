@@ -1080,14 +1080,14 @@ std::vector<std::tuple<juce::Result, Application::Neuralyzer::Mcp::Operations::N
                             auto const& key = track.key;
                             if(key.identifier.find(':') == std::string::npos)
                             {
-                                return std::make_tuple(juce::Result::fail(R"(The plugin identifier must be in the form 'maker:plugin'. Consider searching the installed plugins in the documentation (with the tool 'search_docs' if available, or the resource 'partiels://available_plugins_list') and calling the tool 'get_vamp_plugin_descriptions' first to get the correct values.)"), std::vector<juce::String>{});
+                                return std::make_tuple(juce::Result::fail(R"(The plugin identifier must be in the form 'maker:plugin'. Consider searching the installed plugins in the documentation (with the tool 'search_docs' if available, or the resource 'partiels://collection/documents/Installed%20Analysis%20Vamp%20Plugins%20List.md') and calling the tool 'get_vamp_plugin_descriptions' first to get the correct values.)"), std::vector<juce::String>{});
                             }
                             // If the output is a multitrack output, the linked tracks are created (the number of tracks is
                             // clamped to the range of the plugin and the default number of the plugin is used if not defined)
                             auto const [result, identifiers] = Tools::addPluginTrack(documentDir, presetListAcsr, globalGraphicPreset, groupIdentifier, key, track.linkedTrackCount.value_or(0_z));
                             if(result.failed() || identifiers.empty())
                             {
-                                return std::make_tuple(juce::Result::fail(juce::String(R"(Failed to create the track with the plugin {"identifier":"PLUGINID", "feature":"PLUGINFEATURE"}: REASON Consider searching the installed plugins in the documentation (with the tool 'search_docs' if available, or the resource 'partiels://available_plugins_list') and calling the tool 'get_vamp_plugin_descriptions' to get the correct plugin identifier and feature.)").replace("PLUGINID", key.identifier).replace("PLUGINFEATURE", key.feature).replace("REASON", result.getErrorMessage())), std::vector<juce::String>{});
+                                return std::make_tuple(juce::Result::fail(juce::String(R"(Failed to create the track with the plugin {"identifier":"PLUGINID", "feature":"PLUGINFEATURE"}: REASON Consider searching the installed plugins in the documentation (with the tool 'search_docs' if available, or the resource 'partiels://collection/documents/Installed%20Analysis%20Vamp%20Plugins%20List.md') and calling the tool 'get_vamp_plugin_descriptions' to get the correct plugin identifier and feature.)").replace("PLUGINID", key.identifier).replace("PLUGINFEATURE", key.feature).replace("REASON", result.getErrorMessage())), std::vector<juce::String>{});
                             }
                             // The parameters are only applied to the first track because they are synchronized with the
                             // other linked tracks
@@ -1477,7 +1477,7 @@ std::vector<std::tuple<juce::Result, Plugin::Description>> Application::Neuralyz
         auto const it = plugins.find(key);
         if(it == plugins.cend())
         {
-            descriptions.emplace_back(juce::Result::fail(juce::String(R"(The plugin {"identifier":"PLUGINID", "feature":"PLUGINFEATURE"} is not installed. Consider searching the installed plugins in the documentation (with the tool 'search_docs' if available, or the resource 'partiels://available_plugins_list') to get the correct plugin identifier and feature.)").replace("PLUGINID", key.identifier).replace("PLUGINFEATURE", key.feature)), Plugin::Description{});
+            descriptions.emplace_back(juce::Result::fail(juce::String(R"(The plugin {"identifier":"PLUGINID", "feature":"PLUGINFEATURE"} is not installed. Consider searching the installed plugins in the documentation (with the tool 'search_docs' if available, or the resource 'partiels://collection/documents/Installed%20Analysis%20Vamp%20Plugins%20List.md') to get the correct plugin identifier and feature.)").replace("PLUGINID", key.identifier).replace("PLUGINFEATURE", key.feature)), Plugin::Description{});
         }
         else
         {
