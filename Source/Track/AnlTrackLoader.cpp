@@ -88,7 +88,7 @@ std::tuple<juce::Result, Track::FileDescription> Track::Loader::getFileDescripti
         return std::make_tuple(juce::Result::fail(juce::translate("The format of the file 'FLNAME' is not supported.").replace("FLNAME", fullPath)), Track::FileDescription{});
     }
     auto const isBinary = file.hasFileExtension(".dat");
-    auto cstream = std::ifstream(fullPath.toStdString(), isBinary ? std::ios::in | std::ios::binary : std::ios::in);
+    auto cstream = std::ifstream(Utils::toFileSystemPath(file), isBinary ? std::ios::in | std::ios::binary : std::ios::in);
     if(!cstream)
     {
         return std::make_tuple(juce::Result::fail(juce::translate("The input stream of the file 'FLNAME' cannot be opened.").replace("FLNAME", fullPath)), Track::FileDescription{});
@@ -138,7 +138,7 @@ std::tuple<juce::Result, Track::FileDescription> Track::Loader::getFileDescripti
     else if(file.hasFileExtension(".json"))
     {
         fd.format = FileDescription::Format::json;
-        auto stream = std::ifstream(fullPath.toStdString(), std::ios::in);
+        auto stream = std::ifstream(Utils::toFileSystemPath(file), std::ios::in);
         auto json = nlohmann::sax_parse_json_object(stream, "track", 1_z);
         if(json.count("track") > 0_z)
         {
@@ -153,7 +153,7 @@ std::tuple<juce::Result, Track::FileDescription> Track::Loader::getFileDescripti
         // Reaper format detection (CSV specific format)
         if(file.hasFileExtension(".csv"))
         {
-            auto stream = std::ifstream(fullPath.toStdString(), std::ios::in);
+            auto stream = std::ifstream(Utils::toFileSystemPath(file), std::ios::in);
             if(splitString(stream, [&](std::string& line)
                            {
                                if(line.find("#,Name,Start,End,Length") != std::string::npos)
@@ -186,7 +186,7 @@ std::tuple<juce::Result, Track::FileDescription> Track::Loader::getFileDescripti
         // Max format detection (TXT specific format)
         if(file.hasFileExtension(".txt"))
         {
-            auto stream = std::ifstream(fullPath.toStdString(), std::ios::in);
+            auto stream = std::ifstream(Utils::toFileSystemPath(file), std::ios::in);
             if(splitString(stream, [&](std::string const& line)
                            {
                                return line.length() > 1_z && std::isdigit(static_cast<int>(line.at(0_z))) && line.at(1_z) == ',';
@@ -200,7 +200,7 @@ std::tuple<juce::Result, Track::FileDescription> Track::Loader::getFileDescripti
         // Pure Data format detection (TXT specific format)
         if(file.hasFileExtension(".txt"))
         {
-            auto stream = std::ifstream(fullPath.toStdString(), std::ios::in);
+            auto stream = std::ifstream(Utils::toFileSystemPath(file), std::ios::in);
             if(splitString(stream, [&](std::string const& line)
                            {
                                size_t count = 0;
@@ -236,7 +236,7 @@ std::tuple<juce::Result, Track::FileDescription> Track::Loader::getFileDescripti
                                    separator);
             };
 
-            auto stream = std::ifstream(fullPath.toStdString(), std::ios::in);
+            auto stream = std::ifstream(Utils::toFileSystemPath(file), std::ios::in);
             if(splitString(stream, [&](std::string const& line)
                            {
                                auto const position = line.find_first_of(", \t|/:");
@@ -454,7 +454,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromFile(FileDescr
 
 std::variant<Track::Results, juce::String> Track::Loader::loadFromJson(FileDescription const& fd, std::atomic<bool> const& shouldAbort, std::atomic<float>& advancement)
 {
-    auto stream = std::ifstream(fd.file.getFullPathName().toStdString());
+    auto stream = std::ifstream(Utils::toFileSystemPath(fd.file));
     if(!stream || !stream.is_open() || !stream.good())
     {
         return {juce::translate("The input stream of cannot be opened")};
@@ -638,7 +638,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromJson(std::istr
 
 std::variant<Track::Results, juce::String> Track::Loader::loadFromBinary(FileDescription const& fd, std::atomic<bool> const& shouldAbort, std::atomic<float>& advancement)
 {
-    auto stream = std::ifstream(fd.file.getFullPathName().toStdString(), std::ios::in | std::ios::binary);
+    auto stream = std::ifstream(Utils::toFileSystemPath(fd.file), std::ios::in | std::ios::binary);
     if(!stream || !stream.is_open() || !stream.good())
     {
         return {juce::translate("The input stream of cannot be opened")};
@@ -853,7 +853,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromBinary(std::is
 
 std::variant<Track::Results, juce::String> Track::Loader::loadFromCue(FileDescription const& fd, std::atomic<bool> const& shouldAbort, std::atomic<float>& advancement)
 {
-    auto stream = std::ifstream(fd.file.getFullPathName().toStdString());
+    auto stream = std::ifstream(Utils::toFileSystemPath(fd.file));
     if(!stream || !stream.is_open() || !stream.good())
     {
         return {juce::translate("The input stream of cannot be opened")};
@@ -975,7 +975,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromCue(std::istre
 
 std::variant<Track::Results, juce::String> Track::Loader::loadFromCsv(FileDescription const& fd, std::atomic<bool> const& shouldAbort, std::atomic<float>& advancement)
 {
-    auto stream = std::ifstream(fd.file.getFullPathName().toStdString());
+    auto stream = std::ifstream(Utils::toFileSystemPath(fd.file));
     if(!stream || !stream.is_open() || !stream.good())
     {
         return {juce::translate("The input stream of cannot be opened")};
@@ -1162,7 +1162,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromCsv(std::istre
 
 std::variant<Track::Results, juce::String> Track::Loader::loadFromReaper(FileDescription const& fd, std::atomic<bool> const& shouldAbort, std::atomic<float>& advancement)
 {
-    auto stream = std::ifstream(fd.file.getFullPathName().toStdString());
+    auto stream = std::ifstream(Utils::toFileSystemPath(fd.file));
     if(!stream || !stream.is_open() || !stream.good())
     {
         return {juce::translate("The input stream of cannot be opened")};
@@ -1847,6 +1847,22 @@ public:
             std::atomic<bool> shouldAbort{false};
             std::atomic<float> advancement{0.0f};
             checkPoints(loadFromCsv(stream, ' ', false, ';', true, shouldAbort, advancement), false, 0.01);
+        }
+
+        beginTest("load file with non-ASCII path");
+        {
+            // On Windows, the standard streams can't open such files with the narrow strings
+            juce::TemporaryFile const temporaryDirectory;
+            auto const directory = temporaryDirectory.getFile().getChildFile(juce::String::fromUTF8("R\xc3\xa9sultats \xe2\x9c\x93"));
+            expect(directory.createDirectory().wasOk());
+            auto const file = directory.getChildFile("Markers.json");
+            expect(file.replaceWithData(TestResultsData::Markers_json, std::strlen(TestResultsData::Markers_json)));
+            auto const [result, fd] = getFileDescription(file, 44100.0);
+            expect(result.wasOk(), result.getErrorMessage());
+            std::atomic<bool> shouldAbort{false};
+            std::atomic<float> advancement{0.0f};
+            checkMarkers(loadFromFile(fd, shouldAbort, advancement));
+            expect(temporaryDirectory.getFile().deleteRecursively());
         }
     }
 };
