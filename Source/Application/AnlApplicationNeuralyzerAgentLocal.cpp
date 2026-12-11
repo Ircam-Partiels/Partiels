@@ -262,6 +262,18 @@ std::vector<Application::Neuralyzer::AgentLocal::ModelBundle> Application::Neura
                         });
         // clang-format on
     }
+    {
+        // clang-format off
+        bundles.push_back({
+                              juce::URL("https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf")
+                            , getDefaultModelDirectory().getChildFile("Qwen4-35B-A3B-Q4_K_M").getChildFile("Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf")
+                            , juce::URL("https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-Q8_0.gguf")
+                            , getDefaultModelDirectory().getChildFile("Qwen4-35B-A3B-Q4_K_M").getChildFile("mmproj-Qwen4-35B-A3B-Q8_0.gguf")
+                            , juce::URL("https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/mtp-Qwen4-35B-A3B-Q4_0.gguf")
+                            , getDefaultModelDirectory().getChildFile("Qwen4-35B-A3B-Q4_K_M").getChildFile("mtp-Qwen4-35B-A3B-Q4_0.gguf")
+                        });
+        // clang-format on
+    }
     return bundles;
 }
 
@@ -389,10 +401,11 @@ void Application::Neuralyzer::AgentLocal::askToDownloadModelBundle()
     auto const options = juce::MessageBoxOptions()
                              .withIconType(juce::AlertWindow::AlertIconType::QuestionIcon)
                              .withTitle(juce::translate("Download a Local Model?"))
-                             .withMessage(juce::translate("The local models are only used by the agent of the chat to run the inference on your computer with the local backend (no data is sent over the network). They are not necessary with the remote backend or for the MCP server.\n\n- Qwen3.5 4B (about 3.5 GB): for computers with very limited memory and computing power (faster but less accurate).\n- Qwen3.5 9B (about 7 GB): for computers with limited memory and computing power.\n- Qwen3.8 27B (about 19 GB): for powerful computers with a large amount of memory (preferably with a GPU).\n\nThe models can also be downloaded later from the model menu of the agent settings."))
+                             .withMessage(juce::translate("The local models are only used by the agent of the chat to run the inference on your computer with the local backend (no data is sent over the network). They are not necessary with the remote backend or for the MCP server.\n\n- Qwen3.5 4B (about 3.5 GB): for computers with very limited memory and computing power (faster but less accurate).\n- Qwen3.5 9B (about 7 GB): for computers with limited memory and computing power.\n- Qwen3.8 27B (about 19 GB): for powerful computers with a large amount of memory (preferably with a GPU).\n- Qwen4 35B A3B (about 35 GB): for powerful computers with a very large amount of memory (48 GB or more), faster than Qwen3.8 27B.\n\nThe models can also be downloaded later from the model menu of the agent settings."))
                              .withButton(juce::translate("Download Qwen3.5 4B"), 2)
                              .withButton(juce::translate("Download Qwen3.5 9B"), 3)
                              .withButton(juce::translate("Download Qwen3.8 27B"), 4)
+                             .withButton(juce::translate("Download Qwen4 35B A3B"), 5)
                              .withButton(juce::translate("Don't download"), 1)
                              .withButton(juce::translate("Remind me later"), 0);
     juce::AlertWindow::showAsync(options, [=](int result)
@@ -1078,6 +1091,77 @@ public:
 };
 
 static ToolCallFormatTest toolCallFormatTest;
+
+class ModelBundleTest
+: public juce::UnitTest
+{
+public:
+    ModelBundleTest()
+    : juce::UnitTest("Neuralyzer Model Bundle", "Application")
+    {
+    }
+
+    ~ModelBundleTest() override = default;
+
+    void runTest() override
+    {
+        using AgentLocal = Application::Neuralyzer::AgentLocal;
+        auto const bundles = AgentLocal::getDefaultModelBundles();
+
+        beginTest("Model Names");
+        {
+            for(auto const& bundle : bundles)
+            {
+                auto const name = AgentLocal::getModelName(bundle.modelFile);
+                expect(name.isNotEmpty() && !name.containsIgnoreCase(".gguf") && !name.containsIgnoreCase("-of-"), name);
+            }
+        }
+
+        beginTest("Single File Model");
+        {
+            expect(!bundles.empty());
+            if(!bundles.empty())
+            {
+                auto const& bundle = bundles.front();
+                auto const files = AgentLocal::getModelBundleFiles(bundle);
+                expectEquals(static_cast<int>(files.size()), 2);
+                if(files.size() == 2_z)
+                {
+                    expect(files[0].first == bundle.modelFile && files[0].second == bundle.modelUrl);
+                    expect(files[1].first == bundle.projectorFile && files[1].second == bundle.projectorUrl);
+                }
+            }
+        }
+
+        beginTest("Split Model");
+        {
+            auto const it = std::find_if(bundles.cbegin(), bundles.cend(), [](auto const& bundle)
+                                         {
+                                             return Application::Neuralyzer::EngineLocal::getModelSplit(bundle.modelFile.getFileName()).has_value();
+                                         });
+            expect(it != bundles.cend());
+            if(it != bundles.cend())
+            {
+                auto const files = AgentLocal::getModelBundleFiles(*it);
+                expectEquals(static_cast<int>(files.size()), 5);
+                if(files.size() == 5_z)
+                {
+                    expect(files[0].first == it->modelFile && files[0].second == it->modelUrl);
+                    for(auto index = 1_z; index < 3_z; ++index)
+                    {
+                        auto const& file = files[index].first;
+                        expect(file.getParentDirectory() == it->modelFile.getParentDirectory(), file.getFullPathName());
+                        expectEquals(files[index].second.toString(false), it->modelUrl.getParentURL().toString(false) + "/" + file.getFileName());
+                    }
+                    expect(files[3].first == it->projectorFile && files[3].second == it->projectorUrl);
+                    expect(files[4].first == it->mtpFile && files[4].second == it->mtpUrl);
+                }
+            }
+        }
+    }
+};
+
+static ModelBundleTest modelBundleTest;
 
 // Runs a multi-turn conversation with a local model to check the reuse of the context memory.
 // The test is only enabled if the environment variable PARTIELS_NEURALYZER_TEST_MODEL is set
