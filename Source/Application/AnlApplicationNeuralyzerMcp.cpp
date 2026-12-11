@@ -502,6 +502,17 @@ bool Application::Neuralyzer::Mcp::Host::run(int port)
         {
             return createResultResponse(id, offline.at("toolCallResult"));
         }
+        // The documentation is static (except the lists of the plugins) so it is read without Partiels (for instance
+        // by Sake, which indexes it)
+        if(method == "resources/read")
+        {
+            auto const params = message.value("params", nlohmann::json::object());
+            auto const uri = params.is_object() && params.contains("uri") && params.at("uri").is_string() ? params.at("uri").get<std::string>() : std::string{};
+            if(auto const result = Dispatcher::readStaticResource(uri))
+            {
+                return createResultResponse(id, *result);
+            }
+        }
         if(!method.empty() && results.contains(method))
         {
             return createResultResponse(id, results.at(method));
