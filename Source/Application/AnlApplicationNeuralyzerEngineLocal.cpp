@@ -812,7 +812,7 @@ juce::Result Application::Neuralyzer::EngineLocal::restoreSystemPrompt(llama_tok
         updateContextUsage();
     }
 
-    auto const start = juce::Time::getMillisecondCounterHiRes();
+    [[maybe_unused]] auto const start = juce::Time::getMillisecondCounterHiRes();
     try
     {
         if(!decodeTokens(tokens.data(), tokens.size(), -1))
