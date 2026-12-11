@@ -9,3 +9,4 @@
 #include "AnlRelease.h"
 #include "AnlResizerBar.h"
 #include "AnlSdifConverter.h"
+#include "AnlTestSnapshot.h"
