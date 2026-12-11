@@ -537,7 +537,7 @@ juce::Result Track::Exporter::toCsv(Accessor const& accessor, Zoom::Range timeRa
     auto constexpr format = "CSV";
 
     juce::TemporaryFile temp(file);
-    std::ofstream stream(temp.getFile().getFullPathName().toStdString());
+    std::ofstream stream(Utils::toFileSystemPath(temp.getFile()));
     if(!stream.is_open())
     {
         return failed(name, format, ErrorType::streamAccessFailure);
@@ -750,7 +750,7 @@ juce::Result Track::Exporter::toJson(Accessor const& accessor, Zoom::Range timeR
     auto constexpr format = "JSON";
 
     juce::TemporaryFile temp(file);
-    std::ofstream stream(temp.getFile().getFullPathName().toStdString());
+    std::ofstream stream(Utils::toFileSystemPath(temp.getFile()));
     if(!stream.is_open())
     {
         return failed(name, format, ErrorType::streamAccessFailure);
@@ -891,7 +891,7 @@ juce::Result Track::Exporter::toCue(Accessor const& accessor, Zoom::Range timeRa
     auto constexpr format = "CUE";
 
     juce::TemporaryFile temp(file);
-    std::ofstream stream(temp.getFile().getFullPathName().toStdString());
+    std::ofstream stream(Utils::toFileSystemPath(temp.getFile()));
     if(!stream.is_open())
     {
         return failed(name, format, ErrorType::streamAccessFailure);
@@ -1027,7 +1027,7 @@ juce::Result Track::Exporter::toReaper(Accessor const& accessor, Zoom::Range tim
     auto constexpr format = "Reaper";
 
     juce::TemporaryFile temp(file);
-    std::ofstream stream(temp.getFile().getFullPathName().toStdString());
+    std::ofstream stream(Utils::toFileSystemPath(temp.getFile()));
     if(!stream.is_open())
     {
         return failed(name, format, ErrorType::streamAccessFailure);
@@ -1214,7 +1214,7 @@ juce::Result Track::Exporter::toBinary(Accessor const& accessor, Zoom::Range tim
     auto constexpr format = "DAT";
 
     juce::TemporaryFile temp(file);
-    std::ofstream stream(temp.getFile().getFullPathName().toStdString());
+    std::ofstream stream(Utils::toFileSystemPath(temp.getFile()));
     if(!stream.is_open())
     {
         return failed(name, format, ErrorType::streamAccessFailure);
