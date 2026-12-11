@@ -10,9 +10,9 @@ Keywords: Export, Save Results, Export Format, Max, Pure Data, Reaper, CSV, JSON
 7. Save the results with the `save_track_results` tool, check the errors, and give the user the paths of the exported files (see **Export tips**).
 
 ## Export tips
-Keywords: Export Files, Temporary Folder, Time Range, Verify Export
+Keywords: Export Files, Output Folder, Temporary Folder, Time Range, Verify Export
 
-* The files are saved in a temporary folder: tell the user to copy them elsewhere to keep them.
+* If the user has specified a folder, or if you can only access some folders, save the files there with the `directory` argument (an absolute path). Otherwise, the files are saved in a temporary folder: tell the user to copy them elsewhere to keep them.
 * For image formats, read the exported images to verify the result.
 * The whole duration of the document is exported. To export a time range, the user must use the export window of Partiels (`File → Export...`).
 
