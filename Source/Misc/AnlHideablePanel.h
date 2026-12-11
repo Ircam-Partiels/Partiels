@@ -9,6 +9,7 @@ class HideablePanel
 {
 public:
     static auto constexpr shadowRadius = 8;
+    static auto constexpr headerHeight = 25;
 
     HideablePanel();
     ~HideablePanel() override = default;
