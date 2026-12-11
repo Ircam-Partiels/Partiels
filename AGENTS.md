@@ -19,6 +19,7 @@ All commands below use `build-agent` as the build directory. Do not reuse or del
   - Tests set `VAMP_PATH` themselves; no environment setup is required.
   - `UnitTests` runs `Partiels --unit-tests`; the other tests run CLI exports and compare their output with the expected files in [BinaryData/Tests](BinaryData/Tests).
   - New tests are declared with `add_test` in [CMakeLists.txt](CMakeLists.txt).
+  - To check a user interface change visually, set `PARTIELS_TEST_SNAPSHOT_DIRECTORY` to a directory before running `Partiels --unit-tests`: the unit tests then save PNG snapshots of the components they test in it. Use the helpers of [AnlTestSnapshot.h](Source/Misc/AnlTestSnapshot.h) in the unit tests of new components (see `AboutTest` in [AnlApplicationAbout.cpp](Source/Application/AnlApplicationAbout.cpp)).
 
 ## Running the CLI
 - Binary location under `build-agent/Partiels_artefacts/Debug/`:
