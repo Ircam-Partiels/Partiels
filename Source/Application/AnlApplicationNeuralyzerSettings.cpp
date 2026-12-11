@@ -11,7 +11,10 @@ namespace
     static juce::String toDisplayString(juce::String const& modelId, bool multimodal)
     {
         static auto const visionChar = juce::String(juce::CharPointer_UTF8(" \xf0\x9f\x95\xb6\xef\xb8\x8f")); // 🕶️
-        auto const names = modelId.fromLastOccurrenceOf("/", false, false).upToLastOccurrenceOf(".gguf", false, false).replace("-", " ").trim();
+        // The split suffix of the first file of a split model is not displayed
+        auto const split = Application::Neuralyzer::EngineLocal::getModelSplit(modelId);
+        auto const path = split.has_value() ? split->prefix : modelId;
+        auto const names = path.fromLastOccurrenceOf("/", false, false).upToLastOccurrenceOf(".gguf", false, false).replace("-", " ").trim();
         auto words = juce::StringArray::fromTokens(names, " ", "");
         words.trim();
         words.removeEmptyStrings();
@@ -346,13 +349,16 @@ void Application::Neuralyzer::SettingsContent::showModelMenu()
         for(auto const& defaultModel : AgentLocal::getDefaultModelBundles())
         {
             auto const modelFile = defaultModel.modelFile;
+            auto const bundleFiles = AgentLocal::getModelBundleFiles(defaultModel);
+            auto const isNotDownloading = std::none_of(bundleFiles.cbegin(), bundleFiles.cend(), [](auto const& bundleFile)
+                                                       {
+                                                           return Instance::get().getNeuralyzerDownloaderManager().isDownloading(bundleFile.first);
+                                                       });
             auto const localModelIt = localModels.find(defaultModel.modelFile);
             if(localModelIt == localModels.end())
             {
                 static const auto downloadIndicator = juce::CharPointer_UTF8(" \xf0\x9f\x8c\x90"); // 🌐
-                auto const processes = Instance::get().getNeuralyzerDownloaderManager().getProcesses();
-                auto const displayName = toDisplayString(modelFile.getFileNameWithoutExtension(), !defaultModel.projectorUrl.isEmpty());
-                auto const isNotDownloading = !Instance::get().getNeuralyzerDownloaderManager().isDownloading(modelFile);
+                auto const displayName = toDisplayString(modelFile.getFileName(), !defaultModel.projectorUrl.isEmpty());
                 menu.addItem(displayName + juce::String(downloadIndicator), isNotDownloading, false, [=, this]()
                              {
                                  mAccessor.setAttr<AttrType::localModelsDownload>(DownloadChoice::accepted, NotificationType::synchronous);
@@ -362,7 +368,7 @@ void Application::Neuralyzer::SettingsContent::showModelMenu()
             else
             {
                 auto const projectorFile = AgentLocal::getProjectorForModel(modelFile);
-                auto const displayName = toDisplayString(modelFile.getFileNameWithoutExtension(), projectorFile.existsAsFile());
+                auto const displayName = toDisplayString(modelFile.getFileName(), projectorFile.existsAsFile());
                 menu.addItem(displayName, true, modelFile == currentModel, [=, this]()
                              {
                                  mAccessor.setAttr<AttrType::effectiveState>(ModelInfo{}, NotificationType::synchronous);
@@ -370,17 +376,16 @@ void Application::Neuralyzer::SettingsContent::showModelMenu()
                              });
                 localModels.erase(localModelIt);
 
-                // The download of the multimodal projector or of the MTP model might have failed
-                auto const isMissing = [](juce::File const& file)
-                {
-                    return file != juce::File() && !file.existsAsFile();
-                };
-                if(isMissing(defaultModel.projectorFile) || isMissing(defaultModel.mtpFile))
+                // The download of the other files of a split model, of the multimodal projector or of the MTP model
+                // might have failed
+                auto const isMissing = std::any_of(bundleFiles.cbegin(), bundleFiles.cend(), [](auto const& bundleFile)
+                                                   {
+                                                       return !bundleFile.first.existsAsFile();
+                                                   });
+                if(isMissing)
                 {
                     static const auto downloadIndicator = juce::CharPointer_UTF8(" \xf0\x9f\x8c\x90"); // 🌐
-                    auto const& downloader = Instance::get().getNeuralyzerDownloaderManager();
-                    auto const isNotDownloading = !downloader.isDownloading(defaultModel.projectorFile) && !downloader.isDownloading(defaultModel.mtpFile);
-                    auto const name = juce::translate("Download the missing files of MDLNAME").replace("MDLNAME", modelFile.getFileNameWithoutExtension());
+                    auto const name = juce::translate("Download the missing files of MDLNAME").replace("MDLNAME", AgentLocal::getModelName(modelFile));
                     menu.addItem(name + juce::String(downloadIndicator), isNotDownloading, false, [=, this]()
                                  {
                                      mAccessor.setAttr<AttrType::localModelsDownload>(DownloadChoice::accepted, NotificationType::synchronous);
@@ -397,7 +402,7 @@ void Application::Neuralyzer::SettingsContent::showModelMenu()
         for(auto const& modelFile : localModels)
         {
             auto const projectorFile = AgentLocal::getProjectorForModel(modelFile);
-            auto const displayName = toDisplayString(modelFile.getFileNameWithoutExtension(), projectorFile.existsAsFile());
+            auto const displayName = toDisplayString(modelFile.getFileName(), projectorFile.existsAsFile());
             menu.addItem(displayName, true, modelFile == currentModel, [=, this]()
                          {
                              mAccessor.setAttr<AttrType::effectiveState>(ModelInfo{}, NotificationType::synchronous);
@@ -501,7 +506,7 @@ void Application::Neuralyzer::SettingsContent::handleCommandMessage([[maybe_unus
             if(modelIt != localModels.cend() && modelIt->existsAsFile())
             {
                 auto const associatedProjector = AgentLocal::getProjectorForModel(*modelIt);
-                auto const displayName = toDisplayString(modelIt->getFileNameWithoutExtension(), associatedProjector.existsAsFile());
+                auto const displayName = toDisplayString(modelIt->getFileName(), associatedProjector.existsAsFile());
                 mModel.entry.setText(displayName, juce::NotificationType::dontSendNotification);
             }
             else if(modelInfo.modelFile == juce::File{})
@@ -588,5 +593,35 @@ void Application::Neuralyzer::SettingsPanel::visibilityChanged()
 {
     mContent.visibilityChanged();
 }
+
+class ModelDisplayNameTest
+: public juce::UnitTest
+{
+public:
+    ModelDisplayNameTest()
+    : juce::UnitTest("Neuralyzer Model Display Name", "Application")
+    {
+    }
+
+    ~ModelDisplayNameTest() override = default;
+
+    void runTest() override
+    {
+        beginTest("Local Models");
+        {
+            expectEquals(toDisplayString("Qwen3.5-4B-Q4_K_M.gguf", false), juce::String("Qwen3.5 4B Q4_K_M"));
+            expectEquals(toDisplayString("Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", false), juce::String("Qwen4 35B A3B Q4_K_M"));
+            auto const file = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf");
+            expectEquals(toDisplayString(file.getFileName(), false), juce::String("Qwen4 35B A3B Q4_K_M"));
+        }
+
+        beginTest("Remote Models");
+        {
+            expectEquals(toDisplayString("unsloth/Qwen3.5-9B-GGUF", false), juce::String("Qwen3.5 9B GGUF"));
+        }
+    }
+};
+
+static ModelDisplayNameTest modelDisplayNameTest;
 
 ANALYSE_FILE_END
