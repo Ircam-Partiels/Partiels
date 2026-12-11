@@ -20,7 +20,7 @@ L'agent intégré dispose toujours de `search_docs` et `load_docs`. Les clients 
 | `elicit` | Pose une question à l'utilisateur et attend sa réponse (précision, choix ou confirmation). |
 | `set_document_time_zoom` | Modifie la plage temporelle visible (zoom temporel). |
 | `get_track_results_raw` | Exporte les résultats bruts de pistes au format CSV (à appeler après `get_track_results_summary`). |
-| `save_track_results` | Enregistre les résultats de pistes dans des fichiers d'un dossier temporaire, au format choisi. |
+| `save_track_results` | Enregistre les résultats de pistes dans des fichiers au format choisi, dans un dossier donné ou par défaut dans un dossier temporaire. |
 | `get_track_results_summary` | Calcule des statistiques sur les résultats de pistes (nombre, min, max, médiane, moyenne…). |
 | `set_track_results_raw` | Remplace les résultats de pistes de marqueurs ou de valeurs dans une plage temporelle. |
 | `erase_track_results` | Efface les résultats de pistes dans des plages temporelles. |
