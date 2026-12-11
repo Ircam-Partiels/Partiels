@@ -511,8 +511,10 @@ bool Application::Neuralyzer::Mcp::Host::run(int port)
 
     // On macOS, Partiels is launched when a tool is called and Partiels is not running (at most once per minute,
     // in case Partiels is running with its MCP server disabled), then the host waits for the connection
+#if JUCE_MAC
     juce::uint32 lastLaunchTime = 0;
     auto hasLaunched = false;
+#endif
     auto const launchAndConnect = [&]()
     {
 #if JUCE_MAC
