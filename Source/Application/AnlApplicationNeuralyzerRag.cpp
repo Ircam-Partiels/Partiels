@@ -1,5 +1,6 @@
 #include "AnlApplicationNeuralyzerRag.h"
 #include "AnlApplicationInstance.h"
+#include "AnlApplicationNeuralyzerMcpDispatcher.h"
 #include "AnlApplicationNeuralyzerModel.h"
 #include <AnlNeuralyzerData.h>
 #include <AnlNeuralyzerTutorialData.h>
@@ -1537,21 +1538,26 @@ private:
         namespace Ast = Application::Neuralyzer::Ast;
         beginTest("Documentation");
 
-        // The manual and the tutorials are indexed like in the application (see the MCP resources and BackgroundAgent),
-        // the list of the installed plugins is ignored because it requires the plugin scanner of the application
+        // The manual and the tutorials are indexed like in the application, with the contents of the MCP resources (see
+        // BackgroundAgent), the list of the installed plugins is ignored because it requires the plugin scanner of the
+        // application
         std::vector<Resource> resources;
-        auto const addDocument = [&](juce::String const& text, juce::String const& title)
+        auto const addDocument = [&](juce::String const& title)
         {
-            auto const documentResources = Rag::createResources(Ast::parseMarkdown(text, title, false), 1200);
-            resources.insert(resources.end(), documentResources.cbegin(), documentResources.cend());
+            auto const uri = "partiels://collection/documents/" + juce::URL::addEscapeChars(title, false, false) + ".md";
+            auto const result = Application::Neuralyzer::Mcp::Dispatcher::readStaticResource(uri.toStdString());
+            expect(result.has_value(), uri);
+            if(result.has_value())
+            {
+                auto const text = juce::String::fromUTF8(result->at("contents").at(0).value("text", std::string{}).c_str());
+                auto const documentResources = Rag::createResources(Ast::parseMarkdown(text, title, false), 1200);
+                resources.insert(resources.end(), documentResources.cbegin(), documentResources.cend());
+            }
         };
-        // The MCP resource of the manual adds a title to the content of the manual
-        addDocument("# Partiels User Manual\n" + juce::String::fromUTF8(AnlNeuralyzerData::PartielsManual_md, AnlNeuralyzerData::PartielsManual_mdSize), "Partiels User Manual");
+        addDocument("Partiels User Manual");
         for(auto i = 0; i < AnlNeuralyzerTutorialData::namedResourceListSize; ++i)
         {
-            auto size = 0;
-            auto const* data = AnlNeuralyzerTutorialData::getNamedResource(AnlNeuralyzerTutorialData::namedResourceList[i], size);
-            addDocument(juce::String::fromUTF8(data, size), juce::File::createFileWithoutCheckingPath(AnlNeuralyzerTutorialData::originalFilenames[i]).getFileNameWithoutExtension());
+            addDocument(juce::File::createFileWithoutCheckingPath(AnlNeuralyzerTutorialData::originalFilenames[i]).getFileNameWithoutExtension());
         }
         expect(!resources.empty());
         auto const indexResult = engine.setResources(resources);
@@ -1561,18 +1567,19 @@ private:
             return;
         }
 
-        // clang-format off
-        // The query, the expected document and a part of the expected section
-        std::vector<std::tuple<juce::String, juce::String, juce::String>> const expectations
+        // The judged queries of the collection of the documentation (the query, the expected document and a part of the
+        // expected section), also evaluated by Sake: the content of the section 9.2.1. Colors does not mention the color
+        // of a track, the section is required by the reranker
+        std::vector<std::tuple<juce::String, juce::String, juce::String>> expectations;
+        auto const queries = nlohmann::json::parse(juce::String::fromUTF8(AnlNeuralyzerData::queries_json, AnlNeuralyzerData::queries_jsonSize).toStdString());
+        for(auto const& query : queries.at("queries"))
         {
-              {"How do I change the window size of the FFT of a spectrogram?", "How to configure a Fourier transform spectrogram", "Window Size"}
-            , {"How can I transcribe the words spoken in an audio file?", "Analysis Workflows", "Analyze the text of the speech"}
-            , {"How do I improve the visualization of a group of tracks?", "Graphical Workflows", "Improve the visualization of a group"}
-            , {"How do I export the analysis results to a CSV file?", "Partiels User Manual", "7. Export analyses"}
-              // The content of the expected section does not mention the color of a track: the section is required by the reranker
-            , {"How do I change the color of a track?", "Partiels User Manual", "9.2.1. Colors"}
-        };
-        // clang-format on
+            for(auto const& relevant : query.at("relevant"))
+            {
+                expectations.emplace_back(juce::String::fromUTF8(query.at("query").get<std::string>().c_str()), juce::String::fromUTF8(relevant.at("document").get<std::string>().c_str()), juce::String::fromUTF8(relevant.value("section", std::string{}).c_str()));
+            }
+        }
+        expect(!expectations.empty());
         for(auto const& [query, document, section] : expectations)
         {
             auto const results = engine.computeResources(query);
