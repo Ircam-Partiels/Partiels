@@ -550,6 +550,85 @@ namespace Application::Neuralyzer::Mcp
         return items;
     }
 
+    // Gets the directory where the results are saved: the 'directory' argument if defined (that must be the absolute
+    // path of a directory), otherwise a new temporary directory
+    static juce::File getExportDirectoryArgument(nlohmann::json const& arguments)
+    {
+        static auto constexpr error = "The 'directory' field must be the absolute path of a directory.";
+        auto const path = getOptionalArgument<std::optional<std::string>>(arguments, "directory", {}, error);
+        if(!path.has_value())
+        {
+            return getTempExportDirectory().getChildFile(juce::Uuid().toString());
+        }
+        auto const fullPath = juce::String::fromUTF8(path->c_str());
+        if(!juce::File::isAbsolutePath(fullPath))
+        {
+            throw ExecutionError(error);
+        }
+        juce::File const directory(fullPath);
+        if(directory.existsAsFile())
+        {
+            throw ExecutionError(error);
+        }
+        return directory;
+    }
+
+    class ExportDirectoryUnitTest
+    : public juce::UnitTest
+    {
+    public:
+        ExportDirectoryUnitTest()
+        : juce::UnitTest("Mcp Handlers Export Directory", "Application")
+        {
+        }
+
+        ~ExportDirectoryUnitTest() override = default;
+
+        void runTest() override
+        {
+            auto const expectError = [this](nlohmann::json const& arguments)
+            {
+                try
+                {
+                    getExportDirectoryArgument(arguments);
+                    expect(false, "The argument should be rejected: " + arguments.dump());
+                }
+                catch(ExecutionError const&)
+                {
+                }
+            };
+
+            beginTest("temporary directory");
+            {
+                auto const first = getExportDirectoryArgument(nlohmann::json::object());
+                auto const second = getExportDirectoryArgument(nlohmann::json::parse(R"({"directory":null})"));
+                expect(first.isAChildOf(getTempExportDirectory()));
+                expect(second.isAChildOf(getTempExportDirectory()));
+                expect(first != second);
+            }
+
+            beginTest("directory");
+            {
+                auto const directory = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("Partiels Export Directory Test").getChildFile(juce::String::fromUTF8("R\xc3\xa9sultats"));
+                expect(getExportDirectoryArgument({{"directory", directory.getFullPathName().toStdString()}}) == directory);
+                // The directory doesn't have to exist
+                expect(!directory.exists());
+            }
+
+            beginTest("invalid directory");
+            {
+                expectError({{"directory", 42}});
+                expectError({{"directory", ""}});
+                expectError({{"directory", "relative/path"}});
+                juce::TemporaryFile const file;
+                expect(file.getFile().create().wasOk());
+                expectError({{"directory", file.getFile().getFullPathName().toStdString()}});
+            }
+        }
+    };
+
+    static ExportDirectoryUnitTest exportDirectoryUnitTest;
+
     static std::string toKey(juce::String const& identifier)
     {
         return identifier.toStdString();
@@ -1724,6 +1803,8 @@ nlohmann::json Application::Neuralyzer::Mcp::Handlers::saveTrackResults(nlohmann
         throw ExecutionError("The SDIF frame and matrix signatures must be 4-character signatures without '?'.");
     }
 
+    auto const directory = getExportDirectoryArgument(arguments);
+
     // The groups are replaced by their tracks with the text and binary formats, and the items that can't be exported are reported as errors
     auto const items = callOnMessageThread(mShouldAbort, [&]()
                                            {
@@ -1746,12 +1827,6 @@ nlohmann::json Application::Neuralyzer::Mcp::Handlers::saveTrackResults(nlohmann
     nlohmann::json payload;
     if(!exportIdentifiers.empty())
     {
-        auto const directory = getTempExportDirectory().getChildFile(juce::Uuid().toString());
-        auto const directoryResult = directory.createDirectory();
-        if(directoryResult.failed())
-        {
-            throw ExecutionError(directoryResult.getErrorMessage().toStdString());
-        }
         payload["directory"] = directory;
         // As for the export of the application, the export is performed on this thread
         results.merge(Operations::saveTrackResults(mInstance.getDocumentAccessor(), exportIdentifiers, options, directory, mShouldAbort));
