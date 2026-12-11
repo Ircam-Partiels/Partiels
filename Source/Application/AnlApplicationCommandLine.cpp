@@ -370,17 +370,19 @@ void Application::CommandLine::runUnitTests()
     unitTestRunner.setAssertOnFailure(false);
     unitTestRunner.runAllTests();
 
-    int failures = 0;
+    // The failures are reported in the error message because the log of the unit tests is not displayed in the
+    // console on all platforms (on Windows, the log is sent to the debugger)
+    juce::StringArray failures;
     for(int i = 0; i < unitTestRunner.getNumResults(); ++i)
     {
-        if(auto* result = unitTestRunner.getResult(i))
+        if(auto* result = unitTestRunner.getResult(i); result != nullptr && result->failures > 0)
         {
-            failures += result->failures;
+            failures.add(result->unitTestName + " / " + result->subcategoryName + ": " + result->messages.joinIntoString(" "));
         }
     }
-    if(failures > 0)
+    if(!failures.isEmpty())
     {
-        fail("Unit Tests Failed!");
+        fail("Unit Tests Failed!\n" + failures.joinIntoString("\n"));
     }
 }
 
