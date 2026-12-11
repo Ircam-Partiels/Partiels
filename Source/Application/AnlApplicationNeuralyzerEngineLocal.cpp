@@ -53,8 +53,8 @@ static juce::String getSystemPromptCachePrefix(juce::File const& modelFile, juce
     return juce::MD5(name.toUTF8()).toHexString() + "-";
 }
 
-// The name of the state file of a system prompt ends with the version of the content of the model files, the version
-// of llama.cpp, the format of the state files and the tokens of the system prompt
+// The name of the state file of a system prompt ends with the version of the content of the model files (all the files
+// of a split model), the version of llama.cpp, the format of the state files and the tokens of the system prompt
 static juce::String getSystemPromptCacheName(juce::File const& modelFile, juce::File const& mtpFile, bool useThinkingMode, llama_tokens const& tokens)
 {
     auto const describe = [](juce::File const& file)
@@ -62,7 +62,11 @@ static juce::String getSystemPromptCacheName(juce::File const& modelFile, juce::
         return juce::String(file.getSize()) + ":" + juce::String(file.getLastModificationTime().toMilliseconds());
     };
     juce::MemoryOutputStream stream;
-    stream << describe(modelFile) << "|" << describe(mtpFile) << "|" << llama_build_info() << "|" << juce::String(stateVersion) << "|";
+    for(auto const& file : Application::Neuralyzer::EngineLocal::getModelFiles(modelFile))
+    {
+        stream << describe(file) << "|";
+    }
+    stream << describe(mtpFile) << "|" << llama_build_info() << "|" << juce::String(stateVersion) << "|";
     stream.write(tokens.data(), tokens.size() * sizeof(llama_token));
     return getSystemPromptCachePrefix(modelFile, mtpFile, useThinkingMode) + juce::MD5(stream.getData(), stream.getDataSize()).toHexString() + ".ctx";
 }
@@ -887,6 +891,56 @@ int Application::Neuralyzer::EngineLocal::getStateVersion()
     return stateVersion;
 }
 
+std::optional<Application::Neuralyzer::EngineLocal::ModelSplit> Application::Neuralyzer::EngineLocal::getModelSplit(juce::String const& path)
+{
+    // The suffix -NNNNN-of-NNNNN.gguf of llama_split_path()
+    static auto constexpr suffixLength = 20;
+    if(path.length() <= suffixLength)
+    {
+        return {};
+    }
+    auto const suffix = path.getLastCharacters(suffixLength);
+    auto const number = suffix.substring(1, 6);
+    auto const count = suffix.substring(10, 15);
+    if(!suffix.startsWithChar('-') || suffix.substring(6, 10) != "-of-" || !suffix.endsWith(".gguf") || !number.containsOnly("0123456789") || !count.containsOnly("0123456789"))
+    {
+        return {};
+    }
+    ModelSplit split{{}, number.getIntValue() - 1, count.getIntValue()};
+    if(split.count < 2 || split.index < 0 || split.index >= split.count)
+    {
+        return {};
+    }
+    // Uses the parser of llama.cpp to ensure that the prefix matches the one used to load the model
+    auto const pathString = path.toStdString();
+    std::vector<char> buffer(pathString.size() + 1_z, 0);
+    auto const prefixLength = llama_split_prefix(buffer.data(), buffer.size(), pathString.c_str(), split.index, split.count);
+    if(prefixLength <= 0)
+    {
+        return {};
+    }
+    split.prefix = juce::String::fromUTF8(buffer.data(), prefixLength);
+    return split;
+}
+
+std::vector<juce::File> Application::Neuralyzer::EngineLocal::getModelFiles(juce::File const& modelFile)
+{
+    auto const split = getModelSplit(modelFile.getFullPathName());
+    if(!split.has_value())
+    {
+        return {modelFile};
+    }
+    auto const prefix = split->prefix.toStdString();
+    std::vector<char> buffer(prefix.size() + 32_z, 0);
+    std::vector<juce::File> files;
+    for(int32_t index = 0; index < split->count; ++index)
+    {
+        auto const length = llama_split_path(buffer.data(), buffer.size(), prefix.c_str(), index, split->count);
+        files.emplace_back(juce::String::fromUTF8(buffer.data(), length));
+    }
+    return files;
+}
+
 juce::Result Application::Neuralyzer::EngineLocal::saveState(juce::File const& file) const
 {
     if(!isInitialized())
@@ -1668,5 +1722,66 @@ public:
 };
 
 static ChatParserTest chatParserTest;
+
+class ModelSplitTest
+: public juce::UnitTest
+{
+public:
+    ModelSplitTest()
+    : juce::UnitTest("Neuralyzer Model Split", "Application")
+    {
+    }
+
+    ~ModelSplitTest() override = default;
+
+    void runTest() override
+    {
+        using EngineLocal = Application::Neuralyzer::EngineLocal;
+        auto const directory = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("Models");
+
+        beginTest("Not Split");
+        {
+            for(auto const& name : {"Qwen3.5-4B-Q4_K_M.gguf", "Model-00001-of-00001.gguf", "Model-00003-of-00002.gguf", "Model-0001-of-00002.gguf", "Model-00001-of-00002.bin", "-00001-of-00002.gguf"})
+            {
+                expect(!EngineLocal::getModelSplit(name).has_value(), name);
+            }
+            auto const file = directory.getChildFile("Qwen3.5-4B-Q4_K_M.gguf");
+            auto const files = EngineLocal::getModelFiles(file);
+            expectEquals(static_cast<int>(files.size()), 1);
+            expect(files.front() == file);
+        }
+
+        beginTest("Split");
+        {
+            auto const first = EngineLocal::getModelSplit("Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf");
+            expect(first.has_value());
+            if(first.has_value())
+            {
+                expectEquals(first->prefix, juce::String("Qwen4-35B-A3B-Q4_K_M"));
+                expectEquals(first->index, 0);
+                expectEquals(first->count, 3);
+            }
+            auto const last = EngineLocal::getModelSplit(directory.getChildFile("Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf").getFullPathName());
+            expect(last.has_value());
+            if(last.has_value())
+            {
+                expectEquals(last->prefix, directory.getChildFile("Qwen4-35B-A3B-Q4_K_M").getFullPathName());
+                expectEquals(last->index, 2);
+                expectEquals(last->count, 3);
+            }
+
+            auto const files = EngineLocal::getModelFiles(directory.getChildFile("Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf"));
+            expectEquals(static_cast<int>(files.size()), 3);
+            if(files.size() == 3_z)
+            {
+                expect(files[0] == directory.getChildFile("Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"));
+                expect(files[1] == directory.getChildFile("Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf"));
+                expect(files[2] == directory.getChildFile("Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"));
+            }
+        }
+    }
+};
+
+static ModelSplitTest modelSplitTest;
 
 ANALYSE_FILE_END
