@@ -102,5 +102,5 @@ Contributions by Thomas Barbé, Nolan Dupont, and Guilherme Zanchetta.
 The license terms of the dependencies are reproduced in the file `ThirdPartyLicenses.txt` distributed with Partiels.
 
 ### Models (downloaded on demand by Neuralyzer):
-- **[Qwen3.5](https://huggingface.co/Qwen/Qwen3.5-9B)** and **[Qwen3.8](https://huggingface.co/Qwen/Qwen3.8-27B)** by Qwen Team, Alibaba Cloud (Apache 2.0), GGUF versions by [Unsloth](https://huggingface.co/unsloth).
+- **[Qwen3.5](https://huggingface.co/Qwen/Qwen3.5-9B)**, **[Qwen3.8](https://huggingface.co/Qwen/Qwen3.8-27B)** and **[Qwen4](https://huggingface.co/Qwen/Qwen4-35B-A3B)** by Qwen Team, Alibaba Cloud (Apache 2.0), GGUF versions by [Unsloth](https://huggingface.co/unsloth) (Qwen3.5 and Qwen3.8) and [ggml.ai](https://huggingface.co/ggml-org) (Qwen4).
 - **[BGE-M3](https://huggingface.co/BAAI/bge-m3)** (MIT) and **[BGE Reranker v2 M3](https://huggingface.co/BAAI/bge-reranker-v2-m3)** (Apache 2.0) by BAAI, GGUF versions by [GPUStack](https://huggingface.co/gpustack).
