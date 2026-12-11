@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Dependencies/Misc/Source/Misc.h"
+#include <filesystem>
 namespace Anl = Misc;
 
 #define ANALYSE_FILE_BEGIN \
@@ -33,6 +34,14 @@ namespace Utils
     void notifyListener(juce::ApplicationCommandManager& commandManager, juce::ApplicationCommandManagerListener& listener, std::vector<int> const& commandIds);
     bool isCommandTicked(juce::ApplicationCommandManager& commandManager, int command);
     juce::String getCommandDescriptionWithKey(juce::ApplicationCommandManager const& commandManager, int command);
+
+    //! @brief Gets the file system path of a file
+    //! @details The path is created from the UTF-8 representation of the full path name, so the standard streams
+    //! can open the files whose paths contain non-ASCII characters (on Windows, the narrow strings are interpreted
+    //! with the ANSI code page).
+    //! @param file The file
+    //! @return The file system path of the file
+    std::filesystem::path toFileSystemPath(juce::File const& file);
 } // namespace Utils
 
 // https://timur.audio/using-locks-in-real-time-audio-processing-safely

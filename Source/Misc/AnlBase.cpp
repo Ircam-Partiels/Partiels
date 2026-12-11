@@ -49,4 +49,10 @@ juce::String Utils::getCommandDescriptionWithKey(juce::ApplicationCommandManager
     return {};
 }
 
+std::filesystem::path Utils::toFileSystemPath(juce::File const& file)
+{
+    auto const* path = file.getFullPathName().toRawUTF8();
+    return std::filesystem::path(std::u8string(reinterpret_cast<char8_t const*>(path)));
+}
+
 ANALYSE_FILE_END
