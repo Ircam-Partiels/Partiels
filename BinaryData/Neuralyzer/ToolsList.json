@@ -1322,7 +1322,7 @@
     },
     {
       "name": "save_track_results",
-      "description": "Save track analysis results to files in a temporary Partiels folder. The export format and format-specific options are provided as parameters. The items that cannot be exported (unknown item, track incompatible with the format, or running analysis) are reported as errors and the other items are exported.",
+      "description": "Save track analysis results to files in a directory (a new temporary Partiels folder by default). The export format and format-specific options are provided as parameters. The items that cannot be exported (unknown item, track incompatible with the format, or running analysis) are reported as errors and the other items are exported.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1406,6 +1406,10 @@
               ]
             },
             "description": "Outside grid justification flags for image exports"
+          },
+          "directory": {
+            "type": "string",
+            "description": "The absolute path of the directory where the files are saved (created if it doesn't exist). The existing files are never overwritten: a suffix is added to the names of the new files if needed. When not defined, the files are saved in a new temporary Partiels folder"
           }
         },
         "required": [
@@ -1419,7 +1423,7 @@
         "properties": {
           "directory": {
             "type": "string",
-            "description": "Temporary Partiels directory containing the exported files"
+            "description": "The directory containing the exported files"
           },
           "results": {
             "type": "object",
