@@ -555,11 +555,12 @@ namespace Application
 
                 //! @brief Exports the results of tracks and groups to a directory
                 //! @details As for the export of the application, the export can be performed on a background thread. The items
-                //! should be checked with getExportItems() beforehand.
+                //! should be checked with getExportItems() beforehand. The existing files of the directory are never
+                //! overwritten (a suffix is added to the names of the new files if needed).
                 //! @param documentAcsr The document accessor
                 //! @param identifiers The identifiers of the tracks and the groups to export
                 //! @param options The export options
-                //! @param directory The existing directory where the files are created
+                //! @param directory The directory where the files are created (created if it doesn't exist)
                 //! @param shouldAbort The flag to abort the export
                 //! @return For each item, the result of the operation and the exported files
                 std::map<juce::String, std::tuple<juce::Result, std::vector<juce::File>>> saveTrackResults(Document::Accessor const& documentAcsr, std::vector<juce::String> const& identifiers, Document::Exporter::Options const& options, juce::File const& directory, std::atomic<bool> const& shouldAbort);

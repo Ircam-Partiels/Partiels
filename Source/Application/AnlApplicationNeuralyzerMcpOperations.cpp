@@ -1852,6 +1852,15 @@ std::map<juce::String, std::tuple<juce::Result, std::vector<juce::File>>> Applic
     };
 
     std::map<juce::String, std::tuple<juce::Result, std::vector<juce::File>>> results;
+    auto const directoryResult = directory.createDirectory();
+    if(directoryResult.failed())
+    {
+        for(auto const& identifier : identifiers)
+        {
+            results.insert_or_assign(identifier, std::make_tuple(directoryResult, std::vector<juce::File>{}));
+        }
+        return results;
+    }
     for(auto const& identifier : identifiers)
     {
         // The files created by the export of an item are the files that didn't exist before
@@ -2208,6 +2217,100 @@ namespace Application::Neuralyzer::Mcp::Operations
     };
 
     static StatisticsUnitTest statisticsUnitTest;
+
+    class SaveTrackResultsUnitTest
+    : public juce::UnitTest
+    {
+    public:
+        SaveTrackResultsUnitTest()
+        : juce::UnitTest("Mcp Operations Save Track Results", "Application")
+        {
+        }
+
+        ~SaveTrackResultsUnitTest() override = default;
+
+        void runTest() override
+        {
+            Document::Accessor documentAcsr;
+            juce::AudioFormatManager audioFormatManager;
+            juce::UndoManager undoManager;
+            Document::Director documentDir(documentAcsr, audioFormatManager, undoManager);
+
+            documentDir.startAction();
+            auto const [groupResult, groupIdentifier] = documentDir.addGroup(0_z, NotificationType::synchronous);
+            auto const [trackResult, trackIdentifier] = documentDir.addTrack(groupIdentifier, 0_z, NotificationType::synchronous);
+            documentDir.endAction(ActionState::newTransaction, "New Track");
+            expect(groupResult.wasOk());
+            expect(trackResult.wasOk());
+
+            auto& trackAcsr = Document::Tools::getTrackAcsr(documentAcsr, trackIdentifier);
+            trackAcsr.setAttr<Track::AttrType::name>(juce::String("Markers"), NotificationType::synchronous);
+            std::vector<Track::Results::Markers> markers{{{0.0, 0.0, "a", {}}, {1.0, 0.5, "b", {}}}};
+            trackAcsr.setAttr<Track::AttrType::results>(Track::Results(std::move(markers)), NotificationType::synchronous);
+
+            Document::Exporter::Options options;
+            options.format = Document::Exporter::Options::Format::csv;
+            expect(getExportItems(documentAcsr, {trackIdentifier}, options).at(trackIdentifier).wasOk());
+
+            juce::TemporaryFile const temporaryDirectory;
+            auto const directory = temporaryDirectory.getFile().getChildFile("Sub Directory").getChildFile(juce::String::fromUTF8("R\xc3\xa9sultats"));
+            std::atomic<bool> shouldAbort{false};
+            auto const save = [&, identifier = trackIdentifier](juce::File const& target)
+            {
+                auto const results = saveTrackResults(documentAcsr, {identifier}, options, target, shouldAbort);
+                expectEquals(results.size(), 1_z);
+                return results.at(identifier);
+            };
+
+            juce::File firstFile;
+            beginTest("directory creation");
+            {
+                expect(!directory.exists());
+                auto const [result, files] = save(directory);
+                expect(result.wasOk(), result.getErrorMessage());
+                expect(directory.isDirectory());
+                expectEquals(files.size(), 1_z);
+                if(!files.empty())
+                {
+                    firstFile = files.front();
+                    expect(firstFile.existsAsFile());
+                    expect(firstFile.getParentDirectory() == directory);
+                    expect(firstFile.loadFileAsString().contains("b"));
+                }
+            }
+
+            beginTest("existing files");
+            {
+                // The existing files are preserved and only the new files are returned
+                expect(firstFile.replaceWithText("previous"));
+                auto const unrelatedFile = directory.getChildFile("Unrelated.txt");
+                expect(unrelatedFile.replaceWithText("unrelated"));
+                auto const [result, files] = save(directory);
+                expect(result.wasOk(), result.getErrorMessage());
+                expectEquals(files.size(), 1_z);
+                if(!files.empty())
+                {
+                    expect(files.front() != firstFile);
+                    expect(files.front().getParentDirectory() == directory);
+                    expect(files.front().loadFileAsString().contains("b"));
+                }
+                expectEquals(firstFile.loadFileAsString(), juce::String("previous"));
+                expectEquals(unrelatedFile.loadFileAsString(), juce::String("unrelated"));
+            }
+
+            beginTest("invalid directory");
+            {
+                // The directory can't be created inside a file
+                auto const [result, files] = save(directory.getChildFile("Unrelated.txt").getChildFile("Directory"));
+                expect(result.failed());
+                expect(files.empty());
+            }
+
+            expect(temporaryDirectory.getFile().deleteRecursively());
+        }
+    };
+
+    static SaveTrackResultsUnitTest saveTrackResultsUnitTest;
 
     class LinkedTracksUnitTest
     : public juce::UnitTest
