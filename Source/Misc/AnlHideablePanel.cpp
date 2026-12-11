@@ -20,7 +20,7 @@ void HideablePanel::Packager::paint(juce::Graphics& g)
 void HideablePanel::Packager::resized()
 {
     auto bounds = getLocalBounds();
-    mTitle.setBounds(bounds.removeFromTop(24));
+    mTitle.setBounds(bounds.removeFromTop(headerHeight - 1));
     mSeparator.setBounds(bounds.removeFromTop(1));
     mContent.setBounds(bounds);
 }
@@ -41,7 +41,7 @@ HideablePanel::Container::Container(juce::String const& title, juce::Component& 
 {
     mListener.onComponentResized = [this](juce::Component& component)
     {
-        setSize(component.getWidth() + shadowRadius * 2, component.getHeight() + 25 + shadowRadius * 2);
+        setSize(component.getWidth() + shadowRadius * 2, component.getHeight() + headerHeight + shadowRadius * 2);
     };
     mListener.attachTo(mContent);
     mListener.onComponentResized(mContent);
