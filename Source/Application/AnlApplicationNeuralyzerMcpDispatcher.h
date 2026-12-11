@@ -104,6 +104,15 @@ namespace Application
                 //! static methods ('results') and the result of the tool calls ('toolCallResult')
                 nlohmann::json createOfflineResponses();
 
+                //! @brief Reads a resource that does not require the application
+                //! @details The documentation is exposed as a collection of Sake (the files of a collection directory
+                //! under partiels://collection/): its manifest, its judged queries, the manual, the tutorials, and the
+                //! images of the manual are static, so Partiels --mcp-host answers them even when Partiels is not
+                //! running. Only the lists of the plugins require the application.
+                //! @param uri The URI of the resource
+                //! @return The result of resources/read, or nothing if the resource is not static
+                static std::optional<nlohmann::json> readStaticResource(std::string const& uri);
+
             private:
                 // Returns the result of the method or throws a ProtocolError
                 nlohmann::json callMethod(nlohmann::json const& params, DynamicToolMethods const& methods = DynamicToolMethods());

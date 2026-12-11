@@ -1,6 +1,7 @@
 #include "AnlApplicationNeuralyzerMcpDispatcher.h"
 #include "AnlApplicationInstance.h"
 #include <AnlNeuralyzerData.h>
+#include <AnlNeuralyzerImageData.h>
 #include <AnlNeuralyzerTutorialData.h>
 
 ANALYSE_FILE_BEGIN
@@ -59,50 +60,201 @@ namespace Application::Neuralyzer::Mcp
                            });
     }
 
-    static nlohmann::json listResources()
+    // The root of the URIs of the files of the collection of the documentation (the format of the collections of Sake:
+    // collection.json, queries.json, and the documents and the images of the documents directory)
+    static auto constexpr collectionRoot = "partiels://collection/";
+    static auto constexpr manualTitle = "Partiels User Manual";
+    static auto constexpr manualDescription = "The user manual for Partiels contains detailed information about how to use the application, including its features, interface, and troubleshooting tips. It serves as a comprehensive guide for users to understand and navigate the various functionalities of Partiels effectively.";
+    static auto constexpr installedPluginsTitle = "Installed Analysis Vamp Plugins List";
+    static auto constexpr webPluginsTitle = "Internet Analysis Vamp Plugins List";
+
+    // Gets the URI of a file of the collection from its path in the collection (the segments are percent-encoded)
+    static std::string getCollectionUri(juce::String const& path)
+    {
+        juce::StringArray segments;
+        for(auto const& segment : juce::StringArray::fromTokens(path, "/", ""))
+        {
+            segments.add(juce::URL::addEscapeChars(segment, false, false));
+        }
+        return (juce::String(collectionRoot) + segments.joinIntoString("/")).toStdString();
+    }
+
+    // Gets the URI of a document of the collection from its title
+    static std::string getDocumentUri(juce::String const& title)
+    {
+        return getCollectionUri("documents/" + title + ".md");
+    }
+
+    // Gets the alternative text of an image of the manual from its file name, since the alternative texts of the
+    // manual are generic (for instance "Export analyses" for section-export-analyses.4.a-v1.0.7.png)
+    static juce::String getImageDescription(juce::String const& fileName)
+    {
+        auto name = juce::File::createFileWithoutCheckingPath(fileName).getFileNameWithoutExtension();
+        auto const versionIndex = name.lastIndexOf("-v");
+        if(versionIndex > 0 && name.substring(versionIndex + 2).containsOnly("0123456789."))
+        {
+            name = name.substring(0, versionIndex);
+        }
+        if(name.startsWith("section-"))
+        {
+            name = name.substring(8);
+        }
+        name = name.upToFirstOccurrenceOf(".", false, false).replaceCharacter('-', ' ').trim();
+        return name.substring(0, 1).toUpperCase() + name.substring(1);
+    }
+
+    // Removes the paragraph and line break tags of a line of HTML (the other tags are kept)
+    static juce::String removeParagraphTags(juce::String const& line)
+    {
+        juce::String result;
+        auto remaining = line;
+        while(remaining.contains("<") && remaining.fromFirstOccurrenceOf("<", false, false).contains(">"))
+        {
+            result << remaining.upToFirstOccurrenceOf("<", false, false);
+            auto const tag = remaining.fromFirstOccurrenceOf("<", false, false).upToFirstOccurrenceOf(">", false, false);
+            auto const name = tag.trimCharactersAtEnd("/").upToFirstOccurrenceOf(" ", false, false).toLowerCase();
+            if(name != "p" && name != "/p" && name != "br")
+            {
+                result << "<" << tag << ">";
+            }
+            remaining = remaining.fromFirstOccurrenceOf("<", false, false).fromFirstOccurrenceOf(">", false, false);
+        }
+        return result + remaining;
+    }
+
+    // Converts the HTML images of the manual into Markdown images of the images directory of the collection, and
+    // removes the paragraphs and the line breaks around them, since the Markdown of an HTML block is not parsed
+    static juce::String convertManualImages(juce::String const& text)
+    {
+        juce::StringArray lines;
+        for(auto line : juce::StringArray::fromLines(text))
+        {
+            if(line.contains("<img"))
+            {
+                juce::String converted;
+                auto remaining = line;
+                while(remaining.contains("<img") && remaining.fromFirstOccurrenceOf("<img", false, false).contains(">"))
+                {
+                    converted << remaining.upToFirstOccurrenceOf("<img", false, false);
+                    auto const tag = remaining.fromFirstOccurrenceOf("<img", false, false).upToFirstOccurrenceOf(">", false, false);
+                    auto const fileName = tag.fromFirstOccurrenceOf("src=\"", false, false).upToFirstOccurrenceOf("\"", false, false).fromLastOccurrenceOf("/", false, false);
+                    if(fileName.isNotEmpty())
+                    {
+                        converted << "![" << getImageDescription(fileName) << "](images/" << fileName << ")";
+                    }
+                    remaining = remaining.fromFirstOccurrenceOf("<img", false, false).fromFirstOccurrenceOf(">", false, false);
+                }
+                lines.add(removeParagraphTags(converted + remaining).trimEnd());
+            }
+            else
+            {
+                // The lines with only paragraph tags around the images become blank lines
+                lines.add(removeParagraphTags(line).trim().isEmpty() ? juce::String() : line);
+            }
+        }
+        return lines.joinIntoString("\n");
+    }
+
+    // Gets a resource of the list of resources
+    static nlohmann::json createResource(std::string const& uri, std::string const& name, std::string const& title, std::string const& description, std::string const& mimeType)
+    {
+        nlohmann::json resource;
+        resource["uri"] = uri;
+        resource["name"] = name;
+        resource["title"] = title;
+        resource["description"] = description;
+        resource["mimeType"] = mimeType;
+        return resource;
+    }
+
+    // Gets the result of resources/read with a text content
+    static nlohmann::json createTextContent(std::string const& uri, std::string const& mimeType, juce::String const& text)
     {
         nlohmann::json result;
-        result["resources"] = nlohmann::json::array();
-        {
-            nlohmann::json resource;
-            resource["uri"] = std::string("partiels://manual");
-            resource["name"] = "Partiels User Manual";
-            resource["title"] = "Partiels User Manual";
-            resource["description"] = "The user manual for Partiels contains detailed information about how to use the application, including its features, interface, and troubleshooting tips. It serves as a comprehensive guide for users to understand and navigate the various functionalities of Partiels effectively.";
-            resource["mimeType"] = "text/markdown";
-            result["resources"].push_back(std::move(resource));
-        }
-        {
-            nlohmann::json resource;
-            resource["uri"] = std::string("partiels://available_plugins_list");
-            resource["name"] = "Installed Analysis Vamp Plugins List";
-            resource["title"] = "Installed Analysis Vamp Plugins List";
-            resource["description"] = "The list of analysis Vamp plugins (keys and brief descriptions) available on the system";
-            resource["mimeType"] = "text/markdown";
-            result["resources"].push_back(std::move(resource));
-        }
-        {
-            nlohmann::json resource;
-            resource["uri"] = std::string("partiels://web_plugins_list");
-            resource["name"] = "Internet Analysis Vamp Plugins List";
-            resource["title"] = "Internet Analysis Vamp Plugins List";
-            resource["description"] = "The list of analysis Vamp plugin libraries available on internet that are compatible with the system but not installed (they must be installed before they can be used)";
-            resource["mimeType"] = "text/markdown";
-            result["resources"].push_back(std::move(resource));
-        }
-        for(auto i = 0; i < AnlNeuralyzerTutorialData::namedResourceListSize; ++i)
-        {
-            nlohmann::json resource;
-            resource["uri"] = std::string("partiels://") + AnlNeuralyzerTutorialData::namedResourceList[i];
-            resource["name"] = "Tutorial " + std::to_string(i + 1);
-            resource["title"] = juce::File::createFileWithoutCheckingPath(AnlNeuralyzerTutorialData::originalFilenames[i]).getFileNameWithoutExtension();
-            resource["description"] = AnlNeuralyzerTutorialData::originalFilenames[i];
-            resource["mimeType"] = "text/markdown";
-            result["resources"].push_back(std::move(resource));
-        }
+        result["contents"] = nlohmann::json::array();
+        nlohmann::json content;
+        content["uri"] = uri;
+        content["mimeType"] = mimeType;
+        content["text"] = text;
+        result["contents"].push_back(std::move(content));
         return result;
     }
 
+    // Lists the files of the collection of the documentation, with the resources that require the application (the
+    // lists of the plugins) if needed
+    static nlohmann::json listResources(bool withApplicationResources)
+    {
+        nlohmann::json result;
+        auto& resources = result["resources"];
+        resources = nlohmann::json::array();
+        resources.push_back(createResource(getCollectionUri("collection.json"), "collection.json", "Partiels Documentation Collection", "The manifest of the collection of the documentation of Partiels (the format of the collections of Sake)", "application/json"));
+        resources.push_back(createResource(getCollectionUri("queries.json"), "queries.json", "Partiels Documentation Judged Queries", "The judged queries that evaluate the search of the documentation of Partiels", "application/json"));
+        resources.push_back(createResource(getDocumentUri(manualTitle), manualTitle, manualTitle, manualDescription, "text/markdown"));
+        if(withApplicationResources)
+        {
+            resources.push_back(createResource(getDocumentUri(installedPluginsTitle), installedPluginsTitle, installedPluginsTitle, "The list of analysis Vamp plugins (keys and brief descriptions) available on the system", "text/markdown"));
+            resources.push_back(createResource(getDocumentUri(webPluginsTitle), webPluginsTitle, webPluginsTitle, "The list of analysis Vamp plugin libraries available on internet that are compatible with the system but not installed (they must be installed before they can be used)", "text/markdown"));
+        }
+        for(auto i = 0; i < AnlNeuralyzerTutorialData::namedResourceListSize; ++i)
+        {
+            auto const title = juce::File::createFileWithoutCheckingPath(AnlNeuralyzerTutorialData::originalFilenames[i]).getFileNameWithoutExtension();
+            resources.push_back(createResource(getDocumentUri(title), "Tutorial " + std::to_string(i + 1), title.toStdString(), AnlNeuralyzerTutorialData::originalFilenames[i], "text/markdown"));
+        }
+        for(auto i = 0; i < AnlNeuralyzerImageData::namedResourceListSize; ++i)
+        {
+            auto const fileName = juce::String(AnlNeuralyzerImageData::originalFilenames[i]);
+            resources.push_back(createResource(getCollectionUri("documents/images/" + fileName), fileName.toStdString(), getImageDescription(fileName).toStdString(), "An image of the user manual", "image/png"));
+        }
+        return result;
+    }
+} // namespace Application::Neuralyzer::Mcp
+
+std::optional<nlohmann::json> Application::Neuralyzer::Mcp::Dispatcher::readStaticResource(std::string const& uri)
+{
+    if(uri == getCollectionUri("collection.json"))
+    {
+        return createTextContent(uri, "application/json", juce::String::fromUTF8(AnlNeuralyzerData::collection_json, AnlNeuralyzerData::collection_jsonSize));
+    }
+    if(uri == getCollectionUri("queries.json"))
+    {
+        return createTextContent(uri, "application/json", juce::String::fromUTF8(AnlNeuralyzerData::queries_json, AnlNeuralyzerData::queries_jsonSize));
+    }
+    if(uri == getDocumentUri(manualTitle))
+    {
+        auto const manual = juce::String::fromUTF8(AnlNeuralyzerData::PartielsManual_md, AnlNeuralyzerData::PartielsManual_mdSize);
+        return createTextContent(uri, "text/markdown", juce::String("# ") + manualTitle + "\n" + manualDescription + "\n\n" + convertManualImages(manual));
+    }
+    for(auto i = 0; i < AnlNeuralyzerTutorialData::namedResourceListSize; ++i)
+    {
+        auto const title = juce::File::createFileWithoutCheckingPath(AnlNeuralyzerTutorialData::originalFilenames[i]).getFileNameWithoutExtension();
+        if(uri == getDocumentUri(title))
+        {
+            int size = 0;
+            auto const* data = AnlNeuralyzerTutorialData::getNamedResource(AnlNeuralyzerTutorialData::namedResourceList[i], size);
+            return createTextContent(uri, "text/markdown", juce::String::fromUTF8(data, size));
+        }
+    }
+    for(auto i = 0; i < AnlNeuralyzerImageData::namedResourceListSize; ++i)
+    {
+        if(uri == getCollectionUri("documents/images/" + juce::String(AnlNeuralyzerImageData::originalFilenames[i])))
+        {
+            int size = 0;
+            auto const* data = AnlNeuralyzerImageData::getNamedResource(AnlNeuralyzerImageData::namedResourceList[i], size);
+            nlohmann::json result;
+            result["contents"] = nlohmann::json::array();
+            nlohmann::json content;
+            content["uri"] = uri;
+            content["mimeType"] = "image/png";
+            content["blob"] = juce::Base64::toBase64(data, static_cast<size_t>(size));
+            result["contents"].push_back(std::move(content));
+            return result;
+        }
+    }
+    return std::nullopt;
+}
+
+namespace Application::Neuralyzer::Mcp
+{
     static nlohmann::json readResource(Handlers& handlers, nlohmann::json const& request)
     {
         if(!request.contains("params") || !request.at("params").is_object())
@@ -117,25 +269,12 @@ namespace Application::Neuralyzer::Mcp
         }
 
         auto const uri = params.at("uri").get<std::string>();
-        if(uri == std::string("partiels://manual"))
+        if(auto const result = Dispatcher::readStaticResource(uri))
         {
-            nlohmann::json result;
-            result["contents"] = nlohmann::json::array();
-            nlohmann::json content;
-            content["uri"] = uri;
-            content["mimeType"] = "text/markdown";
-            content["text"] = juce::String("# Partiels User Manual\nThe user manual for Partiels contains detailed information about how to use the application, including its features, interface, and troubleshooting tips. It serves as a comprehensive guide for users to understand and navigate the various functionalities of Partiels effectively\n\n") + juce::String::fromUTF8(AnlNeuralyzerData::PartielsManual_md, AnlNeuralyzerData::PartielsManual_mdSize);
-            result["contents"].push_back(std::move(content));
-            return result;
+            return *result;
         }
-        if(uri == std::string("partiels://available_plugins_list"))
+        if(uri == getDocumentUri(installedPluginsTitle))
         {
-            nlohmann::json result;
-            result["contents"] = nlohmann::json::array();
-            nlohmann::json content;
-            content["uri"] = uri;
-            content["mimeType"] = "text/markdown";
-
             juce::String resource;
             resource << "# Analysis Vamp Plugins List\n";
             resource << "The list of analysis Vamp plugins (keys and brief descriptions) available on the system\n\n";
@@ -151,19 +290,10 @@ namespace Application::Neuralyzer::Mcp
                 resource << "- Details: " << description.value("details", juce::String("Empty")) << "\n";
                 resource << "- Key: " << key.dump() << "\n\n";
             }
-
-            content["text"] = resource;
-            result["contents"].push_back(std::move(content));
-            return result;
+            return createTextContent(uri, "text/markdown", resource);
         }
-        if(uri == std::string("partiels://web_plugins_list"))
+        if(uri == getDocumentUri(webPluginsTitle))
         {
-            nlohmann::json result;
-            result["contents"] = nlohmann::json::array();
-            nlohmann::json content;
-            content["uri"] = uri;
-            content["mimeType"] = "text/markdown";
-
             juce::String resource;
             resource << "# Internet Analysis Vamp Plugins List\n";
             resource << "The list of analysis Vamp plugin libraries available on internet that are compatible with the system but not installed. ";
@@ -189,29 +319,8 @@ namespace Application::Neuralyzer::Mcp
                 }
                 resource << "- Downloadable: " << (plugin.getDownloadUrl().isNotEmpty() ? "yes" : "no (see the website)") << "\n\n";
             }
-
-            content["text"] = resource;
-            result["contents"].push_back(std::move(content));
-            return result;
+            return createTextContent(uri, "text/markdown", resource);
         }
-
-        for(auto i = 0; i < AnlNeuralyzerTutorialData::namedResourceListSize; ++i)
-        {
-            if(uri == std::string("partiels://") + AnlNeuralyzerTutorialData::namedResourceList[i])
-            {
-                nlohmann::json result;
-                result["contents"] = nlohmann::json::array();
-                nlohmann::json content;
-                content["uri"] = uri;
-                content["mimeType"] = "text/markdown";
-                int size = 0;
-                auto const resource = AnlNeuralyzerTutorialData::getNamedResource(AnlNeuralyzerTutorialData::namedResourceList[i], size);
-                content["text"] = juce::String::fromUTF8(resource, size);
-                result["contents"].push_back(std::move(content));
-                return result;
-            }
-        }
-
         throw ProtocolError(ErrorCode::resourceNotFound, "Resource not found: " + uri);
     }
 } // namespace Application::Neuralyzer::Mcp
@@ -272,10 +381,12 @@ nlohmann::json Application::Neuralyzer::Mcp::Dispatcher::createOfflineResponses(
     };
     nlohmann::json responses;
     responses["protocolVersions"] = supportedProtocolVersions;
-    for(auto const* method : {"initialize", "ping", "tools/list", "resources/list", "resources/templates/list"})
+    for(auto const* method : {"initialize", "ping", "tools/list", "resources/templates/list"})
     {
         responses["results"][method] = callMethod({{"method", method}}, methods);
     }
+    // The resources that require the application (the lists of the plugins) are not available
+    responses["results"]["resources/list"] = listResources(false);
     responses["toolCallResult"] = createToolErrorResponse("Partiels is not running or its MCP server is not enabled. Launch Partiels and enable the option MCP Server in the settings of its agent, then try again.");
     return responses;
 }
@@ -305,7 +416,7 @@ nlohmann::json Application::Neuralyzer::Mcp::Dispatcher::callMethod(nlohmann::js
         if(!hasDocumentationTools(methods))
         {
             instructions << "\nDocumentation:\n";
-            instructions << "- The documentation search tools are not available. When you can access the MCP resources, read the user manual (`partiels://manual`), the tutorials, and the list of the installed plugins (`partiels://available_plugins_list`) instead of searching the documentation; otherwise, rely on the results of the tools and ask the user for the missing information (e.g., the plugin keys).\n";
+            instructions << "- The documentation search tools are not available. When you can access the MCP resources, read the user manual (`" << juce::String(getDocumentUri(manualTitle)) << "`), the tutorials, and the list of the installed plugins (`" << juce::String(getDocumentUri(installedPluginsTitle)) << "`) instead of searching the documentation; otherwise, rely on the results of the tools and ask the user for the missing information (e.g., the plugin keys).\n";
         }
         result["instructions"] = instructions;
         return result;
@@ -338,7 +449,7 @@ nlohmann::json Application::Neuralyzer::Mcp::Dispatcher::callMethod(nlohmann::js
     if(method == "resources/list")
     {
         MiscDebug("Application::Neuralyzer::Mcp::Dispatcher", "Received MCP resources/list");
-        return listResources();
+        return listResources(true);
     }
     if(method == "resources/read")
     {
@@ -390,7 +501,7 @@ nlohmann::json Application::Neuralyzer::Mcp::Dispatcher::callMethod(nlohmann::js
         // client got the list of the offline responses) are tool execution errors so the model can adapt its request
         if(isDocumentationTool(toolName))
         {
-            return createToolErrorResponse("The documentation tools are disabled in the settings of the agent of Partiels (option MCP Documentation Tools). Read the resource 'partiels://manual' instead if you can access the MCP resources, or ask the user to enable the option.");
+            return createToolErrorResponse("The documentation tools are disabled in the settings of the agent of Partiels (option MCP Documentation Tools). Read the resource '" + getDocumentUri(manualTitle) + "' instead if you can access the MCP resources, or ask the user to enable the option.");
         }
         if(isListedTool(toolName))
         {
@@ -512,7 +623,8 @@ std::vector<std::pair<std::string, std::string>> Application::Neuralyzer::Mcp::D
     for(auto const& resource : listResults.at("resources"))
     {
         MiscWeakAssert(resource.contains("name") && resource.at("name").is_string() && resource.contains("uri") && resource.at("uri").is_string());
-        if(resource.contains("title") && resource.at("title").is_string() && resource.contains("uri") && resource.at("uri").is_string())
+        // Only the Markdown documents are indexed (not the manifest, the judged queries, and the images of the collection)
+        if(resource.contains("title") && resource.at("title").is_string() && resource.contains("uri") && resource.at("uri").is_string() && resource.value("mimeType", std::string{}) == "text/markdown")
         {
             nlohmann::json readRequest;
             readRequest["method"] = "resources/read";
@@ -799,6 +911,73 @@ namespace Application::Neuralyzer::Mcp
                 expectEquals(getErrorCode({{"method", "unknown"}}), ErrorCode::methodNotFound);
                 expectEquals(getErrorCode({{"method", "tools/call"}, {"params", {{"name", "unknown"}}}}), ErrorCode::invalidParams);
                 expectEquals(getErrorCode({{"method", "resources/read"}, {"params", {{"uri", "partiels://unknown"}}}}), ErrorCode::resourceNotFound);
+            }
+
+            beginTest("resources");
+            {
+                Dispatcher dispatcher(Instance::get());
+                auto const getUris = [](nlohmann::json const& list)
+                {
+                    std::set<std::string> uris;
+                    for(auto const& resource : list.at("resources"))
+                    {
+                        uris.insert(resource.at("uri").get<std::string>());
+                    }
+                    return uris;
+                };
+
+                // The files of the collection are under the root of the collection, with percent-encoded paths
+                auto const uris = getUris(dispatcher.callMethod({{"method", "resources/list"}}));
+                for(auto const& uri : uris)
+                {
+                    expect(uri.rfind(collectionRoot, 0_z) == 0_z && uri.find(' ') == std::string::npos, uri);
+                }
+                expect(uris.count("partiels://collection/collection.json") == 1_z);
+                expect(uris.count("partiels://collection/queries.json") == 1_z);
+                expect(uris.count("partiels://collection/documents/Partiels%20User%20Manual.md") == 1_z);
+                expect(uris.count(getDocumentUri(installedPluginsTitle)) == 1_z);
+                expect(AnlNeuralyzerImageData::namedResourceListSize > 0);
+
+                // The offline list (Partiels --mcp-host without Partiels) only has the static resources
+                auto const offlineUris = getUris(dispatcher.createOfflineResponses().at("results").at("resources/list"));
+                expect(offlineUris.count(getDocumentUri(installedPluginsTitle)) == 0_z && offlineUris.count(getDocumentUri(webPluginsTitle)) == 0_z);
+                expectEquals(offlineUris.size() + 2_z, uris.size());
+                for(auto const& uri : offlineUris)
+                {
+                    auto const result = Dispatcher::readStaticResource(uri);
+                    expect(result.has_value() && result.value() == dispatcher.callMethod({{"method", "resources/read"}, {"params", {{"uri", uri}}}}), uri);
+                }
+                expect(!Dispatcher::readStaticResource(getDocumentUri(installedPluginsTitle)).has_value());
+
+                // The manifest and the judged queries of the collection
+                auto const manifest = nlohmann::json::parse(Dispatcher::readStaticResource(getCollectionUri("collection.json")).value().at("contents").at(0).at("text").get<std::string>());
+                expectEquals(manifest.value("id", std::string{}), std::string("partiels-app"));
+                auto const queries = nlohmann::json::parse(Dispatcher::readStaticResource(getCollectionUri("queries.json")).value().at("contents").at(0).at("text").get<std::string>());
+                expect(!queries.at("queries").empty());
+
+                // The images of the manual are Markdown images of the collection
+                auto const manual = juce::String::fromUTF8(Dispatcher::readStaticResource(getDocumentUri(manualTitle)).value().at("contents").at(0).at("text").get<std::string>().c_str());
+                expect(manual.startsWith("# Partiels User Manual\n") && !manual.contains("<img") && manual.contains("](images/"));
+                auto remaining = manual;
+                while(remaining.contains("](images/"))
+                {
+                    auto const fileName = remaining.fromFirstOccurrenceOf("](images/", false, false).upToFirstOccurrenceOf(")", false, false);
+                    auto const image = Dispatcher::readStaticResource(getCollectionUri("documents/images/" + fileName));
+                    expect(image.has_value(), fileName);
+                    if(image.has_value())
+                    {
+                        juce::MemoryOutputStream stream;
+                        expect(juce::Base64::convertFromBase64(stream, image.value().at("contents").at(0).at("blob").get<std::string>()));
+                        expect(stream.getDataSize() > 8_z && std::memcmp(stream.getData(), "\x89PNG", 4_z) == 0, fileName);
+                    }
+                    remaining = remaining.fromFirstOccurrenceOf("](images/", false, false);
+                }
+
+                // The conversion of the HTML images
+                expectEquals(getImageDescription("section-export-analyses.4.a-v1.0.7.png"), juce::String("Export analyses"));
+                expectEquals(getImageDescription("Partiels-Compatibility.png"), juce::String("Partiels Compatibility"));
+                expectEquals(convertManualImages("Text\n<p align=\"center\">\n<img src=\"../Docs/Images/overview-v2.1.1.png\" alt=\"Example\" width=\"600\"/><br>\n</p>\n<p align=\"center\"><img src=\"Images/section-tracks.1-v1.0.6.png\"/></p>\n<div></div>"),
+                             juce::String("Text\n\n![Overview](images/overview-v2.1.1.png)\n\n![Tracks](images/section-tracks.1-v1.0.6.png)\n<div></div>"));
             }
 
             beginTest("tool errors");

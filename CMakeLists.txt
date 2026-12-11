@@ -292,9 +292,22 @@ file(GLOB PartielsNeuralyzerDataSources
     ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/*.json
     ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/*.md
     ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/*.txt
+    ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/Collection/*.json
     ${CMAKE_CURRENT_BINARY_DIR}/Partiels-Manual.md
     )
 juce_add_binary_data(AnlNeuralyzerData HEADER_NAME "AnlNeuralyzerData.h" NAMESPACE AnlNeuralyzerData SOURCES ${PartielsNeuralyzerDataSources})
+
+# The images of the manual, exposed with the documentation by the MCP server (only the images used by the manual)
+file(GLOB PartielsNeuralyzerImageCandidates ${CMAKE_CURRENT_SOURCE_DIR}/Docs/Images/*.png ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/*.png)
+set(PartielsNeuralyzerImageDataSources)
+foreach(IMAGE_FILE ${PartielsNeuralyzerImageCandidates})
+    get_filename_component(IMAGE_NAME ${IMAGE_FILE} NAME)
+    string(FIND "${MANUAL_CONTENT}" "/${IMAGE_NAME}\"" IMAGE_POSITION)
+    if(NOT IMAGE_POSITION EQUAL -1)
+        list(APPEND PartielsNeuralyzerImageDataSources ${IMAGE_FILE})
+    endif()
+endforeach()
+juce_add_binary_data(AnlNeuralyzerImageData HEADER_NAME "AnlNeuralyzerImageData.h" NAMESPACE AnlNeuralyzerImageData SOURCES ${PartielsNeuralyzerImageDataSources})
 
 file(GLOB PartielsMermaidDataSources
     ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/Mermaid/*.html
@@ -331,6 +344,7 @@ target_link_libraries(Partiels PRIVATE
     AnlCursorsData
     AnlNeuralyzerData
     AnlNeuralyzerTutorialData
+    AnlNeuralyzerImageData
     AnlMermaidData
     juce::juce_gui_extra
     juce::juce_audio_formats
