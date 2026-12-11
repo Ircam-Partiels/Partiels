@@ -147,6 +147,25 @@ namespace Application
             //! @brief Gets the error message when the context is full.
             static juce::String getContextFullMessage();
 
+            //! @brief The position of a file in a model split in several files named PREFIX-NNNNN-of-NNNNN.gguf.
+            struct ModelSplit
+            {
+                juce::String prefix; //!< The path without the split suffix
+                int32_t index;       //!< The index of the file (from 0)
+                int32_t count;       //!< The number of files
+            };
+
+            //! @brief Gets the position of a file in a split model.
+            //! @details llama.cpp only loads a split model from its first file and finds the other files next to it.
+            //! @param path The path (or the name) of the file.
+            //! @return The position of the file, or nothing if the file is not a file of a split model.
+            static std::optional<ModelSplit> getModelSplit(juce::String const& path);
+
+            //! @brief Gets all the files of a model.
+            //! @param modelFile The model file (any file of a split model).
+            //! @return The files of a split model, or the model file if the model is not split.
+            static std::vector<juce::File> getModelFiles(juce::File const& modelFile);
+
         private:
             //! @brief A part of the content evaluated in the context memory: text tokens or a media.
             struct ContextChunk
