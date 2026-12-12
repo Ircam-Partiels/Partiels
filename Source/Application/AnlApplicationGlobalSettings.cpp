@@ -29,6 +29,12 @@ namespace
         return {juce::translate("Night"), juce::translate("Day"), juce::translate("Grass"), juce::translate("Automatic")};
     }
 
+    juce::StringArray getPitchNotationNames()
+    {
+        static_assert(magic_enum::enum_count<Format::PitchNotation>() == static_cast<size_t>(2));
+        return {juce::translate("Scientific Pitch Notation"), juce::translate("MIDI Note Number")};
+    }
+
     juce::StringArray getPlaybackToggleModeNames()
     {
         static_assert(magic_enum::enum_count<Application::PlaybackToggleMode>() == static_cast<size_t>(2));
@@ -65,6 +71,14 @@ Application::GlobalSettingsContent::GlobalSettingsContent()
                                       Instance::get().getApplicationAccessor().setAttr<AttrType::playbackToggleMode>(mode.value(), NotificationType::synchronous);
                                   }
                               })
+, mPropertyPitchNotation(juce::translate("Pitch Notation"), juce::translate("The notation used to display and edit the pitches corresponding to the frequencies of the vertical zooms"), "", getPitchNotationNames(), [](size_t index)
+                         {
+                             auto const notation = magic_enum::enum_cast<Format::PitchNotation>(static_cast<int>(index));
+                             if(notation.has_value())
+                             {
+                                 Instance::get().getApplicationAccessor().setAttr<AttrType::pitchNotation>(notation.value(), NotificationType::synchronous);
+                             }
+                         })
 , mPropertyAutoUpdate(juce::translate("Automatic Check for New Version"), juce::translate("Check for a new version when the application starts"), [](bool state)
                       {
                           Instance::get().getApplicationAccessor().setAttr<AttrType::autoUpdate>(state, NotificationType::synchronous);
@@ -158,6 +172,7 @@ Application::GlobalSettingsContent::GlobalSettingsContent()
     addAndMakeVisible(mPropertyIgnoreTimeSelection);
     addAndMakeVisible(mPropertyPreserveFullDuration);
     addAndMakeVisible(mPropertyPlaybackToggleMode);
+    addAndMakeVisible(mPropertyPitchNotation);
     addAndMakeVisible(mPropertyAutoUpdate);
     addAndMakeVisible(mPropertyIncludePreReleases);
     addAndMakeVisible(mPropertyDefaultTemplate);
@@ -200,6 +215,11 @@ Application::GlobalSettingsContent::GlobalSettingsContent()
                 mPropertyPlaybackToggleMode.entry.setSelectedId(static_cast<int>(acsr.getAttr<AttrType::playbackToggleMode>()) + 1, juce::NotificationType::dontSendNotification);
                 break;
             }
+            case AttrType::pitchNotation:
+            {
+                mPropertyPitchNotation.entry.setSelectedId(static_cast<int>(acsr.getAttr<AttrType::pitchNotation>()) + 1, juce::NotificationType::dontSendNotification);
+                break;
+            }
             case AttrType::includePreReleases:
             {
                 mPropertyIncludePreReleases.entry.setToggleState(acsr.getAttr<AttrType::includePreReleases>(), juce::NotificationType::dontSendNotification);
@@ -232,7 +252,6 @@ Application::GlobalSettingsContent::GlobalSettingsContent()
             case AttrType::timeZoomAnchorOnPlayhead:
             case AttrType::globalGraphicPreset:
             case AttrType::showTooltipBubble:
-            case AttrType::pitchNotation:
                 break;
         }
     };
@@ -260,6 +279,7 @@ void Application::GlobalSettingsContent::resized()
     setBounds(mPropertyIgnoreTimeSelection);
     setBounds(mPropertyPreserveFullDuration);
     setBounds(mPropertyPlaybackToggleMode);
+    setBounds(mPropertyPitchNotation);
     setBounds(mPropertyAutoUpdate);
     setBounds(mPropertyIncludePreReleases);
     setBounds(mPropertyDefaultTemplate);
