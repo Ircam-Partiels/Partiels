@@ -1,4 +1,71 @@
 
+v3.0.0
+
+- Add: Add an AI agent (beta) to analyze, explore and edit documents using natural language, with a local model (llama.cpp) or a remote server compatible with the OpenAI API
+- Add: Add an MCP server to control Partiels from external AI applications (Claude desktop application, GitHub Copilot, llama.cpp server)
+- Add: Distribute the Partiels extension for the Claude desktop application (Partiels.mcpb) and add the CLI command --mcpb to create it
+- Add: Add support for multitrack outputs (plugins that return several linked tracks for the same output, e.g. the pitches of a polyphonic analysis)
+- Add: Add support for alias parameters (parameters that are alternative ways of setting other parameters)
+- Add: Add support for the frequency domain window defined by the plugins (IVE) and use it in the factory spectrogram
+- Add: Display the names of the values of the extra outputs defined by the plugins (IVE 0.0.9), e.g. the instruments of General MIDI programs
+- Add: Add the Aggregator Notes factory plugin to segment frequency points into notes using markers
+- Add: Add the Self-Similarity Matrix factory plugin
+- Add: Add backward compatibility with the previous versions of the IRCAM plugins (SuperVP, PM2, IrcamDescriptor and IrcamBeat)
+- Add: Add the instant results window for tracks and groups with values or vectors
+- Add: Add a popup menu on right click on the thumbnails of tracks and groups
+- Add: Add the mute and solo of the audio channels in the header of the document
+- Add: Add the marker style property (bar or underline)
+- Add: Add the global settings window (replaces the global settings and theme menus)
+- Add: Add tooltip bubbles next to the mouse (View → Tooltip Bubble)
+- Add: Add a button to rescan the plugins
+- Add: Download, install and update the Partiels Vamp plugins from the plugin list (with a minimum version requirement and support for pre-releases)
+- Add: Add an option to include pre-release versions when checking for Partiels updates
+- Add: Add the option --vamp-path-only to the CLI command --plugin-list
+- Add: Include the Partiels Vamp plugin bundles (Signal, Speech and Music) in the release download links
+- Add: Associate an icon with the Vamp plugin bundles on macOS
+- Add: Add a website for Partiels (https://ircam-partiels.github.io/Partiels)
+- Add: Distribute the licenses of the dependencies with Partiels
+- Imp: Change the license to AGPL-3.0
+- Imp: Display and control the bin zoom in hertz when the bins correspond to frequencies
+- Imp: Enable the logarithmic scale by default when creating a track with frequencies
+- Imp: Determine the position of the new tracks in the group based on their type
+- Imp: Use the current sample rate for new plugin tracks
+- Imp: Preserve the order of the parameters of the plugins in the interfaces
+- Imp: Provide the results of the input tracks to the plugins when preparing the analysis
+- Imp: Display the description of the inputs in the tooltips of the input tracks
+- Imp: Display the extra thresholds as toggle buttons when the extra outputs can only be 0 or 1
+- Imp: Improve the support for empty values in CSV files
+- Imp: Fill the background of exported images
+- Imp: Improve the rendering of the grid
+- Imp: Improve the state of the export button (disabled when nothing is selected or when the options are not valid)
+- Imp: Use native child windows for floating windows
+- Imp: Improve the focus management of the property panels
+- Imp: Improve the interface (colors, SVG icons, time ruler, transport display, OSC and new group buttons)
+- Imp: Improve the management of translated strings and update the French and Portuguese translations
+- Imp: Remove the SDIF/JSON converter (CLI commands --sdif2json and --json2sdif)
+- Imp: Remove the support for plugin color maps
+- Imp: Update the vamp-plugin-sdk (support for .cat files with .vamp bundles)
+- Imp: Update JUCE to version 9.0.7
+- Fix: Fix the document that was incorrectly marked as modified when loading the description of the plugins
+- Fix: Fix the forced rescan of the plugins
+- Fix: Fix the temporary file of the downloads
+- Fix: Fix the backup file that was shared with other applications on Linux and Windows
+- Fix: Fix the file chooser when only one image is exported
+- Fix: Fix the plot dimensions and the color of the outside grid of exported images
+- Fix: Fix the ticks of the grid outside the visible range
+- Fix: Fix the management of the reference track for the grid of the groups
+- Fix: Fix the tooltips of the property sliders
+- Fix: Fix the default value of the threshold sliders of the groups
+- Fix: Fix the block size and step size of the processor properties of the groups
+- Fix: Fix the bin names of the factory spectrogram
+- Fix: Fix the modification of results when the saved data is empty
+- Fix: Fix the update of the channel layout for the input tracks
+- Fix: Fix the data access when rendering the tracks
+- Fix: Fix the overwriting of the original results file in the LAB format
+- Fix: Fix the shutdown when the command line is running
+
+v2.6.0
+
 - Imp: Distribute Partiels as an installer package (pkg) in addition to the DMG file on macOS
 - Imp: Split the macOS universal binary into separate Intel and ARM binaries following the discontinuation of Intel support in macOS 27
 - Add: Include the Vamp IPT plugins in the release download links
@@ -12,8 +79,6 @@
 - Imp: Update JUCE to version 9.0.3
 - Fix: Fix the names of binaries when creating beta versions
 - Fix: Fix the property panels that block other windows on macOS
-- Imp: Display the extra thresholds as toggle buttons when the extra outputs can only be 0 or 1
-- Add: Display the names of the values of the extra outputs defined by the plugins (IVE 0.0.9), e.g. the instruments of General MIDI programs
 
 v2.5.2
 
