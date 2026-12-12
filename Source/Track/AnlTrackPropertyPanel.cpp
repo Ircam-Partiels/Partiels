@@ -62,6 +62,7 @@ Track::PropertyPanel::PropertyPanel(Director& director, PresetList::Accessor& pr
             case AttrType::height:
             case AttrType::focused:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::zoomValueMode:
             case AttrType::zoomLink:
             case AttrType::zoomAcsr:

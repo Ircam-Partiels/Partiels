@@ -52,6 +52,7 @@ Track::Result::Table::WindowContainer::WindowContainer(Result::Table& table)
             case AttrType::processing:
             case AttrType::focused:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::sampleRate:
             case AttrType::zoomLogScale:
                 break;
@@ -220,6 +221,7 @@ Track::Result::Table::Table(Director& director, Zoom::Accessor& timeZoomAccessor
             }
             break;
             case AttrType::grid:
+            case AttrType::pitchNotation:
                 break;
         }
     };

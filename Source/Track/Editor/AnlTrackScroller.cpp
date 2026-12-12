@@ -36,6 +36,7 @@ Track::Scroller::Scroller(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, 
             case AttrType::oscIdentifier:
             case AttrType::sendViaOsc:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::sampleRate:
             case AttrType::zoomLogScale:
                 break;

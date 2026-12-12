@@ -108,6 +108,7 @@ Track::ProgressBar::ProgressBar(Director& director, Mode mode)
             case AttrType::extraThresholds:
             case AttrType::focused:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::sampleRate:
             case AttrType::zoomLogScale:
                 break;

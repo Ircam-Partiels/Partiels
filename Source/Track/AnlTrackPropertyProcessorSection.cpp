@@ -287,6 +287,7 @@ Track::PropertyProcessorSection::PropertyProcessorSection(Director& director, Pr
             case AttrType::extraThresholds:
             case AttrType::focused:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::zoomValueMode:
             case AttrType::zoomLink:
             case AttrType::zoomLogScale:
