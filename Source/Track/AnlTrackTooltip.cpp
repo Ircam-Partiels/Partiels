@@ -108,6 +108,23 @@ namespace Track
             return {};
         }
 
+        static juce::String getPitchTooltip(double hertz, Format::PitchNotation const notation)
+        {
+            if(std::isnan(hertz) || !std::isfinite(hertz) || hertz <= 0.0)
+            {
+                return {};
+            }
+            auto const pitch = Format::midiToString(getMidiFromHertz(hertz), notation);
+            switch(notation)
+            {
+                case Format::PitchNotation::scientific:
+                    return pitch;
+                case Format::PitchNotation::midi:
+                    return "MIDI " + pitch;
+            }
+            return pitch;
+        }
+
         [[nodiscard]] static juce::StringArray getExtraTooltip(Plugin::Description const& description, std::vector<float> const& extraValues)
         {
             juce::StringArray lines;
@@ -146,7 +163,9 @@ juce::String Track::Tools::getZoomTootip(Accessor const& acsr, juce::Component c
                 auto const value = getScaledVerticalValue(acsr, component, y);
                 if(value.has_value())
                 {
-                    return Format::valueToString(value.value(), 4) + getUnit(acsr);
+                    auto const text = Format::valueToString(value.value(), 4) + getUnit(acsr);
+                    auto const pitch = hasVerticalZoomInHertz(acsr) ? getPitchTooltip(value.value(), acsr.getAttr<AttrType::pitchNotation>()) : juce::String();
+                    return pitch.isEmpty() ? text : text + " (" + pitch + ")";
                 }
                 break;
             }
@@ -162,7 +181,8 @@ juce::String Track::Tools::getZoomTootip(Accessor const& acsr, juce::Component c
                         auto const index = static_cast<size_t>(std::max(std::floor(value.value()), 0.0));
                         auto const name = getBinName(acsr, index);
                         auto const binText = juce::translate("Bin IDX").replace("IDX", juce::String(index)) + (name.isNotEmpty() ? juce::String(" - ") + name : "");
-                        return Format::valueToString(hertz, 4) + " Hz (" + binText + ")";
+                        auto const pitch = getPitchTooltip(hertz, acsr.getAttr<AttrType::pitchNotation>());
+                        return Format::valueToString(hertz, 4) + " Hz" + (pitch.isNotEmpty() ? juce::String(" - ") + pitch : juce::String()) + " (" + binText + ")";
                     }
                     auto const index = static_cast<size_t>(std::max(std::floor(value.value()), 0.0));
 #if JUCE_DEBUG
