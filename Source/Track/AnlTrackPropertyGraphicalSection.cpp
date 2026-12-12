@@ -451,6 +451,7 @@ Track::PropertyGraphicalSection::PropertyGraphicalSection(Director& director, Pr
             case AttrType::zoomAcsr:
             case AttrType::focused:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::oscIdentifier:
             case AttrType::sendViaOsc:
             case AttrType::sampleRate:

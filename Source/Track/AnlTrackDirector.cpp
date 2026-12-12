@@ -317,6 +317,7 @@ Track::Director::Director(Accessor& accessor, juce::UndoManager& undoManager, Hi
             case AttrType::warnings:
             case AttrType::processing:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::showInGroup:
             case AttrType::oscIdentifier:
             case AttrType::sendViaOsc:

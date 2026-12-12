@@ -34,6 +34,7 @@ Track::Snapshot::Snapshot(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, 
             case AttrType::zoomAcsr:
             case AttrType::extraThresholds:
             case AttrType::focused:
+            case AttrType::pitchNotation:
             case AttrType::showInGroup:
             case AttrType::oscIdentifier:
             case AttrType::sendViaOsc:
@@ -409,6 +410,7 @@ Track::Snapshot::Overlay::Overlay(Snapshot& snapshot)
             case AttrType::extraThresholds:
             case AttrType::focused:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::warnings:
             case AttrType::processing:
             case AttrType::results:

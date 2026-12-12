@@ -72,6 +72,7 @@ Track::Editor::Editor(Director& director, Zoom::Accessor& timeZoomAccessor, Tran
             case AttrType::graphics:
             case AttrType::warnings:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::processing:
             case AttrType::results:
             case AttrType::edit:

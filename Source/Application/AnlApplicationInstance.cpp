@@ -227,6 +227,7 @@ void Application::Instance::initialise(juce::String const& commandLine)
             case AttrType::lastVersion:
             case AttrType::timeZoomAnchorOnPlayhead:
             case AttrType::globalGraphicPreset:
+            case AttrType::pitchNotation:
             case AttrType::playbackToggleMode:
                 break;
             case AttrType::currentTranslationFile:
