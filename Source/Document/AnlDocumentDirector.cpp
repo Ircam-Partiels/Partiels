@@ -125,6 +125,7 @@ Document::Director::Director(Accessor& accessor, juce::AudioFormatManager& audio
                 }
                 auto& trackAcsr = trackAcsrs[index].get();
                 trackAcsr.setAttr<Track::AttrType::grid>(mAccessor.getAttr<AttrType::grid>(), notification);
+                trackAcsr.setAttr<Track::AttrType::pitchNotation>(mPitchNotation, notification);
                 auto director = std::make_unique<Track::Director>(trackAcsr, mUndoManager, mHierarchyManager, std::get<0>(createAudioFormatReader(mAccessor, mAudioFormatManager)));
                 director->setAlertCatcher(mAlertCatcher);
                 director->setPluginTable(mPluginTable, mPluginTableShowHideFn);
@@ -1382,6 +1383,20 @@ bool Document::Director::isPreserveFullDurationWhenEditingEnabled() const
     return mIsPreserveFullDurationWhenEditingEnabled;
 }
 
+void Document::Director::setPitchNotation(Format::PitchNotation notation, NotificationType const notification)
+{
+    mPitchNotation = notation;
+    for(auto& trackAcsr : mAccessor.getAcsrs<AcsrType::tracks>())
+    {
+        trackAcsr.get().setAttr<Track::AttrType::pitchNotation>(mPitchNotation, notification);
+    }
+}
+
+Format::PitchNotation Document::Director::getPitchNotation() const
+{
+    return mPitchNotation;
+}
+
 juce::String Document::Director::createNextUuid() const
 {
     auto identifier = juce::Uuid().toString();
@@ -2000,5 +2015,50 @@ public:
 };
 
 static DocumentDirectorAliasParametersUnitTest documentDirectorAliasParametersUnitTest;
+
+class DocumentDirectorPitchNotationUnitTest
+: public juce::UnitTest
+{
+public:
+    DocumentDirectorPitchNotationUnitTest()
+    : juce::UnitTest("PitchNotation", "Document")
+    {
+    }
+
+    ~DocumentDirectorPitchNotationUnitTest() override = default;
+
+    void runTest() override
+    {
+        Document::Accessor accessor;
+        juce::AudioFormatManager audioFormatManager;
+        juce::UndoManager undoManager;
+        Document::Director director(accessor, audioFormatManager, undoManager);
+
+        auto const groupResult = director.addGroup(0_z, NotificationType::synchronous);
+        expect(std::get<0_z>(groupResult).wasOk());
+        auto const groupIdentifier = std::get<1_z>(groupResult);
+
+        beginTest("existing tracks");
+        {
+            auto const trackResult = director.addTrack(groupIdentifier, 0_z, NotificationType::synchronous);
+            expect(std::get<0_z>(trackResult).wasOk());
+            auto const& trackAcsr = Document::Tools::getTrackAcsr(accessor, std::get<1_z>(trackResult));
+            expect(trackAcsr.getAttr<Track::AttrType::pitchNotation>() == Format::PitchNotation::scientific);
+            director.setPitchNotation(Format::PitchNotation::midi, NotificationType::synchronous);
+            expect(director.getPitchNotation() == Format::PitchNotation::midi);
+            expect(trackAcsr.getAttr<Track::AttrType::pitchNotation>() == Format::PitchNotation::midi);
+        }
+
+        beginTest("new tracks");
+        {
+            auto const trackResult = director.addTrack(groupIdentifier, 0_z, NotificationType::synchronous);
+            expect(std::get<0_z>(trackResult).wasOk());
+            auto const& trackAcsr = Document::Tools::getTrackAcsr(accessor, std::get<1_z>(trackResult));
+            expect(trackAcsr.getAttr<Track::AttrType::pitchNotation>() == Format::PitchNotation::midi);
+        }
+    }
+};
+
+static DocumentDirectorPitchNotationUnitTest documentDirectorPitchNotationUnitTest;
 
 ANALYSE_FILE_END

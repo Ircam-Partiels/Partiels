@@ -69,6 +69,13 @@ namespace Document
         void setSilentResultsFileManagement(bool state);
         void setPreserveFullDurationWhenEditing(bool state);
         bool isPreserveFullDurationWhenEditingEnabled() const;
+        //! @brief Sets the notation used by the tracks to display and edit the pitches corresponding to the frequencies
+        //! @param notation The pitch notation
+        //! @param notification The type of notification
+        void setPitchNotation(Format::PitchNotation notation, NotificationType const notification);
+        //! @brief Gets the notation used by the tracks to display and edit the pitches corresponding to the frequencies
+        //! @return The pitch notation
+        Format::PitchNotation getPitchNotation() const;
 
         class LinkedTracksUnitTest;
 
@@ -109,6 +116,7 @@ namespace Document
         juce::File mBackupDirectory;
         bool mSilentResultsFileManagement{false};
         bool mIsPreserveFullDurationWhenEditingEnabled{false};
+        Format::PitchNotation mPitchNotation{Format::PitchNotation::scientific};
         std::pair<juce::File, juce::File> mFileMapper;
         bool mIsPerformingAction{false};
         std::set<juce::String> mLinkedAnalysisRequests;
