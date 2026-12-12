@@ -184,7 +184,6 @@ void Application::Instance::initialise(juce::String const& commandLine)
             case AttrType::lastVersion:
             case AttrType::timeZoomAnchorOnPlayhead:
             case AttrType::globalGraphicPreset:
-            case AttrType::pitchNotation:
             case AttrType::playbackToggleMode:
                 break;
             case AttrType::currentTranslationFile:
@@ -240,6 +239,11 @@ void Application::Instance::initialise(juce::String const& commandLine)
                 {
                     mTooltipWindow = std::make_unique<Tooltip::Window>();
                 }
+                break;
+            }
+            case AttrType::pitchNotation:
+            {
+                mDocumentDirector->setPitchNotation(acsr.getAttr<AttrType::pitchNotation>(), NotificationType::synchronous);
                 break;
             }
         }
