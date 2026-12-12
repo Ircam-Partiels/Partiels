@@ -70,6 +70,7 @@ Group::Slice::Plot::Plot(Accessor& accessor, Transport::Accessor& transportAcces
             case Track::AttrType::warnings:
             case Track::AttrType::processing:
             case Track::AttrType::focused:
+            case Track::AttrType::pitchNotation:
             case Track::AttrType::oscIdentifier:
             case Track::AttrType::sendViaOsc:
             case Track::AttrType::graphics:

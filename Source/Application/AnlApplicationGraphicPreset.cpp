@@ -128,6 +128,7 @@ Application::GraphicPresetContent::GraphicPresetContent()
             case AttrType::ignoreTimeSelectionDuringQuickExport:
             case AttrType::preserveFullDurationWhenEditing:
             case AttrType::showTooltipBubble:
+            case AttrType::pitchNotation:
             case AttrType::playbackToggleMode:
                 break;
         }
