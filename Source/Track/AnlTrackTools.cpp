@@ -302,6 +302,28 @@ juce::String Track::Tools::binZoomValueToString(Accessor const& acsr, double val
     return Format::valueToString(hertz, 4) + " Hz - " + juce::translate("Bin IDX").replace("IDX", juce::String(index));
 }
 
+double Track::Tools::getHertzFromValueZoomValue(Accessor const& acsr, double value)
+{
+    auto const nyquist = acsr.getAttr<AttrType::sampleRate>() / 2.0;
+    if(!acsr.getAttr<AttrType::zoomLogScale>() || !hasVerticalZoomInHertz(acsr) || nyquist <= 0.0)
+    {
+        return value;
+    }
+    auto const midiMax = std::max(getMidiFromHertz(nyquist), 1.0);
+    return getHertzFromMidi(value / nyquist * midiMax);
+}
+
+double Track::Tools::getValueZoomValueFromHertz(Accessor const& acsr, double hertz)
+{
+    auto const nyquist = acsr.getAttr<AttrType::sampleRate>() / 2.0;
+    if(!acsr.getAttr<AttrType::zoomLogScale>() || !hasVerticalZoomInHertz(acsr) || nyquist <= 0.0)
+    {
+        return hertz;
+    }
+    auto const midiMax = std::max(getMidiFromHertz(nyquist), 1.0);
+    return getMidiFromHertz(hertz) * nyquist / midiMax;
+}
+
 float Track::Tools::valueToPixel(float value, juce::Range<double> const& valueRange, juce::Rectangle<float> const& bounds)
 {
     return (1.0f - static_cast<float>((static_cast<double>(value) - valueRange.getStart()) / valueRange.getLength())) * bounds.getHeight() + bounds.getY();
@@ -750,46 +772,118 @@ std::vector<std::vector<Plugin::Result>> Track::Tools::convert(Plugin::Input con
     return {};
 }
 
+namespace Track
+{
+    namespace Tools
+    {
+        static juce::String getPitchPropertyName(Format::PitchNotation const notation, bool const isLow)
+        {
+            switch(notation)
+            {
+                case Format::PitchNotation::scientific:
+                    return isLow ? juce::translate("Low Pitch") : juce::translate("High Pitch");
+                case Format::PitchNotation::midi:
+                    return isLow ? juce::translate("Low MIDI Note") : juce::translate("High MIDI Note");
+            }
+            return {};
+        }
+
+        static juce::String getPitchPropertyTooltip(Format::PitchNotation const notation, bool const isLow)
+        {
+            switch(notation)
+            {
+                case Format::PitchNotation::scientific:
+                    return isLow ? juce::translate("The low pitch of the visible range") : juce::translate("The high pitch of the visible range");
+                case Format::PitchNotation::midi:
+                    return isLow ? juce::translate("The low MIDI note of the visible range") : juce::translate("The high MIDI note of the visible range");
+            }
+            return {};
+        }
+
+        static void setPitchConversionFunctions(NumberField& field, Format::PitchNotation const notation)
+        {
+            field.setConversionFunctions([notation](double value)
+                                         {
+                                             return Format::midiToString(value, notation);
+                                         },
+                                         [&field, notation](juce::String const& text)
+                                         {
+                                             // An invalid text restores the current value
+                                             return Format::midiFromString(text, notation).value_or(field.getValue());
+                                         });
+        }
+    } // namespace Tools
+} // namespace Track
+
 std::unique_ptr<juce::Component> Track::Tools::createValueRangeEditor(Accessor& acsr)
 {
     class RangeEditor
     : public juce::Component
     {
     public:
-        RangeEditor(Zoom::Accessor& accessor, juce::String const name, juce::String const unit)
+        RangeEditor(Accessor& accessor, bool const hertzMode)
         : mAccessor(accessor)
-        , mName("Name", name)
-        , mPropertyStart(juce::translate("Low Value"), juce::translate("The low value of the visible range"), unit, {0.0, 1.0}, 0.0, [&](double value)
+        , mHertzMode(hertzMode)
+        , mPitchNotation(accessor.getAttr<AttrType::pitchNotation>())
+        , mName("Name", accessor.getAttr<AttrType::name>())
+        , mPropertyStart(juce::translate("Low Value"), juce::translate("The low value of the visible range"), getUnit(accessor), {0.0, 1.0}, 0.0, [this](double value)
                          {
-                             auto const range = mAccessor.getAttr<Zoom::AttrType::visibleRange>().withStart(value);
-                             mAccessor.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+                             setVisibleRangeStart(getValueZoomValueFromHertz(mAccessor, value));
                          })
-        , mPropertyEnd(juce::translate("High Value"), juce::translate("The high value of the visible range"), unit, {0.0, 1.0}, 0.0, [&](double value)
+        , mPropertyEnd(juce::translate("High Value"), juce::translate("The high value of the visible range"), getUnit(accessor), {0.0, 1.0}, 0.0, [this](double value)
                        {
-                           auto const range = mAccessor.getAttr<Zoom::AttrType::visibleRange>().withEnd(value);
-                           mAccessor.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+                           setVisibleRangeEnd(getValueZoomValueFromHertz(mAccessor, value));
                        })
+        , mPropertyLowPitch(getPitchPropertyName(mPitchNotation, true), getPitchPropertyTooltip(mPitchNotation, true), "", {0.0, 1.0}, 0.0, [this](double value)
+                            {
+                                setVisibleRangeStart(getValueZoomValueFromHertz(mAccessor, getHertzFromMidi(value)));
+                            })
+        , mPropertyHighPitch(getPitchPropertyName(mPitchNotation, false), getPitchPropertyTooltip(mPitchNotation, false), "", {0.0, 1.0}, 0.0, [this](double value)
+                             {
+                                 setVisibleRangeEnd(getValueZoomValueFromHertz(mAccessor, getHertzFromMidi(value)));
+                             })
         {
             setWantsKeyboardFocus(true);
             addAndMakeVisible(mName);
             addAndMakeVisible(mPropertyStart);
             addAndMakeVisible(mPropertyEnd);
+            if(mHertzMode)
+            {
+                setPitchConversionFunctions(mPropertyLowPitch.entry, mPitchNotation);
+                setPitchConversionFunctions(mPropertyHighPitch.entry, mPitchNotation);
+                addAndMakeVisible(mPropertyLowPitch);
+                addAndMakeVisible(mPropertyHighPitch);
+            }
             mListener.onAttrChanged = [this](Zoom::Accessor const& acsr, Zoom::AttrType attribute)
             {
                 switch(attribute)
                 {
                     case Zoom::AttrType::globalRange:
                     {
+                        // If the log scale is enabled, the range of the zoom must be converted to hertz
                         auto const range = acsr.getAttr<Zoom::AttrType::globalRange>();
-                        mPropertyStart.entry.setRange(range, 0.0, juce::NotificationType::dontSendNotification);
-                        mPropertyEnd.entry.setRange(range, 0.0, juce::NotificationType::dontSendNotification);
+                        juce::Range<double> const valueRange{getHertzFromValueZoomValue(mAccessor, range.getStart()), getHertzFromValueZoomValue(mAccessor, range.getEnd())};
+                        mPropertyStart.entry.setRange(valueRange, 0.0, juce::NotificationType::dontSendNotification);
+                        mPropertyEnd.entry.setRange(valueRange, 0.0, juce::NotificationType::dontSendNotification);
+                        if(mHertzMode)
+                        {
+                            mPropertyLowPitch.entry.setRange(getMidiFromHertz(valueRange), 0.0, juce::NotificationType::dontSendNotification);
+                            mPropertyHighPitch.entry.setRange(getMidiFromHertz(valueRange), 0.0, juce::NotificationType::dontSendNotification);
+                        }
                     }
                     break;
                     case Zoom::AttrType::visibleRange:
                     {
                         auto const range = acsr.getAttr<Zoom::AttrType::visibleRange>();
-                        mPropertyStart.entry.setValue(range.getStart(), juce::NotificationType::dontSendNotification);
-                        mPropertyEnd.entry.setValue(range.getEnd(), juce::NotificationType::dontSendNotification);
+                        auto const start = getHertzFromValueZoomValue(mAccessor, range.getStart());
+                        auto const end = getHertzFromValueZoomValue(mAccessor, range.getEnd());
+                        mPropertyStart.entry.setValue(start, juce::NotificationType::dontSendNotification);
+                        mPropertyEnd.entry.setValue(end, juce::NotificationType::dontSendNotification);
+                        if(mHertzMode)
+                        {
+                            mPropertyLowPitch.entry.setValue(getMidiFromHertz(start), juce::NotificationType::dontSendNotification);
+                            mPropertyHighPitch.entry.setValue(getMidiFromHertz(end), juce::NotificationType::dontSendNotification);
+                        }
                     }
                     break;
                     case Zoom::AttrType::minimumLength:
@@ -798,13 +892,17 @@ std::unique_ptr<juce::Component> Track::Tools::createValueRangeEditor(Accessor& 
                 }
             };
 
-            mAccessor.addListener(mListener, NotificationType::synchronous);
-            setSize(180, 74);
+            mAccessor.getAcsr<AcsrType::valueZoom>().addListener(mListener, NotificationType::synchronous);
+            // Make sure the editor is sized to fit all its fields before it is displayed
+            // in a callout box that takes the current size of the content into account
+            auto const numProperties = mHertzMode ? 4 : 2;
+            setSize(180, 24 + numProperties * mPropertyStart.getHeight() + 2);
+            resized();
         }
 
         ~RangeEditor() override
         {
-            mAccessor.removeListener(mListener);
+            mAccessor.getAcsr<AcsrType::valueZoom>().removeListener(mListener);
         }
 
         // juce::Component
@@ -814,18 +912,41 @@ std::unique_ptr<juce::Component> Track::Tools::createValueRangeEditor(Accessor& 
             mName.setBounds(bounds.removeFromTop(24));
             mPropertyEnd.setBounds(bounds.removeFromTop(mPropertyEnd.getHeight()));
             mPropertyStart.setBounds(bounds.removeFromTop(mPropertyStart.getHeight()));
+            if(mHertzMode)
+            {
+                mPropertyHighPitch.setBounds(bounds.removeFromTop(mPropertyHighPitch.getHeight()));
+                mPropertyLowPitch.setBounds(bounds.removeFromTop(mPropertyLowPitch.getHeight()));
+            }
             setSize(getWidth(), bounds.getY() + 2);
         }
 
     private:
-        Zoom::Accessor& mAccessor;
+        void setVisibleRangeStart(double value)
+        {
+            auto& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
+            auto const range = zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().withStart(value);
+            zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+        }
+
+        void setVisibleRangeEnd(double value)
+        {
+            auto& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
+            auto const range = zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().withEnd(value);
+            zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+        }
+
+        Accessor& mAccessor;
+        bool const mHertzMode;
+        Format::PitchNotation const mPitchNotation;
         Zoom::Accessor::Listener mListener{typeid(*this).name()};
         juce::Label mName;
         PropertyNumber mPropertyStart;
         PropertyNumber mPropertyEnd;
+        PropertyNumber mPropertyLowPitch;
+        PropertyNumber mPropertyHighPitch;
     };
 
-    return std::make_unique<RangeEditor>(acsr.getAcsr<AcsrType::valueZoom>(), acsr.getAttr<AttrType::name>(), getUnit(acsr));
+    return std::make_unique<RangeEditor>(acsr, hasVerticalZoomInHertz(acsr));
 }
 
 std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& acsr)
@@ -837,35 +958,32 @@ std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& ac
         RangeEditor(Accessor& accessor, bool const hertzMode)
         : mAccessor(accessor)
         , mHertzMode(hertzMode)
+        , mPitchNotation(accessor.getAttr<AttrType::pitchNotation>())
         , mName("Name", accessor.getAttr<AttrType::name>())
         , mNames(accessor.getAttr<AttrType::description>().output.binNames)
         , mPropertyLowFrequency(juce::translate("Low Frequency"), juce::translate("The low frequency of the visible range"), "Hz", {0.0, 1.0}, 0.01, [this](double value)
                                 {
-                                    auto& zoomAcsr = mAccessor.getAcsr<AcsrType::binZoom>();
-                                    auto const zoomValue = getBinZoomValueFromHertz(mAccessor, value);
-                                    auto const range = zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().withStart(zoomValue);
-                                    zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+                                    setVisibleRangeStart(getBinZoomValueFromHertz(mAccessor, value));
                                 })
         , mPropertyHighFrequency(juce::translate("High Frequency"), juce::translate("The high frequency of the visible range"), "Hz", {0.0, 1.0}, 0.01, [this](double value)
                                  {
-                                     auto& zoomAcsr = mAccessor.getAcsr<AcsrType::binZoom>();
-                                     auto const zoomValue = getBinZoomValueFromHertz(mAccessor, value);
-                                     auto const range = zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().withEnd(zoomValue);
-                                     zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+                                     setVisibleRangeEnd(getBinZoomValueFromHertz(mAccessor, value));
                                  })
+        , mPropertyLowPitch(getPitchPropertyName(mPitchNotation, true), getPitchPropertyTooltip(mPitchNotation, true), "", {0.0, 1.0}, 0.0, [this](double value)
+                            {
+                                setVisibleRangeStart(getBinZoomValueFromHertz(mAccessor, getHertzFromMidi(value)));
+                            })
+        , mPropertyHighPitch(getPitchPropertyName(mPitchNotation, false), getPitchPropertyTooltip(mPitchNotation, false), "", {0.0, 1.0}, 0.0, [this](double value)
+                             {
+                                 setVisibleRangeEnd(getBinZoomValueFromHertz(mAccessor, getHertzFromMidi(value)));
+                             })
         , mPropertyStart(juce::translate("Low Bin"), juce::translate("The low bin of the visible range"), "", {0.0, 1.0}, 0.01, [this](double value)
                          {
-                             auto& zoomAcsr = mAccessor.getAcsr<AcsrType::binZoom>();
-                             auto const zoomValue = mHertzMode ? getBinZoomValueFromHertz(mAccessor, getHertzFromBinIndex(mAccessor, value)) : value;
-                             auto const range = zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().withStart(zoomValue);
-                             zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+                             setVisibleRangeStart(mHertzMode ? getBinZoomValueFromHertz(mAccessor, getHertzFromBinIndex(mAccessor, value)) : value);
                          })
         , mPropertyEnd(juce::translate("High Bin"), juce::translate("The high bin of the visible range"), "", {0.0, 1.0}, 0.01, [this](double value)
                        {
-                           auto& zoomAcsr = mAccessor.getAcsr<AcsrType::binZoom>();
-                           auto const zoomValue = mHertzMode ? getBinZoomValueFromHertz(mAccessor, getHertzFromBinIndex(mAccessor, value)) : value;
-                           auto const range = zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().withEnd(zoomValue);
-                           zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+                           setVisibleRangeEnd(mHertzMode ? getBinZoomValueFromHertz(mAccessor, getHertzFromBinIndex(mAccessor, value)) : value);
                        })
         {
             setWantsKeyboardFocus(true);
@@ -874,8 +992,12 @@ std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& ac
             addAndMakeVisible(mPropertyEnd);
             if(mHertzMode)
             {
+                setPitchConversionFunctions(mPropertyLowPitch.entry, mPitchNotation);
+                setPitchConversionFunctions(mPropertyHighPitch.entry, mPitchNotation);
                 addAndMakeVisible(mPropertyLowFrequency);
                 addAndMakeVisible(mPropertyHighFrequency);
+                addAndMakeVisible(mPropertyLowPitch);
+                addAndMakeVisible(mPropertyHighPitch);
             }
             mListener.onAttrChanged = [this](Zoom::Accessor const& acsr, Zoom::AttrType attribute)
             {
@@ -886,8 +1008,11 @@ std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& ac
                         auto const range = acsr.getAttr<Zoom::AttrType::globalRange>();
                         if(mHertzMode)
                         {
+                            juce::Range<double> const hertzRange{getHertzFromBinZoomValue(mAccessor, range.getStart()), getHertzFromBinZoomValue(mAccessor, range.getEnd())};
                             mPropertyLowFrequency.entry.setRange(range, 0.0, juce::NotificationType::dontSendNotification);
                             mPropertyHighFrequency.entry.setRange(range, 0.0, juce::NotificationType::dontSendNotification);
+                            mPropertyLowPitch.entry.setRange(getMidiFromHertz(hertzRange), 0.0, juce::NotificationType::dontSendNotification);
+                            mPropertyHighPitch.entry.setRange(getMidiFromHertz(hertzRange), 0.0, juce::NotificationType::dontSendNotification);
                             mPropertyStart.entry.setRange(juce::Range<double>{0.0, static_cast<double>(mNumBins)}, 0.0, juce::NotificationType::dontSendNotification);
                             mPropertyEnd.entry.setRange(juce::Range<double>{0.0, static_cast<double>(mNumBins)}, 0.0, juce::NotificationType::dontSendNotification);
                         }
@@ -903,16 +1028,20 @@ std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& ac
                         auto const range = acsr.getAttr<Zoom::AttrType::visibleRange>();
                         if(mHertzMode)
                         {
-                            mPropertyLowFrequency.entry.setValue(getHertzFromBinZoomValue(mAccessor, range.getStart()), juce::NotificationType::dontSendNotification);
-                            mPropertyHighFrequency.entry.setValue(getHertzFromBinZoomValue(mAccessor, range.getEnd()), juce::NotificationType::dontSendNotification);
+                            auto const start = getHertzFromBinZoomValue(mAccessor, range.getStart());
+                            auto const end = getHertzFromBinZoomValue(mAccessor, range.getEnd());
+                            mPropertyLowFrequency.entry.setValue(start, juce::NotificationType::dontSendNotification);
+                            mPropertyHighFrequency.entry.setValue(end, juce::NotificationType::dontSendNotification);
+                            mPropertyLowPitch.entry.setValue(getMidiFromHertz(start), juce::NotificationType::dontSendNotification);
+                            mPropertyHighPitch.entry.setValue(getMidiFromHertz(end), juce::NotificationType::dontSendNotification);
                             auto const setBinValue = [this](NumberField& field, double value)
                             {
                                 field.setValue(value, juce::NotificationType::dontSendNotification);
                                 auto const index = static_cast<size_t>(std::max(std::floor(value), 0.0));
                                 field.setTextValueSuffix(index < mNames.size() ? " (" + mNames[index] + ")" : std::string());
                             };
-                            setBinValue(mPropertyStart.entry, getBinIndexFromHertz(mAccessor, getHertzFromBinZoomValue(mAccessor, range.getStart())));
-                            setBinValue(mPropertyEnd.entry, getBinIndexFromHertz(mAccessor, getHertzFromBinZoomValue(mAccessor, range.getEnd())));
+                            setBinValue(mPropertyStart.entry, getBinIndexFromHertz(mAccessor, start));
+                            setBinValue(mPropertyEnd.entry, getBinIndexFromHertz(mAccessor, end));
                         }
                         else
                         {
@@ -936,7 +1065,8 @@ std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& ac
             mAccessor.getAcsr<AcsrType::binZoom>().addListener(mListener, NotificationType::synchronous);
             // Make sure the editor is sized to fit all its fields before it is displayed
             // in a callout box that takes the current size of the content into account
-            setSize(180, 122);
+            auto const numProperties = mHertzMode ? 6 : 2;
+            setSize(180, 24 + numProperties * mPropertyStart.getHeight() + 2);
             resized();
         }
 
@@ -954,6 +1084,8 @@ std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& ac
             {
                 mPropertyHighFrequency.setBounds(bounds.removeFromTop(mPropertyHighFrequency.getHeight()));
                 mPropertyLowFrequency.setBounds(bounds.removeFromTop(mPropertyLowFrequency.getHeight()));
+                mPropertyHighPitch.setBounds(bounds.removeFromTop(mPropertyHighPitch.getHeight()));
+                mPropertyLowPitch.setBounds(bounds.removeFromTop(mPropertyLowPitch.getHeight()));
             }
             mPropertyEnd.setBounds(bounds.removeFromTop(mPropertyEnd.getHeight()));
             mPropertyStart.setBounds(bounds.removeFromTop(mPropertyStart.getHeight()));
@@ -961,14 +1093,31 @@ std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& ac
         }
 
     private:
+        void setVisibleRangeStart(double value)
+        {
+            auto& zoomAcsr = mAccessor.getAcsr<AcsrType::binZoom>();
+            auto const range = zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().withStart(value);
+            zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+        }
+
+        void setVisibleRangeEnd(double value)
+        {
+            auto& zoomAcsr = mAccessor.getAcsr<AcsrType::binZoom>();
+            auto const range = zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().withEnd(value);
+            zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(range, NotificationType::synchronous);
+        }
+
         Accessor& mAccessor;
         bool const mHertzMode;
+        Format::PitchNotation const mPitchNotation;
         size_t const mNumBins{getNumBins(mAccessor).value_or(0_z)};
         Zoom::Accessor::Listener mListener{typeid(*this).name()};
         juce::Label mName;
         std::vector<std::string> const mNames;
         PropertyNumber mPropertyLowFrequency;
         PropertyNumber mPropertyHighFrequency;
+        PropertyNumber mPropertyLowPitch;
+        PropertyNumber mPropertyHighPitch;
         PropertyNumber mPropertyStart;
         PropertyNumber mPropertyEnd;
     };
@@ -989,6 +1138,7 @@ public:
 
     void runTest() override
     {
+        using namespace Track;
         using namespace Track::Tools;
 
         beginTest("single line label");
@@ -998,6 +1148,142 @@ public:
             expectEquals(getSingleLineLabel("A\nB"), juce::String("A\\nB"));
             expectEquals(getSingleLineLabel("A\r\nB\n"), juce::String("A\\nB\\n"));
         }
+
+        beginTest("value range editor");
+        {
+            Accessor accessor;
+            Plugin::Description description;
+            description.output.hasFixedBinCount = true;
+            description.output.binCount = 1_z;
+            description.output.unit = "Hz";
+            accessor.setAttr<AttrType::description>(description, NotificationType::synchronous);
+            accessor.setAttr<AttrType::sampleRate>(44100.0, NotificationType::synchronous);
+            auto& zoomAcsr = accessor.getAcsr<AcsrType::valueZoom>();
+            zoomAcsr.setAttr<Zoom::AttrType::globalRange>(Zoom::Range{0.0, 22050.0}, NotificationType::synchronous);
+            zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(Zoom::Range{220.0, 880.0}, NotificationType::synchronous);
+
+            for(auto const logScale : {false, true})
+            {
+                accessor.setAttr<AttrType::zoomLogScale>(logScale, NotificationType::synchronous);
+                Zoom::Range const visibleRange{getValueZoomValueFromHertz(accessor, 220.0), getValueZoomValueFromHertz(accessor, 880.0)};
+                zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(visibleRange, NotificationType::synchronous);
+
+                auto editor = createValueRangeEditor(accessor);
+                expect(editor != nullptr);
+                auto* lowValue = editor != nullptr ? findNumberField(*editor, juce::translate("The low value of the visible range")) : nullptr;
+                auto* lowPitch = editor != nullptr ? findNumberField(*editor, juce::translate("The low pitch of the visible range")) : nullptr;
+                auto* highPitch = editor != nullptr ? findNumberField(*editor, juce::translate("The high pitch of the visible range")) : nullptr;
+                expect(lowValue != nullptr && lowPitch != nullptr && highPitch != nullptr);
+                if(editor == nullptr || lowValue == nullptr || lowPitch == nullptr || highPitch == nullptr)
+                {
+                    continue;
+                }
+                expectWithinAbsoluteError(lowValue->getValue(), 220.0, 1e-6);
+                expectWithinAbsoluteError(lowPitch->getValue(), 57.0, 1e-6);
+                expectWithinAbsoluteError(highPitch->getValue(), 81.0, 1e-6);
+                expect(saveSnapshot(*editor, juce::String("Track Value Range Editor") + (logScale ? " Log" : "")).wasOk());
+
+                highPitch->setText("C6", juce::NotificationType::sendNotification);
+                expectWithinAbsoluteError(getHertzFromValueZoomValue(accessor, zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().getEnd()), getHertzFromMidi(84.0), 1e-6);
+                lowPitch->setText("invalid", juce::NotificationType::sendNotification);
+                expectWithinAbsoluteError(getHertzFromValueZoomValue(accessor, zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().getStart()), 220.0, 1e-6);
+            }
+
+            accessor.setAttr<AttrType::zoomLogScale>(false, NotificationType::synchronous);
+            description.output.unit = "dB";
+            accessor.setAttr<AttrType::description>(description, NotificationType::synchronous);
+            auto editor = createValueRangeEditor(accessor);
+            expect(editor != nullptr && findNumberField(*editor, juce::translate("The low pitch of the visible range")) == nullptr);
+        }
+
+        beginTest("bin range editor");
+        {
+            Accessor accessor;
+            Plugin::Description description;
+            description.output.hasFixedBinCount = true;
+            description.output.binCount = 1025_z;
+            description.output.unit = "Hz";
+            accessor.setAttr<AttrType::description>(description, NotificationType::synchronous);
+            accessor.setAttr<AttrType::sampleRate>(44100.0, NotificationType::synchronous);
+            auto& zoomAcsr = accessor.getAcsr<AcsrType::binZoom>();
+            zoomAcsr.setAttr<Zoom::AttrType::globalRange>(Zoom::Range{0.0, 22050.0}, NotificationType::synchronous);
+
+            for(auto const logScale : {false, true})
+            {
+                accessor.setAttr<AttrType::zoomLogScale>(logScale, NotificationType::synchronous);
+                Zoom::Range const visibleRange{getBinZoomValueFromHertz(accessor, 110.0), getBinZoomValueFromHertz(accessor, 1760.0)};
+                zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(visibleRange, NotificationType::synchronous);
+
+                auto editor = createBinRangeEditor(accessor);
+                expect(editor != nullptr);
+                auto* lowFrequency = editor != nullptr ? findNumberField(*editor, juce::translate("The low frequency of the visible range")) : nullptr;
+                auto* lowPitch = editor != nullptr ? findNumberField(*editor, juce::translate("The low pitch of the visible range")) : nullptr;
+                auto* highPitch = editor != nullptr ? findNumberField(*editor, juce::translate("The high pitch of the visible range")) : nullptr;
+                expect(lowFrequency != nullptr && lowPitch != nullptr && highPitch != nullptr);
+                if(editor == nullptr || lowFrequency == nullptr || lowPitch == nullptr || highPitch == nullptr)
+                {
+                    continue;
+                }
+                expectWithinAbsoluteError(lowFrequency->getValue(), 110.0, 1e-2);
+                expectWithinAbsoluteError(lowPitch->getValue(), 45.0, 1e-6);
+                expectWithinAbsoluteError(highPitch->getValue(), 93.0, 1e-6);
+                expect(saveSnapshot(*editor, juce::String("Track Bin Range Editor") + (logScale ? " Log" : "")).wasOk());
+
+                accessor.setAttr<AttrType::pitchNotation>(Format::PitchNotation::midi, NotificationType::synchronous);
+                auto midiEditor = createBinRangeEditor(accessor);
+                expect(midiEditor != nullptr);
+                auto* lowMidiNote = midiEditor != nullptr ? findNumberField(*midiEditor, juce::translate("The low MIDI note of the visible range")) : nullptr;
+                expect(lowMidiNote != nullptr && findNumberField(*midiEditor, juce::translate("The low pitch of the visible range")) == nullptr);
+                expectWithinAbsoluteError(lowMidiNote != nullptr ? lowMidiNote->getValue() : 0.0, 45.0, 1e-6);
+                expect(midiEditor == nullptr || saveSnapshot(*midiEditor, juce::String("Track Bin Range Editor MIDI") + (logScale ? " Log" : "")).wasOk());
+                accessor.setAttr<AttrType::pitchNotation>(Format::PitchNotation::scientific, NotificationType::synchronous);
+
+                lowPitch->setText("A1", juce::NotificationType::sendNotification);
+                expectWithinAbsoluteError(getHertzFromBinZoomValue(accessor, zoomAcsr.getAttr<Zoom::AttrType::visibleRange>().getStart()), 55.0, 1e-6);
+                expectWithinAbsoluteError(lowFrequency->getValue(), 55.0, 1e-2);
+            }
+        }
+    }
+
+private:
+    static juce::Result saveSnapshot(juce::Component& component, juce::String const& name)
+    {
+        // The editors are displayed in callout boxes, so they don't paint their background
+        class Background
+        : public juce::Component
+        {
+        public:
+            void paint(juce::Graphics& g) override
+            {
+                g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+            }
+        };
+
+        Background background;
+        background.setSize(component.getWidth(), component.getHeight());
+        background.addAndMakeVisible(component);
+        auto const result = TestSnapshot::save(background, name);
+        background.removeChildComponent(&component);
+        return result;
+    }
+
+    static NumberField* findNumberField(juce::Component& component, juce::String const& tooltip)
+    {
+        for(auto* child : component.getChildren())
+        {
+            if(auto* field = dynamic_cast<NumberField*>(child))
+            {
+                if(field->getTooltip() == tooltip)
+                {
+                    return field;
+                }
+            }
+            if(auto* field = findNumberField(*child, tooltip))
+            {
+                return field;
+            }
+        }
+        return nullptr;
     }
 };
 
