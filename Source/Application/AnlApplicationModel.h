@@ -49,6 +49,7 @@ namespace Application
         , ignoreTimeSelectionDuringQuickExport
         , preserveFullDurationWhenEditing
         , showTooltipBubble
+        , pitchNotation
         , playbackToggleMode
     };
     
@@ -80,6 +81,7 @@ namespace Application
     , Model::Attr<AttrType::ignoreTimeSelectionDuringQuickExport, bool, Model::Flag::basic>
     , Model::Attr<AttrType::preserveFullDurationWhenEditing, bool, Model::Flag::basic>
     , Model::Attr<AttrType::showTooltipBubble, bool, Model::Flag::basic>
+    , Model::Attr<AttrType::pitchNotation, Format::PitchNotation, Model::Flag::basic>
     , Model::Attr<AttrType::playbackToggleMode, PlaybackToggleMode, Model::Flag::basic>
     >;
     
@@ -119,6 +121,7 @@ namespace Application
             , {false}
             , {false}
             , {true}
+            , {Format::PitchNotation::scientific}
             , {PlaybackToggleMode::stop}
         }))
         {
