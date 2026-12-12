@@ -57,6 +57,32 @@ namespace Format
     //! @param description The string representation of the font options
     //! @return The font options
     juce::FontOptions fontOptionsFromString(juce::String const& description);
+
+    //! @brief The notation of the pitches
+    // clang-format off
+    enum class PitchNotation
+    {
+          scientific //!< The international scientific pitch notation (e.g. A4)
+        , midi //!< The MIDI note number (e.g. 69)
+    };
+    // clang-format on
+
+    //! @brief Converts a MIDI value to a string
+    //! @details With the scientific notation, the value is rounded to the nearest note and the
+    //! deviation is expressed in cents (e.g. A4+12c).
+    //! @param midi The MIDI value
+    //! @param notation The pitch notation
+    //! @return The string representation of the pitch
+    juce::String midiToString(double midi, PitchNotation notation);
+
+    //! @brief Converts a string to a MIDI value
+    //! @details With the scientific notation, the string is a note name (C, D, E, F, G, A or B),
+    //! followed by optional accidentals (# or b), an octave and an optional deviation in cents
+    //! (e.g. A4, C#-1, Bb3+12c). With the MIDI notation, the string is a number.
+    //! @param text The string representation of the pitch
+    //! @param notation The pitch notation
+    //! @return The MIDI value or nothing if the string cannot be parsed
+    std::optional<double> midiFromString(juce::String const& text, PitchNotation notation);
 } // namespace Format
 
 MISC_FILE_END
