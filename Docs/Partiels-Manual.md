@@ -1239,7 +1239,15 @@ The option *MCP Server* (enabled by default) allows the external applications to
 
 The option *MCP Documentation Tools* (enabled by default) gives the external applications access to the documentation tools (`search_docs` and `load_docs`). The integrated agent always has access to these tools. The external applications may need to be restarted to update their list of tools.
 
-GitHub Copilot and llama.cpp launch the Partiels executable with the `--mcp-host` argument to communicate with Partiels, and the Claude extension runs a small relay script with the Node.js runtime embedded in Claude. Partiels must be running for the external application to access the document. When Partiels is not running, the external application still gets the list of tools, and the tools return an error that asks to launch Partiels. On macOS, Partiels is launched automatically when the external application uses one of its tools. The tools that wait for the analysis results wait 30 seconds at most per call. Disabling the GitHub Copilot or llama.cpp option removes Partiels from the corresponding configuration file.
+The MCP server also exposes the documentation of Partiels as resources that the external applications can read, whether or not the option *MCP Documentation Tools* is enabled: this manual (with its images), the tutorials, the list of the installed Vamp plugins, and the list of the Vamp plugins available online. The resources are organized as a documentation collection in the format of [*Sake*](https://ircam-rnd.github.io/sake/), under the root `partiels://collection/`:
+
+- `collection.json`: The manifest of the collection (identifier, title, description and authors).
+- `queries.json`: Judged queries, i.e. examples of questions associated with the sections of the documentation that answer them, used to evaluate the search in the documentation.
+- `documents/`: The documents of the documentation in Markdown (for instance `documents/Partiels%20User%20Manual.md`), and the images of the manual in the `documents/images/` subdirectory.
+
+This allows documentation tools such as *Sake* to index the documentation of Partiels and to evaluate its search. The documents of the *Context* directory of the agent are not part of the collection.
+
+GitHub Copilot and llama.cpp launch the Partiels executable with the `--mcp-host` argument to communicate with Partiels, and the Claude extension runs a small relay script with the Node.js runtime embedded in Claude. Partiels must be running for the external application to access the document. When Partiels is not running, the external application still gets the list of tools, and the tools return an error that asks to launch Partiels. With GitHub Copilot and llama.cpp, the resources of the documentation can also be read when Partiels is not running, except the lists of the Vamp plugins. On macOS, Partiels is launched automatically when the external application uses one of its tools. The tools that wait for the analysis results wait 30 seconds at most per call. Disabling the GitHub Copilot or llama.cpp option removes Partiels from the corresponding configuration file.
 
 <div style="page-break-after: always;"></div>
 
