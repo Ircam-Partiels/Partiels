@@ -38,6 +38,7 @@ Track::PropertyPluginSection::PropertyPluginSection(Director& director)
             case AttrType::height:
             case AttrType::focused:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::zoomValueMode:
             case AttrType::zoomAcsr:
             case AttrType::zoomLink:

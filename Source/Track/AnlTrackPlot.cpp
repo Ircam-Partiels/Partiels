@@ -29,6 +29,7 @@ Track::Plot::Plot(Accessor& accessor, Zoom::Accessor& timeZoomAccessor)
             case AttrType::warnings:
             case AttrType::processing:
             case AttrType::focused:
+            case AttrType::pitchNotation:
             case AttrType::showInGroup:
             case AttrType::oscIdentifier:
             case AttrType::sendViaOsc:

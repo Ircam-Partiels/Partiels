@@ -421,6 +421,7 @@ void Application::Osc::TrackDispatcher::synchronize(bool connect)
             case Track::AttrType::processing:
             case Track::AttrType::focused:
             case Track::AttrType::grid:
+            case Track::AttrType::pitchNotation:
                 break;
             case Track::AttrType::extraThresholds:
             {
