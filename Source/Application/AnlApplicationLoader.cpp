@@ -39,6 +39,7 @@ Application::LoaderContent::FileTable::FileTable()
             case AttrType::ignoreTimeSelectionDuringQuickExport:
             case AttrType::preserveFullDurationWhenEditing:
             case AttrType::showTooltipBubble:
+            case AttrType::pitchNotation:
                 break;
         }
     };
@@ -287,6 +288,7 @@ Application::LoaderContent::LoaderContent()
             case AttrType::ignoreTimeSelectionDuringQuickExport:
             case AttrType::preserveFullDurationWhenEditing:
             case AttrType::showTooltipBubble:
+            case AttrType::pitchNotation:
                 break;
             case AttrType::adaptationToSampleRate:
             {

@@ -58,6 +58,7 @@ Application::ExporterContent::ExporterContent()
             case AttrType::ignoreTimeSelectionDuringQuickExport:
             case AttrType::preserveFullDurationWhenEditing:
             case AttrType::showTooltipBubble:
+            case AttrType::pitchNotation:
                 break;
             case AttrType::exportOptions:
             {

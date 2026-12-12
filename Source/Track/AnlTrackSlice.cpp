@@ -177,6 +177,7 @@ Track::Slice::WindowContainer::WindowContainer(Slice& slice)
             case AttrType::processing:
             case AttrType::focused:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::sampleRate:
             case AttrType::zoomLogScale:
                 break;
@@ -224,6 +225,7 @@ Track::Slice::Slice(Accessor& accessor, Transport::Accessor& transportAccessor)
             case AttrType::sendViaOsc:
             case AttrType::graphics:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::edit:
             case AttrType::graphicsSettings:
             case AttrType::channelsLayout:
@@ -277,6 +279,7 @@ Track::Slice::Plot::Plot(Accessor& accessor, Transport::Accessor& transportAcces
             case AttrType::zoomAcsr:
             case AttrType::extraThresholds:
             case AttrType::focused:
+            case AttrType::pitchNotation:
             case AttrType::showInGroup:
             case AttrType::oscIdentifier:
             case AttrType::sendViaOsc:

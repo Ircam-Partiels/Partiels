@@ -36,6 +36,7 @@ Track::Ruler::Ruler(Accessor& accessor)
             case AttrType::oscIdentifier:
             case AttrType::sendViaOsc:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::sampleRate:
             case AttrType::zoomLogScale:
                 break;
@@ -174,6 +175,7 @@ Track::ScrollBar::ScrollBar(Accessor& accessor)
             case AttrType::useInputResultsExtraThresholds:
             case AttrType::extraThresholds:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::focused:
             case AttrType::showInGroup:
             case AttrType::oscIdentifier:

@@ -212,6 +212,7 @@ Application::GlobalSettingsContent::GlobalSettingsContent()
             case AttrType::timeZoomAnchorOnPlayhead:
             case AttrType::globalGraphicPreset:
             case AttrType::showTooltipBubble:
+            case AttrType::pitchNotation:
                 break;
         }
     };

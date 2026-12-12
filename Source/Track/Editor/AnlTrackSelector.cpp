@@ -36,6 +36,7 @@ Track::Selector::Selector(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, 
             case AttrType::oscIdentifier:
             case AttrType::sendViaOsc:
             case AttrType::grid:
+            case AttrType::pitchNotation:
             case AttrType::description:
             case AttrType::results:
             case AttrType::edit:
