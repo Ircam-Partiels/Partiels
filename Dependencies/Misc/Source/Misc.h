@@ -15,6 +15,7 @@
 #include "MiscFileWatcher.h"
 #include "MiscFloatingWindow.h"
 #include "MiscFontManager.h"
+#include "MiscFormat.h"
 #include "MiscHMSmsField.h"
 #include "MiscIcon.h"
 #include "MiscJsonParser.h"
