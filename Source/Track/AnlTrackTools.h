@@ -42,6 +42,19 @@ namespace Track
         size_t getBinIndexFromBinZoomValue(Accessor const& acsr, double value);
         juce::String binZoomValueToString(Accessor const& acsr, double value);
 
+        //! @brief Gets the frequency corresponding to a value of the value zoom
+        //! @details If the log scale is enabled, the values of the zoom are scaled MIDI values
+        //! instead of frequencies.
+        //! @param acsr The accessor of the track
+        //! @param value The value of the value zoom
+        //! @return The frequency in hertz (or the value if the vertical zoom is not in hertz)
+        double getHertzFromValueZoomValue(Accessor const& acsr, double value);
+        //! @brief Gets the value of the value zoom corresponding to a frequency
+        //! @param acsr The accessor of the track
+        //! @param hertz The frequency in hertz
+        //! @return The value of the value zoom (or the frequency if the vertical zoom is not in hertz)
+        double getValueZoomValueFromHertz(Accessor const& acsr, double hertz);
+
         float valueToPixel(float value, juce::Range<double> const& valueRange, juce::Rectangle<float> const& bounds);
         float pixelToValue(float position, juce::Range<double> const& valueRange, juce::Rectangle<float> const& bounds);
         float secondsToPixel(double seconds, juce::Range<double> const& timeRange, juce::Rectangle<float> const& bounds);
