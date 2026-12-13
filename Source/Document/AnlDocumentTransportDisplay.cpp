@@ -8,7 +8,9 @@ Document::TransportDisplay::TransportDisplay(Transport::Accessor& accessor, Zoom
 , mZoomAccessor(zoomAcsr)
 , mApplicationCommandManager(commandManager)
 , mRewindButton(ScalableImage::fromSvg(AnlIconsData::Rewind_svg, AnlIconsData::Rewind_svgSize))
-, mPlaybackButton(ScalableImage::fromSvg(AnlIconsData::Play_svg, AnlIconsData::Play_svgSize), ScalableImage::fromSvg(AnlIconsData::Pause_svg, AnlIconsData::Pause_svgSize))
+, mStopButton(ScalableImage::fromSvg(AnlIconsData::StopPlayback_svg, AnlIconsData::StopPlayback_svgSize))
+, mPlayButton(ScalableImage::fromSvg(AnlIconsData::Play_svg, AnlIconsData::Play_svgSize))
+, mPauseButton(ScalableImage::fromSvg(AnlIconsData::Pause_svg, AnlIconsData::Pause_svgSize))
 , mLoopButton(ScalableImage::fromSvg(AnlIconsData::Loop_svg, AnlIconsData::Loop_svgSize))
 {
     mTransportListener.onAttrChanged = [&](Transport::Accessor const& acsr, Transport::AttrType attribute)
@@ -16,17 +18,17 @@ Document::TransportDisplay::TransportDisplay(Transport::Accessor& accessor, Zoom
         switch(attribute)
         {
             case Transport::AttrType::playback:
+            case Transport::AttrType::paused:
             {
                 auto const state = acsr.getAttr<Transport::AttrType::playback>();
-                mPlaybackButton.setToggleState(state, juce::NotificationType::dontSendNotification);
                 mRewindButton.setEnabled(state || Transport::Tools::canRewindPlayhead(acsr));
                 mPosition.setEnabled(!state);
+                mPosition.setTime(Transport::Tools::getCurrentPlayhead(acsr), juce::NotificationType::dontSendNotification);
             }
             break;
             case Transport::AttrType::startPlayhead:
             {
-                auto const state = acsr.getAttr<Transport::AttrType::playback>();
-                if(!state)
+                if(!Transport::Tools::isRunningPlayheadCurrent(acsr))
                 {
                     mPosition.setTime(acsr.getAttr<Transport::AttrType::startPlayhead>(), juce::NotificationType::dontSendNotification);
                 }
@@ -35,8 +37,7 @@ Document::TransportDisplay::TransportDisplay(Transport::Accessor& accessor, Zoom
             break;
             case Transport::AttrType::runningPlayhead:
             {
-                auto const state = acsr.getAttr<Transport::AttrType::playback>();
-                if(state)
+                if(Transport::Tools::isRunningPlayheadCurrent(acsr))
                 {
                     mPosition.setTime(acsr.getAttr<Transport::AttrType::runningPlayhead>(), juce::NotificationType::dontSendNotification);
                 }
@@ -88,12 +89,14 @@ Document::TransportDisplay::TransportDisplay(Transport::Accessor& accessor, Zoom
     mRewindButton.setPadding(3);
     mRewindButton.setCommandToTrigger(std::addressof(mApplicationCommandManager), ApplicationCommandIDs::transportRewindPlayHead, true);
 
-    mPlaybackButton.setClickingTogglesState(true);
-    mPlaybackButton.setPadding(3);
-    mPlaybackButton.onClick = [&]()
-    {
-        mApplicationCommandManager.invokeDirectly(ApplicationCommandIDs::transportTogglePlayback, true);
-    };
+    mStopButton.setPadding(3);
+    mStopButton.setCommandToTrigger(std::addressof(mApplicationCommandManager), ApplicationCommandIDs::transportStopPlayback, true);
+
+    mPlayButton.setPadding(3);
+    mPlayButton.setCommandToTrigger(std::addressof(mApplicationCommandManager), ApplicationCommandIDs::transportStartPlayback, true);
+
+    mPauseButton.setPadding(3);
+    mPauseButton.setCommandToTrigger(std::addressof(mApplicationCommandManager), ApplicationCommandIDs::transportPausePlayback, true);
 
     mLoopButton.setClickingTogglesState(true);
     mLoopButton.setPadding(3);
@@ -118,7 +121,9 @@ Document::TransportDisplay::TransportDisplay(Transport::Accessor& accessor, Zoom
     };
 
     addAndMakeVisible(mRewindButton);
-    addAndMakeVisible(mPlaybackButton);
+    addAndMakeVisible(mStopButton);
+    addAndMakeVisible(mPlayButton);
+    addAndMakeVisible(mPauseButton);
     addAndMakeVisible(mLoopButton);
     addAndMakeVisible(mPosition);
     addAndMakeVisible(mVolumeSlider);
@@ -139,12 +144,14 @@ void Document::TransportDisplay::resized()
 {
     auto bounds = getLocalBounds();
     auto const buttonSize = bounds.getHeight();
-    // The playback button is the main button so it is larger than the other buttons
+    // The play button is the main button so it is larger than the other buttons
     auto const secondaryButtonSize = buttonSize - 10;
-    // The space saved by the smaller buttons is kept on the left so the position keeps the same width
+    // A margin is kept on the left of the buttons
     bounds.removeFromLeft((buttonSize - secondaryButtonSize) * 2);
     mRewindButton.setBounds(bounds.removeFromLeft(secondaryButtonSize).withSizeKeepingCentre(secondaryButtonSize, secondaryButtonSize));
-    mPlaybackButton.setBounds(bounds.removeFromLeft(buttonSize).reduced(1));
+    mStopButton.setBounds(bounds.removeFromLeft(secondaryButtonSize).withSizeKeepingCentre(secondaryButtonSize, secondaryButtonSize));
+    mPlayButton.setBounds(bounds.removeFromLeft(buttonSize).reduced(1));
+    mPauseButton.setBounds(bounds.removeFromLeft(secondaryButtonSize).withSizeKeepingCentre(secondaryButtonSize, secondaryButtonSize));
     mLoopButton.setBounds(bounds.removeFromLeft(secondaryButtonSize).withSizeKeepingCentre(secondaryButtonSize, secondaryButtonSize));
     mVolumeSlider.setBounds(bounds.removeFromBottom(buttonSize / 3));
     mPosition.setBounds(bounds);
@@ -155,11 +162,6 @@ void Document::TransportDisplay::applicationCommandInvoked(juce::ApplicationComm
 {
     switch(info.commandID)
     {
-        case ApplicationCommandIDs::transportTogglePlayback:
-        {
-            mPlaybackButton.setToggleState(info.commandFlags & juce::ApplicationCommandInfo::CommandFlags::isTicked, juce::NotificationType::dontSendNotification);
-        }
-        break;
         case ApplicationCommandIDs::transportToggleLooping:
         {
             mLoopButton.setToggleState(info.commandFlags & juce::ApplicationCommandInfo::CommandFlags::isTicked, juce::NotificationType::dontSendNotification);
@@ -172,9 +174,136 @@ void Document::TransportDisplay::applicationCommandInvoked(juce::ApplicationComm
 
 void Document::TransportDisplay::applicationCommandListChanged()
 {
-    mPlaybackButton.setTooltip(Utils::getCommandDescriptionWithKey(mApplicationCommandManager, ApplicationCommandIDs::transportTogglePlayback));
     mLoopButton.setTooltip(Utils::getCommandDescriptionWithKey(mApplicationCommandManager, ApplicationCommandIDs::transportToggleLooping));
-    Utils::notifyListener(mApplicationCommandManager, *this, {ApplicationCommandIDs::transportTogglePlayback, ApplicationCommandIDs::transportToggleLooping});
+    Utils::notifyListener(mApplicationCommandManager, *this, {ApplicationCommandIDs::transportToggleLooping});
 }
+
+class TransportDisplayTest
+: public juce::UnitTest
+{
+public:
+    TransportDisplayTest()
+    : juce::UnitTest("TransportDisplay", "Document")
+    {
+    }
+
+    ~TransportDisplayTest() override = default;
+
+    void runTest() override
+    {
+        LookAndFeel lookAndFeel;
+        juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
+        {
+            Transport::Accessor transportAcsr;
+            Zoom::Accessor zoomAcsr({0.0, 10.0}, 0.01);
+            CommandTarget target(transportAcsr);
+            juce::ApplicationCommandManager commandManager;
+            commandManager.registerAllCommandsForTarget(std::addressof(target));
+            commandManager.setFirstCommandTarget(std::addressof(target));
+            transportAcsr.setAttr<Transport::AttrType::startPlayhead>(1.0, NotificationType::synchronous);
+            transportAcsr.setAttr<Transport::AttrType::runningPlayhead>(1.0, NotificationType::synchronous);
+
+            // The buttons update their states asynchronously when the command status changes,
+            // so the display is created after setting the state of the transport
+            auto const checkState = [&](juce::String const& name, bool isPlaying, bool isPaused)
+            {
+                beginTest(name);
+                transportAcsr.setAttr<Transport::AttrType::playback>(isPlaying, NotificationType::synchronous);
+                transportAcsr.setAttr<Transport::AttrType::paused>(isPaused, NotificationType::synchronous);
+                transportAcsr.setAttr<Transport::AttrType::runningPlayhead>(isPlaying || isPaused ? 2.5 : 1.0, NotificationType::synchronous);
+                Document::TransportDisplay display(transportAcsr, zoomAcsr, commandManager);
+                display.setSize(344, 40);
+                auto const buttons = getButtons(display);
+                expectEquals(static_cast<int>(buttons.size()), 5);
+                if(buttons.size() == 5_z)
+                {
+                    auto const& stopButton = *buttons[1_z];
+                    auto const& playButton = *buttons[2_z];
+                    auto const& pauseButton = *buttons[3_z];
+                    expect(playButton.isEnabled());
+                    expect(playButton.getToggleState() == isPlaying);
+                    expect(pauseButton.isEnabled() == (isPlaying || isPaused));
+                    expect(pauseButton.getToggleState() == isPaused);
+                    expect(stopButton.isEnabled() == (isPlaying || isPaused));
+                    expect(stopButton.getX() < playButton.getX() && playButton.getX() < pauseButton.getX());
+                    expect(playButton.getWidth() > pauseButton.getWidth());
+                }
+                expect(TestSnapshot::save(display, "TransportDisplay " + name).wasOk());
+            };
+            checkState("Stopped", false, false);
+            checkState("Playing", true, false);
+            checkState("Paused", false, true);
+        }
+        juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
+    }
+
+private:
+    class CommandTarget
+    : public juce::ApplicationCommandTarget
+    {
+    public:
+        CommandTarget(Transport::Accessor& accessor)
+        : mAccessor(accessor)
+        {
+        }
+
+        ~CommandTarget() override = default;
+
+        // juce::ApplicationCommandTarget
+        juce::ApplicationCommandTarget* getNextCommandTarget() override
+        {
+            return nullptr;
+        }
+
+        void getAllCommands(juce::Array<juce::CommandID>& commands) override
+        {
+            commands.addArray({ApplicationCommandIDs::transportStartPlayback, ApplicationCommandIDs::transportPausePlayback, ApplicationCommandIDs::transportStopPlayback, ApplicationCommandIDs::transportRewindPlayHead, ApplicationCommandIDs::transportToggleLooping});
+        }
+
+        void getCommandInfo(juce::CommandID const commandID, juce::ApplicationCommandInfo& result) override
+        {
+            auto const isRunning = Transport::Tools::isRunningPlayheadCurrent(mAccessor);
+            result.setInfo(juce::String(commandID), "", "Transport", 0);
+            switch(commandID)
+            {
+                case ApplicationCommandIDs::transportStartPlayback:
+                    result.setTicked(mAccessor.getAttr<Transport::AttrType::playback>());
+                    break;
+                case ApplicationCommandIDs::transportPausePlayback:
+                    result.setActive(isRunning);
+                    result.setTicked(mAccessor.getAttr<Transport::AttrType::paused>());
+                    break;
+                case ApplicationCommandIDs::transportStopPlayback:
+                    result.setActive(isRunning);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        bool perform([[maybe_unused]] juce::ApplicationCommandTarget::InvocationInfo const& info) override
+        {
+            return false;
+        }
+
+    private:
+        Transport::Accessor& mAccessor;
+    };
+
+    static std::vector<juce::Button const*> getButtons(juce::Component const& component)
+    {
+        std::vector<juce::Button const*> buttons;
+        for(auto const* child : component.getChildren())
+        {
+            if(auto const* button = dynamic_cast<juce::Button const*>(child))
+            {
+                buttons.push_back(button);
+            }
+        }
+        return buttons;
+    }
+};
+
+static TransportDisplayTest transportDisplayTest;
 
 ANALYSE_FILE_END
