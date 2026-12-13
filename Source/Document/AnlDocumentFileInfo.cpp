@@ -98,7 +98,9 @@ Document::FileInfoContent::FileInfoContent(Director& director, juce::Application
             case AttrType::samplerate:
             case AttrType::channels:
             case AttrType::editMode:
-            case AttrType::drawingState:
+            case AttrType::interactionMode:
+            case AttrType::navigationTool:
+            case AttrType::editionTool:
                 break;
         }
     };

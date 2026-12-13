@@ -26,7 +26,9 @@ Document::ReaderLayoutContent::ReaderLayoutContent(Director& director)
             case AttrType::samplerate:
             case AttrType::channels:
             case AttrType::editMode:
-            case AttrType::drawingState:
+            case AttrType::interactionMode:
+            case AttrType::navigationTool:
+            case AttrType::editionTool:
             case AttrType::description:
             case AttrType::mutedChannels:
             case AttrType::soloedChannels:

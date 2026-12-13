@@ -217,7 +217,9 @@ Application::AudioSettingsContent::AudioSettingsContent()
             case Document::AttrType::samplerate:
             case Document::AttrType::channels:
             case Document::AttrType::editMode:
-            case Document::AttrType::drawingState:
+            case Document::AttrType::interactionMode:
+            case Document::AttrType::navigationTool:
+            case Document::AttrType::editionTool:
             case Document::AttrType::description:
             case Document::AttrType::mutedChannels:
             case Document::AttrType::soloedChannels:
