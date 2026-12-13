@@ -166,7 +166,14 @@ void Application::CommandTarget::getAllCommands(juce::Array<juce::CommandID>& co
         , CommandIDs::frameExportTo
         , CommandIDs::frameOverwriteOriginal
         , CommandIDs::frameSystemCopy
-        , CommandIDs::frameToggleDrawing
+        , CommandIDs::frameModeSelect
+        , CommandIDs::frameModeNavigate
+        , CommandIDs::frameModeEdit
+        , CommandIDs::frameToolMoveView
+        , CommandIDs::frameToolZoomToSelection
+        , CommandIDs::frameToolZoomToPoint
+        , CommandIDs::frameToolDraw
+        , CommandIDs::frameToolResize
         
         , CommandIDs::transportTogglePlayback
         , CommandIDs::transportStartPlayback
@@ -184,6 +191,8 @@ void Application::CommandTarget::getAllCommands(juce::Array<juce::CommandID>& co
         , CommandIDs::viewTimeZoomOut
         , CommandIDs::viewVerticalZoomIn
         , CommandIDs::viewVerticalZoomOut
+        , CommandIDs::viewTimeZoomReset
+        , CommandIDs::viewVerticalZoomReset
         , CommandIDs::viewTimeZoomAnchorOnPlayhead
         , CommandIDs::viewInfoBubble
         , CommandIDs::viewTooltipBubble
@@ -212,6 +221,7 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
     auto const& selection = transportAcsr.getAttr<Transport::AttrType::selection>();
     auto const isItemMode = documentAcsr.getAttr<Document::AttrType::editMode>() == Document::EditMode::items;
     auto const isFrameMode = documentAcsr.getAttr<Document::AttrType::editMode>() == Document::EditMode::frames;
+    auto const interactionMode = documentAcsr.getAttr<Document::AttrType::interactionMode>();
     switch(commandID)
     {
         case CommandIDs::documentNew:
@@ -502,11 +512,62 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
             result.setActive(isFrameMode && Document::Tools::containsFrames(documentAcsr, selection));
             break;
         }
-        case CommandIDs::frameToggleDrawing:
+        case CommandIDs::frameModeNavigate:
         {
-            result.setInfo(juce::translate("Toggle Drawing Mode"), juce::translate("Switch between drawing mode and navigation mode"), "Edit", 0);
-            result.defaultKeypresses.add(juce::KeyPress('e', juce::ModifierKeys::commandModifier, 0));
-            result.setTicked(documentAcsr.getAttr<Document::AttrType::drawingState>());
+            result.setInfo(juce::translate("Navigate Mode"), juce::translate("Uses the mouse to navigate in the analyses with the navigation tool"), "Edit", 0);
+            result.defaultKeypresses.add(juce::KeyPress('2', juce::ModifierKeys::noModifiers, 0));
+            result.setTicked(interactionMode == Document::InteractionMode::navigate);
+            result.setActive(true);
+            break;
+        }
+        case CommandIDs::frameModeSelect:
+        {
+            result.setInfo(juce::translate("Select Mode"), juce::translate("Uses the mouse to set the playback position and to select time ranges"), "Edit", 0);
+            result.defaultKeypresses.add(juce::KeyPress('1', juce::ModifierKeys::noModifiers, 0));
+            result.setTicked(interactionMode == Document::InteractionMode::select);
+            result.setActive(true);
+            break;
+        }
+        case CommandIDs::frameModeEdit:
+        {
+            result.setInfo(juce::translate("Edit Mode"), juce::translate("Uses the mouse to edit the markers and the points with the edition tool"), "Edit", 0);
+            result.defaultKeypresses.add(juce::KeyPress('3', juce::ModifierKeys::noModifiers, 0));
+            result.setTicked(interactionMode == Document::InteractionMode::edit);
+            result.setActive(true);
+            break;
+        }
+        case CommandIDs::frameToolMoveView:
+        {
+            result.setInfo(juce::translate("Move View Tool"), juce::translate("Click and drag to shift the visible ranges"), "Edit", 0);
+            result.setTicked(documentAcsr.getAttr<Document::AttrType::navigationTool>() == Document::NavigationTool::moveView);
+            result.setActive(true);
+            break;
+        }
+        case CommandIDs::frameToolZoomToSelection:
+        {
+            result.setInfo(juce::translate("Zoom to Selection Tool"), juce::translate("Click and drag to draw a rectangle and zoom into it"), "Edit", 0);
+            result.setTicked(documentAcsr.getAttr<Document::AttrType::navigationTool>() == Document::NavigationTool::zoomToSelection);
+            result.setActive(true);
+            break;
+        }
+        case CommandIDs::frameToolZoomToPoint:
+        {
+            result.setInfo(juce::translate("Zoom to Point Tool"), juce::translate("Click to zoom in towards the position (with Alt to zoom out) or drag to zoom continuously"), "Edit", 0);
+            result.setTicked(documentAcsr.getAttr<Document::AttrType::navigationTool>() == Document::NavigationTool::zoomToPoint);
+            result.setActive(true);
+            break;
+        }
+        case CommandIDs::frameToolDraw:
+        {
+            result.setInfo(juce::translate("Draw Tool"), juce::translate("Click to add markers or points, or drag a marker to move it"), "Edit", 0);
+            result.setTicked(documentAcsr.getAttr<Document::AttrType::editionTool>() == Document::EditionTool::draw);
+            result.setActive(true);
+            break;
+        }
+        case CommandIDs::frameToolResize:
+        {
+            result.setInfo(juce::translate("Resize Tool"), juce::translate("Click and drag a marker or a point to change its duration"), "Edit", 0);
+            result.setTicked(documentAcsr.getAttr<Document::AttrType::editionTool>() == Document::EditionTool::resize);
             result.setActive(true);
             break;
         }
@@ -641,6 +702,35 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
             result.setInfo(juce::translate("Vertical Zoom Out"), juce::translate("Zooms out on the vertical range"), "View", 0);
             result.defaultKeypresses.add(juce::KeyPress('-', juce::ModifierKeys::commandModifier + juce::ModifierKeys::shiftModifier, 0));
             result.setActive(canZoom);
+            break;
+        }
+        case CommandIDs::viewTimeZoomReset:
+        {
+            result.setInfo(juce::translate("Reset Time Zoom"), juce::translate("Resets the time zoom to the full time range"), "View", 0);
+            result.defaultKeypresses.add(juce::KeyPress('0', juce::ModifierKeys::commandModifier, 0));
+            result.setActive(timeZoomAcsr.getAttr<Zoom::AttrType::visibleRange>() != timeZoomAcsr.getAttr<Zoom::AttrType::globalRange>());
+            break;
+        }
+        case CommandIDs::viewVerticalZoomReset:
+        {
+            auto const isTrackZoomed = [](Track::Accessor const& trackAcsr)
+            {
+                auto const zoomAcsr = Track::Tools::getVerticalZoomAccessor(trackAcsr, false);
+                return zoomAcsr.has_value() && zoomAcsr.value().get().getAttr<Zoom::AttrType::visibleRange>() != zoomAcsr.value().get().getAttr<Zoom::AttrType::globalRange>();
+            };
+            auto const selectedItems = Document::Selection::getItems(documentAcsr);
+            auto const canReset = std::any_of(std::get<0_z>(selectedItems).cbegin(), std::get<0_z>(selectedItems).cend(), [&](auto const& groupId)
+                                              {
+                                                  auto const trackAcsr = Group::Tools::getVerticalZoomTrackAcsr(Document::Tools::getGroupAcsr(documentAcsr, groupId));
+                                                  return trackAcsr.has_value() && isTrackZoomed(trackAcsr.value().get());
+                                              }) ||
+                                  std::any_of(std::get<1_z>(selectedItems).cbegin(), std::get<1_z>(selectedItems).cend(), [&](auto const& trackId)
+                                              {
+                                                  return isTrackZoomed(Document::Tools::getTrackAcsr(documentAcsr, trackId));
+                                              });
+            result.setInfo(juce::translate("Reset Vertical Zoom"), juce::translate("Resets the vertical zoom of the selected items to their full ranges"), "View", 0);
+            result.defaultKeypresses.add(juce::KeyPress('0', juce::ModifierKeys::commandModifier + juce::ModifierKeys::shiftModifier, 0));
+            result.setActive(canReset);
             break;
         }
         case CommandIDs::viewTimeZoomAnchorOnPlayhead:
@@ -1439,9 +1529,36 @@ bool Application::CommandTarget::perform(juce::ApplicationCommandTarget::Invocat
             }
             return true;
         }
-        case CommandIDs::frameToggleDrawing:
+        case CommandIDs::frameModeNavigate:
         {
-            documentAcsr.setAttr<Document::AttrType::drawingState>(!documentAcsr.getAttr<Document::AttrType::drawingState>(), NotificationType::synchronous);
+            documentAcsr.setAttr<Document::AttrType::interactionMode>(Document::InteractionMode::navigate, NotificationType::synchronous);
+            return true;
+        }
+        case CommandIDs::frameModeSelect:
+        {
+            documentAcsr.setAttr<Document::AttrType::interactionMode>(Document::InteractionMode::select, NotificationType::synchronous);
+            return true;
+        }
+        case CommandIDs::frameModeEdit:
+        {
+            documentAcsr.setAttr<Document::AttrType::interactionMode>(Document::InteractionMode::edit, NotificationType::synchronous);
+            return true;
+        }
+        case CommandIDs::frameToolMoveView:
+        case CommandIDs::frameToolZoomToSelection:
+        case CommandIDs::frameToolZoomToPoint:
+        {
+            auto const tool = info.commandID == CommandIDs::frameToolMoveView ? Document::NavigationTool::moveView : (info.commandID == CommandIDs::frameToolZoomToSelection ? Document::NavigationTool::zoomToSelection : Document::NavigationTool::zoomToPoint);
+            documentAcsr.setAttr<Document::AttrType::navigationTool>(tool, NotificationType::synchronous);
+            documentAcsr.setAttr<Document::AttrType::interactionMode>(Document::InteractionMode::navigate, NotificationType::synchronous);
+            return true;
+        }
+        case CommandIDs::frameToolDraw:
+        case CommandIDs::frameToolResize:
+        {
+            auto const tool = info.commandID == CommandIDs::frameToolDraw ? Document::EditionTool::draw : Document::EditionTool::resize;
+            documentAcsr.setAttr<Document::AttrType::editionTool>(tool, NotificationType::synchronous);
+            documentAcsr.setAttr<Document::AttrType::interactionMode>(Document::InteractionMode::edit, NotificationType::synchronous);
             return true;
         }
 
@@ -1594,6 +1711,36 @@ bool Application::CommandTarget::perform(juce::ApplicationCommandTarget::Invocat
             for(auto& trackId : std::get<1_z>(selectedItems))
             {
                 Track::Tools::zoomOut(Document::Tools::getTrackAcsr(documentAcsr, trackId), 0.01, NotificationType::synchronous);
+            }
+            return true;
+        }
+        case CommandIDs::viewTimeZoomReset:
+        {
+            timeZoomAcsr.setAttr<Zoom::AttrType::visibleRange>(timeZoomAcsr.getAttr<Zoom::AttrType::globalRange>(), NotificationType::synchronous);
+            return true;
+        }
+        case CommandIDs::viewVerticalZoomReset:
+        {
+            auto const resetTrackZoom = [](Track::Accessor& trackAcsr)
+            {
+                auto zoomAcsr = Track::Tools::getVerticalZoomAccessor(trackAcsr, false);
+                if(zoomAcsr.has_value())
+                {
+                    zoomAcsr.value().get().setAttr<Zoom::AttrType::visibleRange>(zoomAcsr.value().get().getAttr<Zoom::AttrType::globalRange>(), NotificationType::synchronous);
+                }
+            };
+            auto const selectedItems = Document::Selection::getItems(documentAcsr);
+            for(auto& groupId : std::get<0_z>(selectedItems))
+            {
+                auto trackAcsr = Group::Tools::getVerticalZoomTrackAcsr(Document::Tools::getGroupAcsr(documentAcsr, groupId));
+                if(trackAcsr.has_value())
+                {
+                    resetTrackZoom(trackAcsr.value().get());
+                }
+            }
+            for(auto& trackId : std::get<1_z>(selectedItems))
+            {
+                resetTrackZoom(Document::Tools::getTrackAcsr(documentAcsr, trackId));
             }
             return true;
         }
