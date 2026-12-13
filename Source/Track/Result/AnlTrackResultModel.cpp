@@ -851,6 +851,17 @@ std::optional<float> Track::Result::Data::getValue(std::shared_ptr<std::vector<P
     auto const it = std::prev(std::upper_bound(std::next(channelResults.cbegin()), channelResults.cend(), time, upper_cmp<Point>));
     if(!std::get<2_z>(*it).has_value())
     {
+        // An empty point stops the line but does not shorten the duration of the previous valid point (like the
+        // renderer), for example when a plugin returns an empty point after a point with a duration to prevent the
+        // interpolation with the next point
+        auto const previous = std::find_if(std::make_reverse_iterator(it), channelResults.crend(), [](Point const& point)
+                                           {
+                                               return std::get<2_z>(point).has_value();
+                                           });
+        if(previous != channelResults.crend() && time < std::get<0_z>(*previous) + std::get<1_z>(*previous))
+        {
+            return std::get<2_z>(*previous).value();
+        }
         return {};
     }
     auto const start = std::get<0_z>(*it) + std::get<1_z>(*it);
@@ -943,6 +954,42 @@ public:
             expect(std::upper_bound(markers.cbegin(), markers.cend(), 8.5, upper_cmp<Data::Marker>) == std::next(markers.cbegin(), 2l));
             expect(std::upper_bound(markers.cbegin(), markers.cend(), 8.816381858, upper_cmp<Data::Marker>) == markers.cend());
             expect(std::upper_bound(markers.cbegin(), markers.cend(), 8.9, upper_cmp<Data::Marker>) == markers.cend());
+        }
+
+        beginTest("points value");
+        {
+            // clang-format off
+            auto const points = std::make_shared<std::vector<Data::Points> const>(std::vector<Data::Points>{
+                {
+                      {1.0, 2.0, 10.0f, {}}
+                    , {1.0, 0.0, std::optional<float>{}, {}}
+                    , {4.0, 1.0, 20.0f, {}}
+                    , {4.5, 0.0, std::optional<float>{}, {}}
+                    , {6.0, 0.0, 30.0f, {}}
+                    , {8.0, 0.0, 40.0f, {}}
+                }
+            });
+            // clang-format on
+            auto const expectValue = [&](double time, std::optional<float> expected)
+            {
+                auto const value = Data::getValue(points, 0_z, time);
+                expect(value.has_value() == expected.has_value(), "Time " + juce::String(time));
+                if(value.has_value() && expected.has_value())
+                {
+                    expectWithinAbsoluteError(value.value(), expected.value(), 1e-6f, "Time " + juce::String(time));
+                }
+            };
+            // The empty points at the time of or within the duration of the previous points don't shorten them
+            expectValue(1.0, 10.0f);
+            expectValue(2.5, 10.0f);
+            expectValue(3.0, {});
+            expectValue(4.0, 20.0f);
+            expectValue(4.8, 20.0f);
+            expectValue(5.0, {});
+            // The values are interpolated between the consecutive valid points
+            expectValue(6.0, 30.0f);
+            expectValue(7.0, 35.0f);
+            expect(!Data::getValue(points, 1_z, 1.0).has_value());
         }
     }
 };
