@@ -19,6 +19,13 @@ namespace Application
         , automatic
     };
 
+    //! @brief The behaviour of the toggle playback command when the playback is running
+    enum class PlaybackToggleMode
+    {
+          stop //!< Stops the playback and returns the playhead to the start position
+        , pause //!< Pauses the playback and preserves the current position
+    };
+
     enum class AttrType : size_t
     {
           desktopGlobalScaleFactor
@@ -42,6 +49,7 @@ namespace Application
         , ignoreTimeSelectionDuringQuickExport
         , preserveFullDurationWhenEditing
         , showTooltipBubble
+        , playbackToggleMode
     };
     
     enum class AcsrType : size_t
@@ -72,6 +80,7 @@ namespace Application
     , Model::Attr<AttrType::ignoreTimeSelectionDuringQuickExport, bool, Model::Flag::basic>
     , Model::Attr<AttrType::preserveFullDurationWhenEditing, bool, Model::Flag::basic>
     , Model::Attr<AttrType::showTooltipBubble, bool, Model::Flag::basic>
+    , Model::Attr<AttrType::playbackToggleMode, PlaybackToggleMode, Model::Flag::basic>
     >;
     
     using AcsrContainer = Model::Container
@@ -110,6 +119,7 @@ namespace Application
             , {false}
             , {false}
             , {true}
+            , {PlaybackToggleMode::stop}
         }))
         {
         }
