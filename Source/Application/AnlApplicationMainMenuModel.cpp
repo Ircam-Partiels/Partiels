@@ -99,7 +99,28 @@ juce::PopupMenu Application::MainMenuModel::getMenuForIndex(int topLevelMenuInde
         menu.addCommandItem(&commandManager, CommandIDs::frameOverwriteOriginal);
         menu.addCommandItem(&commandManager, CommandIDs::frameSystemCopy);
         menu.addSeparator();
-        menu.addCommandItem(&commandManager, CommandIDs::frameToggleDrawing);
+        menu.addCommandItem(&commandManager, CommandIDs::frameModeSelect);
+        // The tools of the navigate and edit modes are displayed in submenus of the modes (selecting a tool selects the mode).
+        // As a submenu entry cannot be triggered, the active tool of a mode is displayed with the command of the mode (its shortcut and its ticked state).
+        for(auto const& [modeCommand, toolCommands] : {std::make_pair(CommandIDs::frameModeNavigate, std::vector<int>{CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint}), std::make_pair(CommandIDs::frameModeEdit, std::vector<int>{CommandIDs::frameToolDraw, CommandIDs::frameToolResize})})
+        {
+            juce::PopupMenu toolsMenu;
+            for(auto const toolCommand : toolCommands)
+            {
+                auto const* toolInfo = commandManager.getCommandForID(toolCommand);
+                if(toolInfo != nullptr && Utils::isCommandTicked(commandManager, toolCommand))
+                {
+                    toolsMenu.addCommandItem(&commandManager, modeCommand, toolInfo->shortName);
+                }
+                else
+                {
+                    toolsMenu.addCommandItem(&commandManager, toolCommand);
+                }
+            }
+            auto const* commandInfo = commandManager.getCommandForID(modeCommand);
+            auto const name = commandInfo != nullptr ? commandInfo->shortName : juce::String{};
+            menu.addSubMenu(name, toolsMenu, true, nullptr, Utils::isCommandTicked(commandManager, modeCommand));
+        }
     }
     else if(menuName == juce::translate("Transport"))
     {
@@ -133,8 +154,10 @@ juce::PopupMenu Application::MainMenuModel::getMenuForIndex(int topLevelMenuInde
         menu.addSeparator();
         menu.addCommandItem(&commandManager, CommandIDs::viewTimeZoomIn);
         menu.addCommandItem(&commandManager, CommandIDs::viewTimeZoomOut);
+        menu.addCommandItem(&commandManager, CommandIDs::viewTimeZoomReset);
         menu.addCommandItem(&commandManager, CommandIDs::viewVerticalZoomIn);
         menu.addCommandItem(&commandManager, CommandIDs::viewVerticalZoomOut);
+        menu.addCommandItem(&commandManager, CommandIDs::viewVerticalZoomReset);
         menu.addSeparator();
         menu.addCommandItem(&commandManager, CommandIDs::viewTimeZoomAnchorOnPlayhead);
         menu.addCommandItem(&commandManager, CommandIDs::viewInfoBubble);
