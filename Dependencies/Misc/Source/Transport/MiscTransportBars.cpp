@@ -41,6 +41,7 @@ Transport::PlayheadBar::PlayheadBar(Accessor& accessor, Zoom::Accessor& zoomAcsr
             case AttrType::markers:
             case AttrType::magnetize:
             case AttrType::selection:
+            case AttrType::paused:
                 break;
         }
     };
@@ -122,6 +123,7 @@ Transport::SelectionBar::SelectionBar(Accessor& accessor, Zoom::Accessor& zoomAc
             case AttrType::gain:
             case AttrType::looping:
             case AttrType::loopRange:
+            case AttrType::paused:
                 break;
             case AttrType::selection:
             {
@@ -228,6 +230,7 @@ Transport::LoopBar::LoopBar(Accessor& accessor, Zoom::Accessor& zoomAcsr)
             case AttrType::autoScroll:
             case AttrType::gain:
             case AttrType::selection:
+            case AttrType::paused:
                 break;
             case AttrType::looping:
             {
