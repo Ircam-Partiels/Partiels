@@ -10,8 +10,21 @@ namespace Track
     : public juce::Component
     {
     public:
+        // clang-format off
+        //! @brief The edition tools
+        enum class Tool
+        {
+              draw   //!< Adds markers or points and moves markers
+            , resize //!< Changes the duration of markers or points
+        };
+        // clang-format on
+
         Writer(Director& director, Zoom::Accessor& timeZoomAccessor, Transport::Accessor& transportAccessor);
         ~Writer() override = default;
+
+        //! @brief Sets the edition tool used by the mouse
+        //! @param tool The edition tool
+        void setTool(Tool tool);
 
         bool isPerformingAction() const;
         std::function<void(void)> onModeUpdated = nullptr;
@@ -31,19 +44,22 @@ namespace Track
               none
             , create
             , move
+            , resize
         };
         // clang-format on
 
+        void updateActionMode(juce::ModifierKeys const& modifiers, juce::Point<int> const& point);
         void updateActionMode(juce::MouseEvent const& event);
+        double getTimeEpsilon() const;
 
         Director& mDirector;
         Accessor& mAccessor;
         Zoom::Accessor& mTimeZoomAccessor;
         Transport::Accessor& mTransportAccessor;
 
-        ActionMode mActionMode;
+        Tool mTool{Tool::draw};
+        ActionMode mActionMode{ActionMode::none};
         bool mMouseWasDragged{false};
-        bool mEditDuration{false};
         double mMouseDownTime{0.0};
         double mInitialDuration{0.0};
         Edition mCurrentEdition;

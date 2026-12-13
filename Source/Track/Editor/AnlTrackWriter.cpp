@@ -12,23 +12,45 @@ Track::Writer::Writer(Director& director, Zoom::Accessor& timeZoomAccessor, Tran
 {
 }
 
+void Track::Writer::setTool(Tool tool)
+{
+    if(std::exchange(mTool, tool) != tool && !isMouseButtonDownAnywhere())
+    {
+        updateActionMode(juce::ModifierKeys::getCurrentModifiers(), getMouseXYRelative());
+    }
+}
+
 bool Track::Writer::isPerformingAction() const
 {
     return isEnabled() && mActionMode != ActionMode::none;
 }
 
-void Track::Writer::mouseMove(juce::MouseEvent const& event)
+double Track::Writer::getTimeEpsilon() const
 {
+    return 2.0 / static_cast<double>(std::max(getWidth(), 1)) * mTimeZoomAccessor.getAttr<Zoom::AttrType::visibleRange>().getLength();
+}
+
+void Track::Writer::mouseMove(juce::MouseEvent const& originalEvent)
+{
+    // The events can come from the selector when the writer follows the mouse over it
+    auto const event = originalEvent.getEventRelativeTo(this);
     updateActionMode(event);
 }
 
-void Track::Writer::mouseEnter(juce::MouseEvent const& event)
+void Track::Writer::mouseEnter(juce::MouseEvent const& originalEvent)
 {
+    auto const event = originalEvent.getEventRelativeTo(this);
     updateActionMode(event);
 }
 
-void Track::Writer::mouseDown(juce::MouseEvent const& event)
+void Track::Writer::mouseDown(juce::MouseEvent const& originalEvent)
 {
+    auto const event = originalEvent.getEventRelativeTo(this);
+    // The popup menu is managed by the editor
+    if(event.mods.isPopupMenu())
+    {
+        return;
+    }
     updateActionMode(event);
     switch(mActionMode)
     {
@@ -66,6 +88,8 @@ void Track::Writer::mouseDown(juce::MouseEvent const& event)
                         mCurrentEdition.channel = std::get<0_z>(channel.value());
                         mCurrentEdition.data = std::vector<Result::Data::Marker>{{time, 0.0, "", getDefaultExtra()}};
                         mAccessor.setAttr<AttrType::edit>(mCurrentEdition, NotificationType::synchronous);
+                        // The new marker follows the mouse until the button is released
+                        setMouseCursor(juce::MouseCursor::StandardCursorType::LeftRightResizeCursor);
                         break;
                     }
                     case Track::FrameType::value:
@@ -115,47 +139,84 @@ void Track::Writer::mouseDown(juce::MouseEvent const& event)
             }
 
             auto const time = Zoom::Tools::getScaledValueFromWidth(mTimeZoomAccessor, *this, event.x);
-            auto const epsilon = 2.0 / static_cast<double>(getWidth()) * mTimeZoomAccessor.getAttr<Zoom::AttrType::visibleRange>().getLength();
+            auto const epsilon = getTimeEpsilon();
             auto const& markerChannel = markers->at(channelIndex);
             mCurrentEdition.channel = channelIndex;
             mMouseDownTime = time;
-            if(mEditDuration)
+            auto const it = std::lower_bound(markerChannel.cbegin(), markerChannel.cend(), time - epsilon, Result::lower_cmp<Results::Marker>);
+            if(it == markerChannel.cend())
             {
-                auto const it = std::prev(std::upper_bound(std::next(markerChannel.cbegin()), markerChannel.cend(), time, Result::upper_cmp<Results::Marker>));
+                break;
+            }
+            mInitialDuration = std::get<1_z>(*it);
+            if(std::get<0_z>(*it) > time + epsilon)
+            {
+                break;
+            }
+            mCurrentEdition.data = std::vector<Result::Data::Marker>{{time, std::get<1_z>(*it), std::get<2_z>(*it), std::get<3_z>(*it)}};
+            mCurrentEdition.range.setStart(std::get<0_z>(*it));
+            auto const next = std::next(it);
+            mCurrentEdition.range.setEnd(next == markerChannel.cend() ? std::numeric_limits<double>::max() : std::get<0_z>(*next));
+        }
+        break;
+        case ActionMode::resize:
+        {
+            auto const channel = Tools::getChannelVerticalRange(mAccessor, getLocalBounds(), event.y, false);
+            if(!channel.has_value())
+            {
+                break;
+            }
+            auto const& results = mAccessor.getAttr<AttrType::results>();
+            auto const access = results.getReadAccess();
+            if(!static_cast<bool>(access))
+            {
+                break;
+            }
+
+            auto const channelIndex = std::get<0_z>(channel.value());
+            auto const time = Zoom::Tools::getScaledValueFromWidth(mTimeZoomAccessor, *this, event.x);
+            auto const epsilon = getTimeEpsilon();
+            auto const selectFrame = [&](auto const& channels)
+            {
+                using frame_type = typename std::decay_t<decltype(channels)>::value_type::value_type;
+                if(channels.size() <= channelIndex || channels.at(channelIndex).empty())
+                {
+                    return;
+                }
+                auto const& frames = channels.at(channelIndex);
+                auto const it = std::prev(std::upper_bound(std::next(frames.cbegin()), frames.cend(), time, Result::upper_cmp<frame_type>));
                 if(time < std::get<0_z>(*it) - epsilon || time > std::get<0_z>(*it) + std::get<1_z>(*it) + epsilon)
                 {
-                    break;
+                    return;
                 }
+                mCurrentEdition.channel = channelIndex;
+                mMouseDownTime = time;
                 mInitialDuration = std::get<1_z>(*it);
-                mCurrentEdition.data = std::vector<Result::Data::Marker>{*it};
+                mCurrentEdition.data = std::vector<frame_type>{*it};
                 mCurrentEdition.range.setStart(std::get<0_z>(*it));
                 auto const next = std::next(it);
-                mCurrentEdition.range.setEnd(next == markerChannel.cend() ? std::numeric_limits<double>::max() : std::get<0_z>(*next));
-            }
-            else
+                mCurrentEdition.range.setEnd(next == frames.cend() ? std::numeric_limits<double>::max() : std::get<0_z>(*next));
+            };
+            if(auto const markers = results.getMarkers())
             {
-                auto const it = std::lower_bound(markerChannel.cbegin(), markerChannel.cend(), time - epsilon, Result::lower_cmp<Results::Marker>);
-                if(it == markerChannel.cend())
-                {
-                    break;
-                }
-                mInitialDuration = std::get<1_z>(*it);
-                if(std::get<0_z>(*it) > time + epsilon)
-                {
-                    break;
-                }
-                mCurrentEdition.data = std::vector<Result::Data::Marker>{{time, std::get<1_z>(*it), std::get<2_z>(*it), std::get<3_z>(*it)}};
-                mCurrentEdition.range.setStart(std::get<0_z>(*it));
-                auto const next = std::next(it);
-                mCurrentEdition.range.setEnd(next == markerChannel.cend() ? std::numeric_limits<double>::max() : std::get<0_z>(*next));
+                selectFrame(*markers);
+            }
+            else if(auto const points = results.getPoints())
+            {
+                selectFrame(*points);
             }
         }
         break;
     }
 }
 
-void Track::Writer::mouseDrag(juce::MouseEvent const& event)
+void Track::Writer::mouseDrag(juce::MouseEvent const& originalEvent)
 {
+    auto const event = originalEvent.getEventRelativeTo(this);
+    if(event.mods.isPopupMenu())
+    {
+        return;
+    }
     switch(mActionMode)
     {
         case ActionMode::none:
@@ -206,7 +267,7 @@ void Track::Writer::mouseDrag(juce::MouseEvent const& event)
                             value = Tools::getHertzFromMidi(value * scaleRatio);
                         }
 
-                        auto const epsilon = 2.0 / static_cast<double>(getWidth()) * mTimeZoomAccessor.getAttr<Zoom::AttrType::visibleRange>().getLength();
+                        auto const epsilon = getTimeEpsilon();
 
                         // remove points before time is necessary
                         auto const minTime = std::min(mMouseDownTime, time);
@@ -253,55 +314,63 @@ void Track::Writer::mouseDrag(juce::MouseEvent const& event)
         break;
         case ActionMode::move:
         {
-            auto const frameType = Tools::getFrameType(mAccessor);
-            if(frameType.has_value())
+            auto* markersData = std::get_if<std::vector<Result::Data::Marker>>(&mCurrentEdition.data);
+            if(markersData == nullptr || markersData->empty())
             {
-                switch(frameType.value())
-                {
-                    case Track::FrameType::label:
-                    {
-                        if(Result::Modifier::isEmpty(mCurrentEdition.data))
-                        {
-                            return;
-                        }
-                        auto* markersData = std::get_if<std::vector<Result::Data::Marker>>(&mCurrentEdition.data);
-                        MiscWeakAssert(markersData != nullptr && !markersData->empty());
-                        if(markersData == nullptr || markersData->empty())
-                        {
-                            return;
-                        }
-                        auto const epsilon = 2.0 / static_cast<double>(getWidth()) * mTimeZoomAccessor.getAttr<Zoom::AttrType::visibleRange>().getLength();
-                        mMouseWasDragged = mMouseWasDragged || static_cast<double>(std::abs(event.getDistanceFromDragStartX())) > epsilon;
-                        if(mMouseWasDragged)
-                        {
-                            auto const currentTime = Zoom::Tools::getScaledValueFromWidth(mTimeZoomAccessor, *this, event.x);
-                            if(mEditDuration)
-                            {
-                                auto const markerStart = mCurrentEdition.range.getStart();
-                                auto const rangeEnd = mCurrentEdition.range.getEnd();
-                                auto const maxDuration = rangeEnd < std::numeric_limits<double>::max() ? rangeEnd - markerStart : std::numeric_limits<double>::max();
-                                std::get<1_z>(markersData->front()) = std::clamp(mInitialDuration + (currentTime - mMouseDownTime), 0.0, maxDuration);
-                            }
-                            else
-                            {
-                                std::get<0_z>(markersData->front()) = currentTime;
-                            }
-                            mAccessor.setAttr<AttrType::edit>(mCurrentEdition, NotificationType::synchronous);
-                        }
-                    }
-                    break;
-                    case Track::FrameType::value:
-                    case Track::FrameType::vector:
-                        break;
-                }
+                return;
             }
+            mMouseWasDragged = mMouseWasDragged || static_cast<double>(std::abs(event.getDistanceFromDragStartX())) > getTimeEpsilon();
+            if(mMouseWasDragged)
+            {
+                std::get<0_z>(markersData->front()) = Zoom::Tools::getScaledValueFromWidth(mTimeZoomAccessor, *this, event.x);
+                mAccessor.setAttr<AttrType::edit>(mCurrentEdition, NotificationType::synchronous);
+            }
+        }
+        break;
+        case ActionMode::resize:
+        {
+            if(Result::Modifier::isEmpty(mCurrentEdition.data))
+            {
+                return;
+            }
+            mMouseWasDragged = mMouseWasDragged || static_cast<double>(std::abs(event.getDistanceFromDragStartX())) > getTimeEpsilon();
+            if(!mMouseWasDragged)
+            {
+                return;
+            }
+            auto const currentTime = Zoom::Tools::getScaledValueFromWidth(mTimeZoomAccessor, *this, event.x);
+            auto const frameStart = mCurrentEdition.range.getStart();
+            auto const rangeEnd = mCurrentEdition.range.getEnd();
+            auto const maxDuration = rangeEnd < std::numeric_limits<double>::max() ? rangeEnd - frameStart : std::numeric_limits<double>::max();
+            auto const duration = std::clamp(mInitialDuration + (currentTime - mMouseDownTime), 0.0, maxDuration);
+            auto const resizeFrame = [&](auto& frames)
+            {
+                if(!frames.empty())
+                {
+                    std::get<1_z>(frames.front()) = duration;
+                }
+            };
+            if(auto* markersData = std::get_if<std::vector<Result::Data::Marker>>(&mCurrentEdition.data))
+            {
+                resizeFrame(*markersData);
+            }
+            else if(auto* pointsData = std::get_if<std::vector<Result::Data::Point>>(&mCurrentEdition.data))
+            {
+                resizeFrame(*pointsData);
+            }
+            mAccessor.setAttr<AttrType::edit>(mCurrentEdition, NotificationType::synchronous);
         }
         break;
     }
 }
 
-void Track::Writer::mouseUp(juce::MouseEvent const& event)
+void Track::Writer::mouseUp(juce::MouseEvent const& originalEvent)
 {
+    auto const event = originalEvent.getEventRelativeTo(this);
+    if(event.mods.isPopupMenu())
+    {
+        return;
+    }
     auto& undoManager = mDirector.getUndoManager();
     switch(mActionMode)
     {
@@ -341,51 +410,39 @@ void Track::Writer::mouseUp(juce::MouseEvent const& event)
         }
         break;
         case ActionMode::move:
+        case ActionMode::resize:
         {
-            auto const frameType = Tools::getFrameType(mAccessor);
-            if(frameType.has_value())
+            mouseDrag(event);
+            if(Result::Modifier::isEmpty(mCurrentEdition.data))
             {
-                switch(frameType.value())
-                {
-                    case Track::FrameType::label:
-                    {
-                        mouseDrag(event);
-                        if(Result::Modifier::isEmpty(mCurrentEdition.data))
-                        {
-                            break;
-                        }
-                        auto const epsilon = 2.0 / static_cast<double>(getWidth()) * mTimeZoomAccessor.getAttr<Zoom::AttrType::visibleRange>().getLength();
-                        if(mMouseWasDragged || static_cast<double>(std::abs(event.getDistanceFromDragStartX())) > epsilon)
-                        {
-                            auto const time = Result::Modifier::getTimeRange(mCurrentEdition.data).getStart();
-                            auto const preserveFullDuration = mEditDuration ? false : mDirector.isPreserveFullDurationWhenEditingEnabled();
-                            auto const endTime = mTimeZoomAccessor.getAttr<Zoom::AttrType::globalRange>().getEnd();
-                            auto const& edition = mAccessor.getAttr<AttrType::edit>();
-                            auto const transactionName = mEditDuration ? juce::translate("Resize Marker") : juce::translate("Move Marker");
-                            undoManager.beginNewTransaction(transactionName);
-                            undoManager.perform(std::make_unique<Result::Modifier::ActionErase>(mDirector.getSafeAccessorFn(), edition.channel, edition.range, preserveFullDuration, endTime).release());
-                            undoManager.perform(std::make_unique<Result::Modifier::ActionPaste>(mDirector.getSafeAccessorFn(), edition.channel, edition.data, time, preserveFullDuration, endTime).release());
-                        }
-                    }
-                    break;
-                    case Track::FrameType::value:
-                    case Track::FrameType::vector:
-                        break;
-                }
+                break;
+            }
+            if(mMouseWasDragged || static_cast<double>(std::abs(event.getDistanceFromDragStartX())) > getTimeEpsilon())
+            {
+                auto const isResizing = mActionMode == ActionMode::resize;
+                auto const isMarker = std::holds_alternative<std::vector<Result::Data::Marker>>(mCurrentEdition.data);
+                auto const time = Result::Modifier::getTimeRange(mCurrentEdition.data).getStart();
+                auto const preserveFullDuration = isResizing ? false : mDirector.isPreserveFullDurationWhenEditingEnabled();
+                auto const endTime = mTimeZoomAccessor.getAttr<Zoom::AttrType::globalRange>().getEnd();
+                auto const& edition = mAccessor.getAttr<AttrType::edit>();
+                auto const transactionName = isResizing ? (isMarker ? juce::translate("Resize Marker") : juce::translate("Resize Point")) : juce::translate("Move Marker");
+                undoManager.beginNewTransaction(transactionName);
+                undoManager.perform(std::make_unique<Result::Modifier::ActionErase>(mDirector.getSafeAccessorFn(), edition.channel, edition.range, preserveFullDuration, endTime).release());
+                undoManager.perform(std::make_unique<Result::Modifier::ActionPaste>(mDirector.getSafeAccessorFn(), edition.channel, edition.data, time, preserveFullDuration, endTime).release());
             }
         }
         break;
     }
     mMouseWasDragged = false;
-    mEditDuration = false;
     mCurrentEdition = {};
     updateActionMode(event);
     mAccessor.setAttr<AttrType::edit>(Edition{}, NotificationType::synchronous);
 }
 
-void Track::Writer::mouseDoubleClick(juce::MouseEvent const& event)
+void Track::Writer::mouseDoubleClick(juce::MouseEvent const& originalEvent)
 {
-    if(event.mods.isAltDown() || event.mods.isCommandDown())
+    auto const event = originalEvent.getEventRelativeTo(this);
+    if(event.mods.isPopupMenu())
     {
         return;
     }
@@ -403,7 +460,7 @@ void Track::Writer::mouseDoubleClick(juce::MouseEvent const& event)
                 }
                 auto const time = Zoom::Tools::getScaledValueFromWidth(mTimeZoomAccessor, *this, event.x);
                 mTransportAccessor.setAttr<Transport::AttrType::startPlayhead>(time, NotificationType::synchronous);
-                auto const epsilon = 2.0 / static_cast<double>(getWidth()) * mTimeZoomAccessor.getAttr<Zoom::AttrType::visibleRange>().getLength();
+                auto const epsilon = getTimeEpsilon();
                 if(!Result::Modifier::matchFrame(mAccessor, std::get<0>(channel.value()), time, false, epsilon))
                 {
                     return;
@@ -425,44 +482,50 @@ void Track::Writer::mouseDoubleClick(juce::MouseEvent const& event)
 
 void Track::Writer::updateActionMode(juce::MouseEvent const& event)
 {
-    auto const point = event.getPosition();
-    auto const& modifiers = event.mods;
+    updateActionMode(event.mods, event.getPosition());
+}
+
+void Track::Writer::updateActionMode(juce::ModifierKeys const& modifiers, juce::Point<int> const& point)
+{
     auto const getCurrentAction = [&]()
     {
-        if(modifiers.isCommandDown())
+        if(modifiers.isPopupMenu())
         {
-            return ActionMode::create;
+            return ActionMode::none;
         }
         auto const channel = Tools::getChannelVerticalRange(mAccessor, getLocalBounds(), point.y, false);
         if(!channel.has_value())
         {
             return ActionMode::none;
         }
-
         auto const frameType = Tools::getFrameType(mAccessor);
-        if(frameType.has_value())
+        if(!frameType.has_value() || frameType.value() == FrameType::vector)
         {
-            switch(frameType.value())
+            return ActionMode::none;
+        }
+
+        auto const time = Zoom::Tools::getScaledValueFromWidth(mTimeZoomAccessor, *this, point.x);
+        auto const epsilon = getTimeEpsilon();
+        auto const channelIndex = std::get<0>(channel.value());
+        switch(mTool)
+        {
+            case Tool::draw:
             {
-                case FrameType::label:
+                // Markers under the mouse are moved, otherwise a new marker or point is added
+                if(frameType.value() == FrameType::label && Result::Modifier::matchFrame(mAccessor, channelIndex, time, true, epsilon))
                 {
-                    auto const time = Zoom::Tools::getScaledValueFromWidth(mTimeZoomAccessor, *this, point.x);
-                    auto const epsilon = 2.0 / static_cast<double>(getWidth()) * mTimeZoomAccessor.getAttr<Zoom::AttrType::visibleRange>().getLength();
-                    if(Result::Modifier::matchFrame(mAccessor, std::get<0>(channel.value()), time, !modifiers.isAltDown(), epsilon))
-                    {
-                        return ActionMode::move;
-                    }
-                    break;
+                    return ActionMode::move;
                 }
-                case FrameType::value: // Could be implemented for points
-                case FrameType::vector:
-                    break;
+                return ActionMode::create;
+            }
+            case Tool::resize:
+            {
+                return Result::Modifier::matchFrame(mAccessor, channelIndex, time, false, epsilon) ? ActionMode::resize : ActionMode::none;
             }
         }
         return ActionMode::none;
     };
 
-    mEditDuration = modifiers.isAltDown();
     auto const currentAction = getCurrentAction();
     switch(currentAction)
     {
@@ -473,7 +536,10 @@ void Track::Writer::updateActionMode(juce::MouseEvent const& event)
             setMouseCursor(juce::MouseCursor::StandardCursorType::CrosshairCursor);
             break;
         case ActionMode::move:
-            setMouseCursor(mEditDuration ? juce::MouseCursor::StandardCursorType::RightEdgeResizeCursor : juce::MouseCursor::StandardCursorType::LeftRightResizeCursor);
+            setMouseCursor(juce::MouseCursor::StandardCursorType::LeftRightResizeCursor);
+            break;
+        case ActionMode::resize:
+            setMouseCursor(juce::MouseCursor::StandardCursorType::RightEdgeResizeCursor);
             break;
     }
     if(std::exchange(mActionMode, currentAction) != currentAction)
