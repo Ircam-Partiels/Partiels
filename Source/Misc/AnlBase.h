@@ -117,7 +117,14 @@ enum ApplicationCommandIDs : int
     , frameExportTo
     , frameOverwriteOriginal
     , frameSystemCopy
-    , frameToggleDrawing
+    , frameModeSelect
+    , frameModeNavigate
+    , frameModeEdit
+    , frameToolMoveView
+    , frameToolZoomToSelection
+    , frameToolZoomToPoint
+    , frameToolDraw
+    , frameToolResize
     
     , transportTogglePlayback
     , transportStartPlayback
@@ -135,6 +142,8 @@ enum ApplicationCommandIDs : int
     , viewTimeZoomOut
     , viewVerticalZoomIn
     , viewVerticalZoomOut
+    , viewTimeZoomReset
+    , viewVerticalZoomReset
     , viewTimeZoomAnchorOnPlayhead
     , viewInfoBubble
     , viewTooltipBubble
