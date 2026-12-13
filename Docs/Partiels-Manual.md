@@ -639,12 +639,15 @@ When navigation mode is enabled, the group and track plots allow navigating and 
 Partiels offers basic audio playback features allowing you to listen to audio files while viewing the analysis results. Audio playback can be controlled with the transport interface ([Overview](#2-overview) **T**) at the center of the main interface header.
 
 <p align="center">
-<img src="Images/section-navigation-zoom-and-transport.1-v1.3.2.png" alt="AudioTransport" width="280"/>
+<img src="Images/section-navigation-zoom-and-transport.1-v3.0.0.png" alt="AudioTransport" width="320"/>
 </p>
 
 Actions for moving the playhead starting position and controlling the playback loop depend on the magnetize option which locks positions to markers of the analysis tracks.
 
-- Enable/disable audio playback: Click the play button (**T1**), use the main menu `Transport → Toggle Playback` or the space bar `⎵` to start or stop audio playback at the playhead starting position.
+- Start audio playback: Click the play button (**T1**) or use the main menu `Transport → Start Playback` to start audio playback at the playhead starting position, or to resume it from the paused position.
+- Pause audio playback: Click the pause button (**T8**) or use the main menu `Transport → Pause Playback` to pause audio playback and preserve the current position. Click the pause button again to resume audio playback. Moving the playhead starting position cancels the pause.
+- Stop audio playback: Click the stop button (**T5**) or use the main menu `Transport → Stop Playback` to stop audio playback and return the playhead to the starting position.
+- Toggle audio playback: Use the main menu `Transport → Toggle Playback` or the space bar `⎵` to start audio playback, or to stop or pause it depending on the **Playback Toggle Behaviour** option of the [global settings](#14-global-settings).
 - Enable/disable audio loop: Click the loop button (**T2**), use the main menu `Transport → Toggle Loop` or the keyboard shortcut `⌘ Cmd + L` (Mac) or `Ctrl + L` (Linux/Windows) to enable or disable audio loop.
 - Control the loop range: Use the loop bar (**T4**) to control the loop range. If the magnetize option is enabled, positions snap to the nearest markers.
   - Click on the borders of the existing loop range without any keyboard modifier and drag to resize the start or end of the loop range.
@@ -656,7 +659,7 @@ Actions for moving the playhead starting position and controlling the playback l
 - Rewind the playhead: Click the rewind button (**T3**), use the main menu `Transport → Rewind Playhead` or the keyboard shortcut `⌘ Cmd + W` (Mac) or `Ctrl + W` (Linux/Windows) to move the playhead to the beginning of the audio files or to the beginning of the playback loop if the loop is enabled.
 - Move the playhead backward: Use the main menu `Transport → Move the Playhead Backward` or the keyboard shortcut `⌘ Cmd + ←` (Mac) or `Ctrl + ←` (Linux/Windows) to move the playhead to the previous marker when the magnetize option is enabled.
 - Move the playhead forward: Use the main menu `Transport → Move the Playhead Forward` or the keyboard shortcut `⌘ Cmd + →` (Mac) or `Ctrl + →` (Linux/Windows) to move the playhead to the next marker when the magnetize option is enabled.
-- Set the playhead position: Use the time field (**T6**) when playback is stopped to set the playhead starting position. When playback is started, the time field displays the running playhead position. Click on an analysis to move the playhead starting position to the corresponding time position. If the magnetize option is enabled, the position snaps to the nearest marker.
+- Set the playhead position: Use the time field (**T6**) when playback is stopped to set the playhead starting position. When playback is started or paused, the time field displays the running playhead position. Click on an analysis to move the playhead starting position to the corresponding time position. If the magnetize option is enabled, the position snaps to the nearest marker.
 - Control the volume: Click and drag the volume slider (**T7**) to control the audio output volume.
 
 > 💡 **Tip**: See these sections to configure the [audio files layout](#11-audio-files-layout) and [audio settings](#12-audio-settings).
@@ -1079,6 +1082,7 @@ The global settings window allows you to configure the general behavior of the a
 - Silent File Management: When enabled, the results files of the tracks are automatically reloaded when they are modified or restored, and no warning is displayed when they are removed. Otherwise, the application warns you when a results file is removed and asks you whether to reload it when it is modified or restored.
 - Ignore Time Selection During Quick Export: When enabled, the quick export commands export all the frames regardless of the time selection (see [Export analyses](#7-export-analyses)).
 - Preserve Full Duration When Editing: When enabled, the durations of the frames are preserved to their maximum value during the editing operations, so that the end of a marker corresponds to the start of the next marker or to the end of the file (see [Export analyses](#7-export-analyses)).
+- Playback Toggle Behaviour: The dropdown menu allows you to select the behaviour of the `Transport → Toggle Playback` command (the space bar `⎵` by default) when audio playback is running: `Play / Stop` (default) stops audio playback and returns the playhead to the starting position, `Play / Pause` pauses audio playback and preserves the current position (see [Transport](#83-transport)).
 - Automatic Check for New Version: When enabled (default), the application checks for the release of a new version at startup (see [Versions and updates](#14-versions-and-updates)).
 - Include Pre-Release Versions in Update Checks: When enabled, the pre-releases (such as beta versions) are also considered when checking for a new version.
 - Default Template: The dropdown menu allows you to select the template used when loading an audio file: `None`, `Factory` or a Partiels document selected with the `Select...` item (see [Create and open](#31-create-and-open)).
