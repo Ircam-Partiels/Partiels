@@ -21,7 +21,7 @@ namespace Group
         };
         // clang-format on
 
-        Thumbnail(Director& director, Transport::Accessor& transportAcsr);
+        Thumbnail(Director& director, Transport::Accessor& transportAcsr, juce::ApplicationCommandManager& commandManager);
         ~Thumbnail() override;
 
         // juce::Component

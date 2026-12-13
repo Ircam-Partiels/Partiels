@@ -190,9 +190,10 @@ Track::Slice::WindowContainer::~WindowContainer()
     mSlice.mAccessor.removeListener(mListener);
 }
 
-Track::Slice::Slice(Accessor& accessor, Transport::Accessor& transportAccessor)
+Track::Slice::Slice(Accessor& accessor, Transport::Accessor& transportAccessor, juce::ApplicationCommandManager& commandManager)
 : mAccessor(accessor)
 , mPlot(accessor, transportAccessor)
+, mFrame(mPlot, commandManager)
 {
     addAndMakeVisible(mFrame);
     setSize(560, 220);
@@ -420,16 +421,20 @@ void Track::Slice::Plot::updateTooltip(juce::Point<int> const& pt)
     setTooltip(lines.joinIntoString("\n"));
 }
 
-Track::Slice::Navigator::Navigator(juce::Component& content)
+Track::Slice::Navigator::Navigator(juce::Component& content, juce::ApplicationCommandManager& commandManager)
 : mContent(content)
+, mApplicationCommandManager(commandManager)
 {
     setInterceptsMouseClicks(false, false);
     addChildComponent(mScroller);
     mContent.addMouseListener(this, true);
+    mApplicationCommandManager.addListener(this);
+    applicationCommandListChanged();
 }
 
 Track::Slice::Navigator::~Navigator()
 {
+    mApplicationCommandManager.removeListener(this);
     setRulersListening(false);
     mContent.removeMouseListener(this);
 }
@@ -458,7 +463,7 @@ void Track::Slice::Navigator::setZoomAccessors(Zoom::Accessor* horizontalZoomAcc
         return accessor != nullptr ? optional_ref<Zoom::Accessor>(std::ref(*accessor)) : optional_ref<Zoom::Accessor>{};
     };
     mScroller.setAccessors(toOptionalRef(mHorizontalZoomAccessor), toOptionalRef(mVerticalZoomAccessor), {});
-    setRulersListening(mNavigationMode != NavigationMode::navigate);
+    setRulersListening(true);
     resized();
 }
 
@@ -468,13 +473,18 @@ std::unique_ptr<Zoom::Ruler> Track::Slice::Navigator::createRuler(Zoom::Accessor
     ruler->setInterceptsMouseClicks(false, false);
     ruler->setColour(Zoom::Ruler::ColourIds::backgroundColourId, juce::Colours::transparentBlack);
     ruler->setColour(Zoom::Ruler::ColourIds::gridColourId, juce::Colours::transparentBlack);
+    ruler->setNavigationMode(mNavigationMode);
     ruler->onMouseDown = [](juce::MouseEvent const& event)
     {
-        return Zoom::Ruler::getNavigationMode(event.mods) != NavigationMode::navigate;
+        return !event.mods.isPopupMenu();
     };
-    ruler->onDoubleClick = [&zoomAccessor]([[maybe_unused]] juce::MouseEvent const& event)
+    ruler->onDoubleClick = [this, &zoomAccessor]([[maybe_unused]] juce::MouseEvent const& event)
     {
-        zoomAccessor.setAttr<Zoom::AttrType::visibleRange>(zoomAccessor.getAttr<Zoom::AttrType::globalRange>(), NotificationType::synchronous);
+        // The double click resets the zoom except with the zoom to point tool that zooms at each click
+        if(mNavigationMode != NavigationMode::zoomToPoint)
+        {
+            zoomAccessor.setAttr<Zoom::AttrType::visibleRange>(zoomAccessor.getAttr<Zoom::AttrType::globalRange>(), NotificationType::synchronous);
+        }
     };
     return ruler;
 }
@@ -508,22 +518,6 @@ void Track::Slice::Navigator::resized()
     }
 }
 
-void Track::Slice::Navigator::mouseMove(juce::MouseEvent const& event)
-{
-    updateInteraction(event.mods);
-    updateMouseCursor(event.mods);
-}
-
-void Track::Slice::Navigator::mouseDown(juce::MouseEvent const& event)
-{
-    updateInteraction(event.mods);
-}
-
-void Track::Slice::Navigator::mouseUp(juce::MouseEvent const& event)
-{
-    updateMouseCursor(event.mods);
-}
-
 void Track::Slice::Navigator::mouseWheelMove(juce::MouseEvent const& event, juce::MouseWheelDetails const& wheel)
 {
     mScroller.mouseWheelMove(event.getEventRelativeTo(&mScroller), wheel);
@@ -534,21 +528,44 @@ void Track::Slice::Navigator::mouseMagnify(juce::MouseEvent const& event, float 
     mScroller.mouseMagnify(event.getEventRelativeTo(&mScroller), magnifyAmount);
 }
 
-void Track::Slice::Navigator::updateInteraction(juce::ModifierKeys const& modifiers)
+void Track::Slice::Navigator::applicationCommandInvoked([[maybe_unused]] juce::ApplicationCommandTarget::InvocationInfo const& info)
 {
-    auto const navigationMode = Zoom::Ruler::getNavigationMode(modifiers);
-    if(std::exchange(mNavigationMode, navigationMode) != navigationMode)
-    {
-        // The rulers only listen to the content in the modes that zoom or move the ranges
-        setRulersListening(mNavigationMode != NavigationMode::navigate);
-    }
+    // The command manager notifies the listeners before performing the commands, so the navigation mode
+    // is updated when the command status changes after the invocation (see applicationCommandListChanged())
 }
 
-void Track::Slice::Navigator::updateMouseCursor(juce::ModifierKeys const& modifiers)
+void Track::Slice::Navigator::applicationCommandListChanged()
 {
-    switch(Zoom::Ruler::getNavigationMode(modifiers))
+    using CommandIDs = ApplicationCommandIDs;
+    auto const navigationMode = [this]()
+    {
+        if(Utils::isCommandTicked(mApplicationCommandManager, CommandIDs::frameToolZoomToSelection))
+        {
+            return NavigationMode::select;
+        }
+        if(Utils::isCommandTicked(mApplicationCommandManager, CommandIDs::frameToolZoomToPoint))
+        {
+            return NavigationMode::zoomToPoint;
+        }
+        return NavigationMode::translate;
+    }();
+    mNavigationMode = navigationMode;
+    for(auto* ruler : {mHorizontalRuler.get(), mVerticalRuler.get()})
+    {
+        if(ruler != nullptr)
+        {
+            ruler->setNavigationMode(mNavigationMode);
+        }
+    }
+    updateNavigationCursor();
+}
+
+void Track::Slice::Navigator::updateNavigationCursor()
+{
+    switch(mNavigationMode)
     {
         case NavigationMode::zoom:
+        case NavigationMode::zoomToPoint:
         {
             static auto const zoomImage = juce::ImageCache::getFromMemory(AnlCursorsData::selectionzoom_png, AnlCursorsData::selectionzoom_pngSize);
             static auto const zoomCursor = juce::MouseCursor(zoomImage, 8, 8, 2.0f);
@@ -556,6 +573,7 @@ void Track::Slice::Navigator::updateMouseCursor(juce::ModifierKeys const& modifi
             break;
         }
         case NavigationMode::translate:
+        case NavigationMode::navigate:
         {
             mContent.setMouseCursor({juce::MouseCursor::StandardCursorType::UpDownLeftRightResizeCursor});
             break;
@@ -567,18 +585,13 @@ void Track::Slice::Navigator::updateMouseCursor(juce::ModifierKeys const& modifi
             mContent.setMouseCursor(selectCursor);
             break;
         }
-        case NavigationMode::navigate:
-        {
-            mContent.setMouseCursor(juce::MouseCursor::NormalCursor);
-            break;
-        }
     }
 }
 
-Track::Slice::Frame::Frame(juce::Component& content)
+Track::Slice::Frame::Frame(juce::Component& content, juce::ApplicationCommandManager& commandManager)
 : mContent(content)
 , mContentDecoration(content)
-, mNavigator(content)
+, mNavigator(content, commandManager)
 {
     addAndMakeVisible(mContentDecoration);
     addAndMakeVisible(mNavigator);

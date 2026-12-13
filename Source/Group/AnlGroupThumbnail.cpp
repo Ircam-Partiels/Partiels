@@ -4,9 +4,9 @@
 
 ANALYSE_FILE_BEGIN
 
-Group::Thumbnail::Thumbnail(Director& director, Transport::Accessor& transportAcsr)
+Group::Thumbnail::Thumbnail(Director& director, Transport::Accessor& transportAcsr, juce::ApplicationCommandManager& commandManager)
 : mDirector(director)
-, mSlice(mAccessor, transportAcsr)
+, mSlice(mAccessor, transportAcsr, commandManager)
 , mPropertiesButton(ScalableImage::fromSvg(AnlIconsData::Settings_svg, AnlIconsData::Settings_svgSize))
 , mResultsButton(ScalableImage::fromSvg(AnlIconsData::Sheetspread_svg, AnlIconsData::Sheetspread_svgSize))
 , mSliceButton(ScalableImage::fromSvg(AnlIconsData::Slice_svg, AnlIconsData::Slice_svgSize))
