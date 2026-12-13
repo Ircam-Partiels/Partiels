@@ -12,15 +12,22 @@ Track::Navigator::Navigator(Accessor& accessor, Zoom::Accessor& timeZoomAccessor
     mTimeRuler.setInterceptsMouseClicks(false, false);
     mTimeRuler.setColour(Zoom::Ruler::ColourIds::backgroundColourId, juce::Colours::transparentBlack);
     mTimeRuler.setColour(Zoom::Ruler::ColourIds::gridColourId, juce::Colours::transparentBlack);
-    mTimeRuler.onMouseDown = [&](juce::MouseEvent const& event)
+    mTimeRuler.setNavigationMode(mNavigationMode);
+    mTimeRuler.onMouseDown = [](juce::MouseEvent const& event)
     {
-        return Zoom::Ruler::getNavigationMode(event.mods) != Zoom::Ruler::NavigationMode::navigate;
+        return !event.mods.isPopupMenu();
     };
     mTimeRuler.onDoubleClick = [&]([[maybe_unused]] juce::MouseEvent const& event)
     {
-        auto const timeGlobalRange = timeZoomAccessor.getAttr<Zoom::AttrType::globalRange>();
-        timeZoomAccessor.setAttr<Zoom::AttrType::visibleRange>(timeGlobalRange, NotificationType::synchronous);
+        // The double click resets the zoom except with the zoom to point tool that zooms at each click
+        if(mNavigationMode != NavigationMode::zoomToPoint)
+        {
+            auto const timeGlobalRange = timeZoomAccessor.getAttr<Zoom::AttrType::globalRange>();
+            timeZoomAccessor.setAttr<Zoom::AttrType::visibleRange>(timeGlobalRange, NotificationType::synchronous);
+        }
     };
+    addMouseListener(std::addressof(mTimeRuler), true);
+    updateNavigationCursor();
 
     mListener.onAttrChanged = [this](Accessor const& acsr, AttrType attribute)
     {
@@ -58,6 +65,11 @@ Track::Navigator::Navigator(Accessor& accessor, Zoom::Accessor& timeZoomAccessor
             case AttrType::results:
             case AttrType::channelsLayout:
             {
+                // The rulers must not listen to the navigator anymore before being deleted
+                for(auto& ruler : mVerticalRulers)
+                {
+                    removeMouseListener(ruler.get());
+                }
                 auto zoomAcsr = Tools::getVerticalZoomAccessor(mAccessor, false);
                 if(!mVerticalZoomAcsr.has_value() || !zoomAcsr.has_value() || std::addressof(mVerticalZoomAcsr.value().get()) != std::addressof(zoomAcsr.value().get()))
                 {
@@ -75,19 +87,7 @@ Track::Navigator::Navigator(Accessor& accessor, Zoom::Accessor& timeZoomAccessor
                 }
                 while(channelsLayout.size() > mVerticalRulers.size())
                 {
-                    auto ruler = std::make_unique<Zoom::Ruler>(zoomAcsr.value().get(), Zoom::Ruler::Orientation::vertical);
-                    ruler->setInterceptsMouseClicks(false, false);
-                    ruler->setColour(Zoom::Ruler::ColourIds::backgroundColourId, juce::Colours::transparentBlack);
-                    ruler->setColour(Zoom::Ruler::ColourIds::gridColourId, juce::Colours::transparentBlack);
-                    ruler->onMouseDown = [&](juce::MouseEvent const& event)
-                    {
-                        return Zoom::Ruler::getNavigationMode(event.mods) != Zoom::Ruler::NavigationMode::navigate;
-                    };
-                    ruler->onDoubleClick = [this]([[maybe_unused]] juce::MouseEvent const& event)
-                    {
-                        auto const& valueGlobalRange = mVerticalZoomAcsr.value().get().getAttr<Zoom::AttrType::globalRange>();
-                        mVerticalZoomAcsr.value().get().setAttr<Zoom::AttrType::visibleRange>(valueGlobalRange, NotificationType::synchronous);
-                    };
+                    auto ruler = createVerticalRuler(zoomAcsr.value().get());
                     addChildComponent(ruler.get());
                     mVerticalRulers.push_back(std::move(ruler));
                 }
@@ -102,11 +102,47 @@ Track::Navigator::Navigator(Accessor& accessor, Zoom::Accessor& timeZoomAccessor
 Track::Navigator::~Navigator()
 {
     mAccessor.removeListener(mListener);
+    for(auto& ruler : mVerticalRulers)
+    {
+        removeMouseListener(ruler.get());
+    }
+    removeMouseListener(std::addressof(mTimeRuler));
 }
 
-bool Track::Navigator::isPerformingAction() const
+std::unique_ptr<Zoom::Ruler> Track::Navigator::createVerticalRuler(Zoom::Accessor& zoomAccessor)
 {
-    return isEnabled() && mNavigationMode != NavigationMode::navigate;
+    auto ruler = std::make_unique<Zoom::Ruler>(zoomAccessor, Zoom::Ruler::Orientation::vertical);
+    ruler->setInterceptsMouseClicks(false, false);
+    ruler->setColour(Zoom::Ruler::ColourIds::backgroundColourId, juce::Colours::transparentBlack);
+    ruler->setColour(Zoom::Ruler::ColourIds::gridColourId, juce::Colours::transparentBlack);
+    ruler->setNavigationMode(mNavigationMode);
+    ruler->onMouseDown = [](juce::MouseEvent const& event)
+    {
+        return !event.mods.isPopupMenu();
+    };
+    ruler->onDoubleClick = [this]([[maybe_unused]] juce::MouseEvent const& event)
+    {
+        if(mNavigationMode != NavigationMode::zoomToPoint && mVerticalZoomAcsr.has_value())
+        {
+            auto const& valueGlobalRange = mVerticalZoomAcsr.value().get().getAttr<Zoom::AttrType::globalRange>();
+            mVerticalZoomAcsr.value().get().setAttr<Zoom::AttrType::visibleRange>(valueGlobalRange, NotificationType::synchronous);
+        }
+    };
+    return ruler;
+}
+
+void Track::Navigator::setNavigationMode(NavigationMode mode)
+{
+    if(std::exchange(mNavigationMode, mode) == mode)
+    {
+        return;
+    }
+    mTimeRuler.setNavigationMode(mode);
+    for(auto& ruler : mVerticalRulers)
+    {
+        ruler->setNavigationMode(mode);
+    }
+    updateNavigationCursor();
 }
 
 void Track::Navigator::resized()
@@ -117,88 +153,43 @@ void Track::Navigator::resized()
     {
         ruler->setVisible(false);
     }
-    if(!mVerticalZoomAcsr.has_value())
+    if(mVerticalZoomAcsr.has_value())
     {
-        return;
-    }
-    auto const verticalRanges = Tools::getChannelVerticalRanges(mAccessor, bounds);
-    for(auto const& verticalRange : verticalRanges)
-    {
-        MiscWeakAssert(verticalRange.first < mVerticalRulers.size());
-        if(verticalRange.first < mVerticalRulers.size())
+        auto const verticalRanges = Tools::getChannelVerticalRanges(mAccessor, bounds);
+        for(auto const& verticalRange : verticalRanges)
         {
-            auto& ruler = mVerticalRulers[verticalRange.first];
-            ruler->setVisible(true);
-            ruler->setBounds(bounds.withTop(verticalRange.second.getStart()).withBottom(verticalRange.second.getEnd()));
-        }
-    }
-}
-
-void Track::Navigator::mouseMove(juce::MouseEvent const& event)
-{
-    updateInteraction(event.mods);
-    updateMouseCursor(event.mods);
-}
-
-void Track::Navigator::mouseDown(juce::MouseEvent const& event)
-{
-    updateInteraction(event.mods);
-}
-
-void Track::Navigator::mouseUp(juce::MouseEvent const& event)
-{
-    updateMouseCursor(event.mods);
-}
-
-void Track::Navigator::modifierKeysChanged(juce::ModifierKeys const& modifiers)
-{
-    if(!isMouseButtonDownAnywhere())
-    {
-        updateInteraction(modifiers);
-        updateMouseCursor(modifiers);
-    }
-}
-
-void Track::Navigator::updateInteraction(juce::ModifierKeys const& modifiers)
-{
-    auto currentNavigation = Zoom::Ruler::getNavigationMode(modifiers);
-    if(std::exchange(mNavigationMode, currentNavigation) != currentNavigation)
-    {
-        // The navigate mode is ignored
-        if(mNavigationMode == NavigationMode::navigate)
-        {
-            removeMouseListener(std::addressof(mTimeRuler));
-            for(auto& ruler : mVerticalRulers)
+            MiscWeakAssert(verticalRange.first < mVerticalRulers.size());
+            if(verticalRange.first < mVerticalRulers.size())
             {
-                if(ruler->isVisible())
-                {
-                    removeMouseListener(ruler.get());
-                }
+                auto& ruler = mVerticalRulers[verticalRange.first];
+                ruler->setVisible(true);
+                ruler->setBounds(bounds.withTop(verticalRange.second.getStart()).withBottom(verticalRange.second.getEnd()));
             }
         }
-        else
+    }
+    updateRulers();
+}
+
+void Track::Navigator::updateRulers()
+{
+    // Only the visible rulers listen to the navigator (each ruler ignores the events outside its bounds)
+    for(auto& ruler : mVerticalRulers)
+    {
+        // Removes the ruler first to ensure that it is never registered twice
+        removeMouseListener(ruler.get());
+        if(ruler->isVisible())
         {
-            addMouseListener(std::addressof(mTimeRuler), true);
-            for(auto& ruler : mVerticalRulers)
-            {
-                if(ruler->isVisible())
-                {
-                    addMouseListener(ruler.get(), true);
-                }
-            }
-        }
-        if(onModeUpdated != nullptr)
-        {
-            onModeUpdated();
+            addMouseListener(ruler.get(), true);
         }
     }
 }
 
-void Track::Navigator::updateMouseCursor(juce::ModifierKeys const& modifiers)
+void Track::Navigator::updateNavigationCursor()
 {
-    switch(Zoom::Ruler::getNavigationMode(modifiers))
+    switch(mNavigationMode)
     {
         case NavigationMode::zoom:
+        case NavigationMode::zoomToPoint:
         {
             static auto const zoomImage = juce::ImageCache::getFromMemory(AnlCursorsData::selectionzoom_png, AnlCursorsData::selectionzoom_pngSize);
             static auto const zoomCursor = juce::MouseCursor(zoomImage, 8, 8, 2.0f);
@@ -206,6 +197,7 @@ void Track::Navigator::updateMouseCursor(juce::ModifierKeys const& modifiers)
             break;
         }
         case NavigationMode::translate:
+        case NavigationMode::navigate:
         {
             setMouseCursor({juce::MouseCursor::StandardCursorType::UpDownLeftRightResizeCursor});
             break;
@@ -217,8 +209,6 @@ void Track::Navigator::updateMouseCursor(juce::ModifierKeys const& modifiers)
             setMouseCursor(selectCursor);
             break;
         }
-        case NavigationMode::navigate:
-            break;
     }
 }
 
