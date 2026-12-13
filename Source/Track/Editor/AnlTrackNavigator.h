@@ -10,30 +10,29 @@ namespace Track
     : public juce::Component
     {
     public:
+        using NavigationMode = Zoom::Ruler::NavigationMode;
+
         Navigator(Accessor& accessor, Zoom::Accessor& timeZoomAccessor);
         ~Navigator() override;
 
-        bool isPerformingAction() const;
-        std::function<void(void)> onModeUpdated = nullptr;
+        //! @brief Sets the navigation mode of the time and vertical rulers used by the mouse
+        //! @param mode The navigation mode (translate for the move view tool, select to zoom into a rectangle or zoomToPoint to zoom towards a position)
+        void setNavigationMode(NavigationMode mode);
 
         // juce::Component
         void resized() override;
-        void mouseMove(juce::MouseEvent const& event) override;
-        void mouseDown(juce::MouseEvent const& event) override;
-        void mouseUp(juce::MouseEvent const& event) override;
-        void modifierKeysChanged(juce::ModifierKeys const& modifiers) override;
 
     private:
-        using NavigationMode = Zoom::Ruler::NavigationMode;
-        void updateInteraction(juce::ModifierKeys const& modifiers);
-        void updateMouseCursor(juce::ModifierKeys const& modifiers);
+        void updateRulers();
+        void updateNavigationCursor();
+        std::unique_ptr<Zoom::Ruler> createVerticalRuler(Zoom::Accessor& zoomAccessor);
 
         Accessor& mAccessor;
         Accessor::Listener mListener{typeid(*this).name()};
         std::vector<std::unique_ptr<Zoom::Ruler>> mVerticalRulers;
         std::optional<std::reference_wrapper<Zoom::Accessor>> mVerticalZoomAcsr;
         Zoom::Ruler mTimeRuler;
-        NavigationMode mNavigationMode{NavigationMode::navigate};
+        NavigationMode mNavigationMode{NavigationMode::translate};
     };
 } // namespace Track
 
