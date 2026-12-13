@@ -39,6 +39,7 @@ Application::CommandTarget::CommandTarget()
             case AttrType::ignoreTimeSelectionDuringQuickExport:
             case AttrType::preserveFullDurationWhenEditing:
             case AttrType::showTooltipBubble:
+            case AttrType::playbackToggleMode:
                 break;
         }
     };
@@ -59,6 +60,7 @@ Application::CommandTarget::CommandTarget()
             case Transport::AttrType::magnetize:
             case Transport::AttrType::autoScroll:
             case Transport::AttrType::selection:
+            case Transport::AttrType::paused:
             {
                 Instance::get().getApplicationCommandManager().commandStatusChanged();
             }
@@ -167,6 +169,9 @@ void Application::CommandTarget::getAllCommands(juce::Array<juce::CommandID>& co
         , CommandIDs::frameToggleDrawing
         
         , CommandIDs::transportTogglePlayback
+        , CommandIDs::transportStartPlayback
+        , CommandIDs::transportPausePlayback
+        , CommandIDs::transportStopPlayback
         , CommandIDs::transportToggleLooping
         , CommandIDs::transportToggleStopAtLoopEnd
         , CommandIDs::transportToggleMagnetism
@@ -508,10 +513,32 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
 
         case CommandIDs::transportTogglePlayback:
         {
-            result.setInfo(juce::translate("Toggle Playback"), juce::translate("Starts or stops the audio playback"), "Transport", 0);
+            result.setInfo(juce::translate("Toggle Playback"), juce::translate("Starts the audio playback, or stops or pauses it according to the playback toggle behaviour of the global settings"), "Transport", 0);
             result.defaultKeypresses.add(juce::KeyPress(juce::KeyPress::spaceKey, juce::ModifierKeys::noModifiers, 0));
             result.setActive(!documentAcsr.getAttr<Document::AttrType::reader>().empty());
             result.setTicked(transportAcsr.getAttr<Transport::AttrType::playback>());
+            break;
+        }
+        case CommandIDs::transportStartPlayback:
+        {
+            result.setInfo(juce::translate("Start Playback"), juce::translate("Starts the audio playback or resumes it from the paused position"), "Transport", 0);
+            result.setActive(!documentAcsr.getAttr<Document::AttrType::reader>().empty());
+            result.setTicked(transportAcsr.getAttr<Transport::AttrType::playback>());
+            break;
+        }
+        case CommandIDs::transportPausePlayback:
+        {
+            result.setInfo(juce::translate("Pause Playback"), juce::translate("Pauses the audio playback and preserves the current position, or resumes the paused audio playback"), "Transport", 0);
+            auto const hasReader = !documentAcsr.getAttr<Document::AttrType::reader>().empty();
+            result.setActive(hasReader && Transport::Tools::isRunningPlayheadCurrent(transportAcsr));
+            result.setTicked(transportAcsr.getAttr<Transport::AttrType::paused>());
+            break;
+        }
+        case CommandIDs::transportStopPlayback:
+        {
+            result.setInfo(juce::translate("Stop Playback"), juce::translate("Stops the audio playback and returns the playhead to the start position"), "Transport", 0);
+            auto const hasReader = !documentAcsr.getAttr<Document::AttrType::reader>().empty();
+            result.setActive(hasReader && Transport::Tools::isRunningPlayheadCurrent(transportAcsr));
             break;
         }
         case CommandIDs::transportToggleLooping:
@@ -1153,7 +1180,7 @@ bool Application::CommandTarget::perform(juce::ApplicationCommandTarget::Invocat
                     undoManager.perform(std::make_unique<Track::Result::Modifier::ActionPaste>(fn, channel, data, time, preserveFullDuration, endTime).release());
                 }
             };
-            auto const isPlaying = transportAcsr.getAttr<Transport::AttrType::playback>();
+            auto const isPlaying = Transport::Tools::isRunningPlayheadCurrent(transportAcsr);
             auto const runningPlayhead = transportAcsr.getAttr<Transport::AttrType::runningPlayhead>();
             undoManager.beginNewTransaction(juce::translate("Insert Frame(s)"));
             performForAllTracks([&](Track::Accessor& trackAcsr, std::set<size_t> selectedChannels)
@@ -1192,7 +1219,7 @@ bool Application::CommandTarget::perform(juce::ApplicationCommandTarget::Invocat
                     undoManager.perform(std::make_unique<Track::Result::Modifier::ActionPaste>(fn, channel, data, time, preserveFullDuration, endTime).release());
                 }
             };
-            auto const isPlaying = transportAcsr.getAttr<Transport::AttrType::playback>();
+            auto const isPlaying = Transport::Tools::isRunningPlayheadCurrent(transportAcsr);
             auto const runningPlayhead = transportAcsr.getAttr<Transport::AttrType::runningPlayhead>();
             undoManager.beginNewTransaction(juce::translate("Break Frame(s)"));
             performForAllTracks([&](Track::Accessor& trackAcsr, std::set<size_t> selectedChannels)
@@ -1419,11 +1446,35 @@ bool Application::CommandTarget::perform(juce::ApplicationCommandTarget::Invocat
         }
 
         case CommandIDs::transportTogglePlayback:
+        case CommandIDs::transportStartPlayback:
+        case CommandIDs::transportPausePlayback:
+        case CommandIDs::transportStopPlayback:
         {
-            auto constexpr attr = Transport::AttrType::playback;
-            auto const state = !transportAcsr.getAttr<attr>();
+            if(info.commandID == CommandIDs::transportStopPlayback)
+            {
+                Transport::Tools::stopPlayback(transportAcsr, NotificationType::synchronous);
+                return true;
+            }
+            if(transportAcsr.getAttr<Transport::AttrType::playback>())
+            {
+                auto const toggleMode = Instance::get().getApplicationAccessor().getAttr<AttrType::playbackToggleMode>();
+                if(info.commandID == CommandIDs::transportPausePlayback || (info.commandID == CommandIDs::transportTogglePlayback && toggleMode == PlaybackToggleMode::pause))
+                {
+                    Transport::Tools::pausePlayback(transportAcsr, NotificationType::synchronous);
+                }
+                else if(info.commandID == CommandIDs::transportTogglePlayback)
+                {
+                    Transport::Tools::stopPlayback(transportAcsr, NotificationType::synchronous);
+                }
+                return true;
+            }
+            // The pause command only resumes a paused playback
+            if(info.commandID == CommandIDs::transportPausePlayback && !transportAcsr.getAttr<Transport::AttrType::paused>())
+            {
+                return true;
+            }
             auto const& deviceManager = Instance::get().getAudioDeviceManager();
-            if(state && deviceManager.getCurrentAudioDevice() == nullptr)
+            if(deviceManager.getCurrentAudioDevice() == nullptr)
             {
                 auto const options = juce::MessageBoxOptions()
                                          .withIconType(juce::AlertWindow::WarningIcon)
@@ -1443,7 +1494,7 @@ bool Application::CommandTarget::perform(juce::ApplicationCommandTarget::Invocat
                                              });
                 return true;
             }
-            transportAcsr.setAttr<attr>(state, NotificationType::synchronous);
+            Transport::Tools::startPlayback(transportAcsr, NotificationType::synchronous);
             return true;
         }
         case CommandIDs::transportToggleLooping:
