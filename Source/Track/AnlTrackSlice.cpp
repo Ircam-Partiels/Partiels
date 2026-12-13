@@ -333,8 +333,8 @@ Track::Slice::Plot::Plot(Accessor& accessor, Transport::Accessor& transportAcces
             case Transport::AttrType::startPlayhead:
             case Transport::AttrType::runningPlayhead:
             {
-                auto const isPlaying = acsr.getAttr<Transport::AttrType::playback>();
-                if(isPlaying == (attribute == Transport::AttrType::runningPlayhead))
+                auto const isRunning = Transport::Tools::isRunningPlayheadCurrent(acsr);
+                if(isRunning == (attribute == Transport::AttrType::runningPlayhead))
                 {
                     repaint();
                     if(isShowing())
@@ -345,6 +345,15 @@ Track::Slice::Plot::Plot(Accessor& accessor, Transport::Accessor& transportAcces
             }
             break;
             case Transport::AttrType::playback:
+            case Transport::AttrType::paused:
+            {
+                repaint();
+                if(isShowing())
+                {
+                    updateTooltip(getMouseXYRelative());
+                }
+            }
+            break;
             case Transport::AttrType::looping:
             case Transport::AttrType::loopRange:
             case Transport::AttrType::stopAtLoopEnd:
@@ -711,8 +720,7 @@ bool Track::Slice::isSupported(Accessor const& accessor)
 
 double Track::Slice::getTime(Transport::Accessor const& transportAccessor)
 {
-    auto const isPlaying = transportAccessor.getAttr<Transport::AttrType::playback>();
-    return isPlaying ? transportAccessor.getAttr<Transport::AttrType::runningPlayhead>() : transportAccessor.getAttr<Transport::AttrType::startPlayhead>();
+    return Transport::Tools::getCurrentPlayhead(transportAccessor);
 }
 
 void Track::Slice::paint(Accessor const& accessor, double time, juce::Graphics& g, juce::Rectangle<int> const& bounds, juce::Colour const horizontalGridColour, juce::Colour const verticalGridColour)

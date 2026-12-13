@@ -87,7 +87,7 @@ Track::Snapshot::Snapshot(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, 
         {
             case Transport::AttrType::startPlayhead:
             {
-                if(!acsr.getAttr<Transport::AttrType::playback>())
+                if(!Transport::Tools::isRunningPlayheadCurrent(acsr))
                 {
                     if(Tools::getFrameType(mAccessor) != Track::FrameType::label)
                     {
@@ -98,7 +98,7 @@ Track::Snapshot::Snapshot(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, 
             break;
             case Transport::AttrType::runningPlayhead:
             {
-                if(acsr.getAttr<Transport::AttrType::playback>())
+                if(Transport::Tools::isRunningPlayheadCurrent(acsr))
                 {
                     if(Tools::getFrameType(mAccessor) != Track::FrameType::label)
                     {
@@ -108,6 +108,14 @@ Track::Snapshot::Snapshot(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, 
             }
             break;
             case Transport::AttrType::playback:
+            case Transport::AttrType::paused:
+            {
+                if(Tools::getFrameType(mAccessor) != Track::FrameType::label)
+                {
+                    repaint();
+                }
+            }
+            break;
             case Transport::AttrType::looping:
             case Transport::AttrType::loopRange:
             case Transport::AttrType::stopAtLoopEnd:
@@ -140,8 +148,7 @@ Track::Snapshot::~Snapshot()
 
 void Track::Snapshot::paint(juce::Graphics& g)
 {
-    auto const isPlaying = mTransportAccessor.getAttr<Transport::AttrType::playback>();
-    auto const time = isPlaying ? mTransportAccessor.getAttr<Transport::AttrType::runningPlayhead>() : mTransportAccessor.getAttr<Transport::AttrType::startPlayhead>();
+    auto const time = Transport::Tools::getCurrentPlayhead(mTransportAccessor);
     paint(mAccessor, mTimeZoomAccessor, time, g, getLocalBounds(), findColour(Decorator::ColourIds::normalBorderColourId));
 }
 
@@ -438,7 +445,7 @@ Track::Snapshot::Overlay::Overlay(Snapshot& snapshot)
         {
             case Transport::AttrType::startPlayhead:
             {
-                if(!acsr.getAttr<Transport::AttrType::playback>())
+                if(!Transport::Tools::isRunningPlayheadCurrent(acsr))
                 {
                     updateTooltip(getMouseXYRelative());
                 }
@@ -446,13 +453,18 @@ Track::Snapshot::Overlay::Overlay(Snapshot& snapshot)
             break;
             case Transport::AttrType::runningPlayhead:
             {
-                if(acsr.getAttr<Transport::AttrType::playback>())
+                if(Transport::Tools::isRunningPlayheadCurrent(acsr))
                 {
                     updateTooltip(getMouseXYRelative());
                 }
             }
             break;
             case Transport::AttrType::playback:
+            case Transport::AttrType::paused:
+            {
+                updateTooltip(getMouseXYRelative());
+            }
+            break;
             case Transport::AttrType::looping:
             case Transport::AttrType::loopRange:
             case Transport::AttrType::stopAtLoopEnd:
@@ -510,8 +522,7 @@ void Track::Snapshot::Overlay::updateTooltip(juce::Point<int> const& pt)
         return;
     }
     juce::StringArray lines;
-    auto const isPlaying = mTransportAccessor.getAttr<Transport::AttrType::playback>();
-    auto const time = isPlaying ? mTransportAccessor.getAttr<Transport::AttrType::runningPlayhead>() : mTransportAccessor.getAttr<Transport::AttrType::startPlayhead>();
+    auto const time = Transport::Tools::getCurrentPlayhead(mTransportAccessor);
     lines.add(juce::translate("Time: TIMESTR").replace("TIMESTR", Format::secondsToString(time)));
     lines.add(juce::translate("Mouse: VALSTR").replace("VALSTR", Tools::getZoomTootip(mAccessor, *this, pt.y)));
     lines.addArray(Tools::getValueTootip(mAccessor, mSnapshot.mTimeZoomAccessor, *this, pt.y, time));
