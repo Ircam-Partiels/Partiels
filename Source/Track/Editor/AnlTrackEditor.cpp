@@ -16,17 +16,19 @@ Track::Editor::Editor(Director& director, Zoom::Accessor& timeZoomAccessor, Tran
 , mWriter(director, mTimeZoomAccessor, transportAccessor)
 , mNavigator(customNavigator != nullptr ? std::move(customNavigator) : std::make_unique<Navigator>(mAccessor, mTimeZoomAccessor))
 , mScroller(mAccessor, mTimeZoomAccessor, transportAccessor, mApplicationCommandManager)
-, mSelector(mAccessor, mTimeZoomAccessor, transportAccessor, mApplicationCommandManager)
+, mSelector(mAccessor, mTimeZoomAccessor, transportAccessor)
 {
     addAndMakeVisible(mContent);
     addAndMakeVisible(mScroller);
-    addAndMakeVisible(mWriter);
-    addAndMakeVisible(mNavigator.get());
+    addChildComponent(mWriter);
+    addChildComponent(mNavigator.get());
     addAndMakeVisible(mSelector);
-    mSelector.addMouseListener(&mWriter, true);
-    mSelector.addMouseListener(mNavigator.get(), true);
-    mSelector.addMouseListener(&mScroller, true);
-    mSelector.addMouseListener(this, true);
+    // The scroller and the editor (popup menu and tooltip) receive the events of the component used by the current interaction mode
+    for(auto* component : {static_cast<juce::Component*>(&mSelector), static_cast<juce::Component*>(&mWriter), static_cast<juce::Component*>(mNavigator.get())})
+    {
+        component->addMouseListener(&mScroller, true);
+        component->addMouseListener(this, true);
+    }
 
     if(mGetTooltip == nullptr)
     {
@@ -45,7 +47,7 @@ Track::Editor::Editor(Director& director, Zoom::Accessor& timeZoomAccessor, Tran
         };
     }
 
-    mNavigator->onModeUpdated = mWriter.onModeUpdated = [this]()
+    mWriter.onModeUpdated = [this]()
     {
         editionUpdated();
     };
@@ -128,6 +130,12 @@ Track::Editor::Editor(Director& director, Zoom::Accessor& timeZoomAccessor, Tran
 
 Track::Editor::~Editor()
 {
+    mSelector.removeMouseListener(&mWriter);
+    for(auto* component : {static_cast<juce::Component*>(&mSelector), static_cast<juce::Component*>(&mWriter), static_cast<juce::Component*>(mNavigator.get())})
+    {
+        component->removeMouseListener(&mScroller);
+        component->removeMouseListener(this);
+    }
     mApplicationCommandManager.removeListener(this);
     mTimeZoomAccessor.removeListener(mZoomListener);
     mAccessor.removeListener(mListener);
@@ -185,50 +193,104 @@ void Track::Editor::mouseExit([[maybe_unused]] juce::MouseEvent const& event)
     Tooltip::BubbleClient::setTooltip("");
 }
 
-void Track::Editor::applicationCommandInvoked(juce::ApplicationCommandTarget::InvocationInfo const& info)
+void Track::Editor::applicationCommandInvoked([[maybe_unused]] juce::ApplicationCommandTarget::InvocationInfo const& info)
 {
-    switch(info.commandID)
-    {
-        case ApplicationCommandIDs::frameToggleDrawing:
-        {
-            auto const canEdit = info.commandFlags & juce::ApplicationCommandInfo::CommandFlags::isTicked;
-            auto& activeComponent = canEdit ? static_cast<juce::Component&>(mWriter) : static_cast<juce::Component&>(*mNavigator.get());
-            auto& inactiveComponent = canEdit ? static_cast<juce::Component&>(*mNavigator.get()) : static_cast<juce::Component&>(mWriter);
-            activeComponent.setVisible(true);
-            inactiveComponent.setVisible(false);
-            mSelector.addMouseListener(&activeComponent, true);
-            mSelector.removeMouseListener(&inactiveComponent);
-            editionUpdated();
-            break;
-        }
-        default:
-            break;
-    }
+    // The command manager notifies the listeners before performing the commands, so the interaction
+    // is updated when the command status changes after the invocation (see applicationCommandListChanged())
 }
 
 void Track::Editor::applicationCommandListChanged()
 {
-    Utils::notifyListener(mApplicationCommandManager, *this, {ApplicationCommandIDs::frameToggleDrawing});
+    using CommandIDs = ApplicationCommandIDs;
+    auto const isTicked = [this](int commandId)
+    {
+        return Utils::isCommandTicked(mApplicationCommandManager, commandId);
+    };
+
+    auto const navigationMode = [&]()
+    {
+        if(isTicked(CommandIDs::frameToolZoomToSelection))
+        {
+            return Navigator::NavigationMode::select;
+        }
+        if(isTicked(CommandIDs::frameToolZoomToPoint))
+        {
+            return Navigator::NavigationMode::zoomToPoint;
+        }
+        return Navigator::NavigationMode::translate;
+    }();
+    mNavigator->setNavigationMode(navigationMode);
+    mWriter.setTool(isTicked(CommandIDs::frameToolResize) ? Writer::Tool::resize : Writer::Tool::draw);
+
+    auto const interactionMode = [&]()
+    {
+        if(isTicked(CommandIDs::frameModeNavigate))
+        {
+            return InteractionMode::navigate;
+        }
+        if(isTicked(CommandIDs::frameModeEdit))
+        {
+            return InteractionMode::edit;
+        }
+        return InteractionMode::select;
+    }();
+    auto const modeChanged = std::exchange(mInteractionMode, interactionMode) != interactionMode;
+    mNavigator->setVisible(interactionMode == InteractionMode::navigate);
+    mWriter.setVisible(interactionMode == InteractionMode::edit);
+    // In edition mode, the writer follows the mouse over the selector to know if it must intercept the mouse clicks
+    mSelector.removeMouseListener(&mWriter);
+    if(interactionMode == InteractionMode::edit)
+    {
+        mSelector.addMouseListener(&mWriter, true);
+    }
+    editionUpdated();
+    if(modeChanged)
+    {
+        refreshMouseCursor();
+    }
+}
+
+void Track::Editor::refreshMouseCursor()
+{
+    // The cursor is only updated when the mouse moves over another component, so a fake mouse move is triggered
+    // to find the component under the mouse again (the navigator, the writer or the selector) and to use its cursor
+    if(isMouseOver(true))
+    {
+        juce::Desktop::getInstance().getMainMouseSource().triggerFakeMove();
+    }
 }
 
 void Track::Editor::editionUpdated()
 {
-    auto const canEdit = Utils::isCommandTicked(mApplicationCommandManager, ApplicationCommandIDs::frameToggleDrawing);
-    auto const performinAction = (canEdit && mWriter.isPerformingAction()) || (!canEdit && mNavigator->isPerformingAction());
-    mSelector.setInterceptsMouseClicks(!performinAction, !performinAction);
-    if(performinAction)
+    auto wasIntercepting = false;
+    auto wasInterceptingChildren = false;
+    mSelector.getInterceptsMouseClicks(wasIntercepting, wasInterceptingChildren);
+    switch(mInteractionMode)
     {
-        mWriter.addMouseListener(&mScroller, true);
-        mNavigator->addMouseListener(&mScroller, true);
-        mWriter.addMouseListener(this, true);
-        mNavigator->addMouseListener(this, true);
+        case InteractionMode::navigate:
+        {
+            mSelector.setInterceptsMouseClicks(false, false);
+            break;
+        }
+        case InteractionMode::select:
+        {
+            mSelector.setInterceptsMouseClicks(true, true);
+            break;
+        }
+        case InteractionMode::edit:
+        {
+            // The selector manages the mouse when the writer has nothing to do (with the resize tool outside the frames for example)
+            auto const performingAction = mWriter.isPerformingAction();
+            mSelector.setInterceptsMouseClicks(!performingAction, !performingAction);
+            break;
+        }
     }
-    else
+    auto isIntercepting = false;
+    auto isInterceptingChildren = false;
+    mSelector.getInterceptsMouseClicks(isIntercepting, isInterceptingChildren);
+    if(isIntercepting != wasIntercepting)
     {
-        mWriter.removeMouseListener(&mScroller);
-        mNavigator->removeMouseListener(&mScroller);
-        mWriter.removeMouseListener(this);
-        mNavigator->removeMouseListener(this);
+        refreshMouseCursor();
     }
 }
 
@@ -263,7 +325,9 @@ void Track::Editor::fillPopupMenu(juce::PopupMenu& menu)
     menu.addCommandItem(&mApplicationCommandManager, CommandIDs::frameOverwriteOriginal);
     menu.addCommandItem(&mApplicationCommandManager, CommandIDs::frameSystemCopy);
     menu.addSeparator();
-    menu.addCommandItem(&mApplicationCommandManager, CommandIDs::frameToggleDrawing);
+    menu.addCommandItem(&mApplicationCommandManager, CommandIDs::frameModeSelect);
+    menu.addCommandItem(&mApplicationCommandManager, CommandIDs::frameModeNavigate);
+    menu.addCommandItem(&mApplicationCommandManager, CommandIDs::frameModeEdit);
 }
 
 ANALYSE_FILE_END

@@ -37,7 +37,17 @@ namespace Track
         void applicationCommandInvoked(juce::ApplicationCommandTarget::InvocationInfo const& info) override;
         void applicationCommandListChanged() override;
 
+        // clang-format off
+        enum class InteractionMode
+        {
+              select
+            , navigate
+            , edit
+        };
+        // clang-format on
+
         void editionUpdated();
+        void refreshMouseCursor();
 
         juce::Component& mContent;
         Accessor& mAccessor;
@@ -54,6 +64,7 @@ namespace Track
         std::unique_ptr<Navigator> mNavigator;
         Scroller mScroller;
         Selector mSelector;
+        InteractionMode mInteractionMode{InteractionMode::select};
     };
 } // namespace Track
 
