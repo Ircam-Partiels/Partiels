@@ -18,6 +18,29 @@ namespace Document
         , frames
     };
     
+    //! @brief The interaction modes of the mouse on the analyses
+    enum class InteractionMode
+    {
+          select   //!< The mouse sets the playback position and selects time ranges
+        , navigate //!< The mouse navigates in the analyses with the navigation tool
+        , edit     //!< The mouse edits the results with the edition tool
+    };
+    
+    //! @brief The tools of the navigation mode
+    enum class NavigationTool
+    {
+          moveView        //!< Click and drag to shift the visible ranges
+        , zoomToSelection //!< Click and drag to draw a rectangle and zoom into it
+        , zoomToPoint     //!< Click to zoom towards a position
+    };
+    
+    //! @brief The tools of the edition mode
+    enum class EditionTool
+    {
+          draw   //!< Click to add markers or points and drag markers to move them
+        , resize //!< Click and drag on markers to change their duration
+    };
+    
     enum class AttrType : size_t
     {
           reader
@@ -29,7 +52,9 @@ namespace Document
         , samplerate
         , channels
         , editMode
-        , drawingState
+        , interactionMode
+        , navigationTool
+        , editionTool
         , description
         , mutedChannels
         , soloedChannels
@@ -61,7 +86,9 @@ namespace Document
     , Model::Attr<AttrType::samplerate, double, Model::Flag::saveable | Model::Flag::notifying>
     , Model::Attr<AttrType::channels, size_t, Model::Flag::saveable | Model::Flag::notifying>
     , Model::Attr<AttrType::editMode, EditMode, Model::Flag::notifying>
-    , Model::Attr<AttrType::drawingState, bool, Model::Flag::notifying>
+    , Model::Attr<AttrType::interactionMode, InteractionMode, Model::Flag::notifying>
+    , Model::Attr<AttrType::navigationTool, NavigationTool, Model::Flag::notifying>
+    , Model::Attr<AttrType::editionTool, EditionTool, Model::Flag::notifying>
     , Model::Attr<AttrType::description, juce::String, Model::Flag::basic>
     , Model::Attr<AttrType::mutedChannels, std::set<size_t>, Model::Flag::saveable | Model::Flag::notifying>
     , Model::Attr<AttrType::soloedChannels, std::set<size_t>, Model::Flag::saveable | Model::Flag::notifying>
@@ -93,7 +120,9 @@ namespace Document
                                  , {0.0}
                                  , {0_z}
                                  , {EditMode::items}
-                                 , {false}
+                                 , {InteractionMode::select}
+                                 , {NavigationTool::moveView}
+                                 , {EditionTool::draw}
                                  , {}
                                  , {}
                                  , {}
