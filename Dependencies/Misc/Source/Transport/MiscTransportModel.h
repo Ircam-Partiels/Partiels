@@ -20,6 +20,7 @@ namespace Transport
         , markers
         , magnetize
         , selection
+        , paused
     };
     
     using AttrContainer = Model::Container
@@ -34,6 +35,7 @@ namespace Transport
     , Model::Attr<AttrType::markers, std::set<double>, Model::Flag::notifying>
     , Model::Attr<AttrType::magnetize, bool, Model::Flag::notifying | Model::Flag::saveable>
     , Model::Attr<AttrType::selection, Zoom::Range, Model::Flag::notifying>
+    , Model::Attr<AttrType::paused, bool, Model::Flag::notifying>
     >;
     
     class Accessor
@@ -54,6 +56,7 @@ namespace Transport
                                  , {}
                                  , {false}
                                  , {}
+                                 , {false}
                                  ))
         {
         }
