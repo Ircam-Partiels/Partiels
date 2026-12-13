@@ -104,6 +104,10 @@ juce::PopupMenu Application::MainMenuModel::getMenuForIndex(int topLevelMenuInde
     else if(menuName == juce::translate("Transport"))
     {
         menu.addCommandItem(&commandManager, CommandIDs::transportTogglePlayback);
+        menu.addCommandItem(&commandManager, CommandIDs::transportStartPlayback);
+        menu.addCommandItem(&commandManager, CommandIDs::transportPausePlayback);
+        menu.addCommandItem(&commandManager, CommandIDs::transportStopPlayback);
+        menu.addSeparator();
         menu.addCommandItem(&commandManager, CommandIDs::transportToggleLooping);
         menu.addCommandItem(&commandManager, CommandIDs::transportToggleStopAtLoopEnd);
         menu.addCommandItem(&commandManager, CommandIDs::transportToggleMagnetism);
