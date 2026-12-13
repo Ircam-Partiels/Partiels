@@ -65,6 +65,7 @@ Application::BatcherContent::BatcherContent()
             case AttrType::ignoreTimeSelectionDuringQuickExport:
             case AttrType::preserveFullDurationWhenEditing:
             case AttrType::showTooltipBubble:
+            case AttrType::playbackToggleMode:
                 break;
             case AttrType::exportOptions:
             {
