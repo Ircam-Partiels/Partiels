@@ -123,7 +123,7 @@ void Document::Header::resized()
     auto bounds = getLocalBounds();
     static auto constexpr spaceWidth = 4;
     static auto constexpr buttonHeight = 30;
-    static auto constexpr transportDisplayWidth = 284;
+    static auto constexpr transportDisplayWidth = 344;
     static auto constexpr rightButtonSize = 20;
     static auto constexpr rightButtonSpace = 4;
     auto const sideWidth = std::max((bounds.getWidth() - transportDisplayWidth) / 2, 0);
