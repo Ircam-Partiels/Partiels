@@ -57,6 +57,11 @@ Zoom::Ruler::NavigationMode Zoom::Ruler::getNavigationMode(juce::ModifierKeys co
     return NavigationMode::navigate;
 }
 
+void Zoom::Ruler::setNavigationMode(std::optional<NavigationMode> mode)
+{
+    mForcedNavigationMode = mode;
+}
+
 void Zoom::Ruler::mouseDown(juce::MouseEvent const& orignalEvent)
 {
     auto const event = orignalEvent.getEventRelativeTo(this);
@@ -78,7 +83,7 @@ void Zoom::Ruler::mouseDown(juce::MouseEvent const& orignalEvent)
         return Tools::getScaledValueFromWidth(mAccessor, *this, event.x);
     };
 
-    mNavigationMode = getNavigationMode(event.mods);
+    mNavigationMode = mForcedNavigationMode.value_or(getNavigationMode(event.mods));
     mAccessor.setAttr<AttrType::anchor>(std::make_tuple(true, getAnchorPoint()), NotificationType::synchronous);
     event.source.enableUnboundedMouseMovement(mNavigationMode != NavigationMode::select, false);
     mPrevMousePos = event.position;
@@ -97,6 +102,7 @@ void Zoom::Ruler::mouseDrag(juce::MouseEvent const& orignalEvent)
     switch(mNavigationMode)
     {
         case NavigationMode::zoom:
+        case NavigationMode::zoomToPoint:
         {
             auto const zoomDistance = static_cast<double>(isVertical ? event.getDistanceFromDragStartX() : event.getDistanceFromDragStartY());
             auto const zoomFactor = zoomDistance < 0.0 ? std::pow(1.005, std::abs(zoomDistance)) : 1.0 / std::pow(1.005, std::abs(zoomDistance));
@@ -167,6 +173,18 @@ void Zoom::Ruler::mouseUp(juce::MouseEvent const& orignalEvent)
             if(event.mouseWasDraggedSinceMouseDown())
             {
                 mAccessor.setAttr<AttrType::visibleRange>(mSelectedValueRange, NotificationType::synchronous);
+            }
+        }
+        break;
+        case NavigationMode::zoomToPoint:
+        {
+            auto const anchor = std::get<1_z>(mAccessor.getAttr<AttrType::anchor>());
+            mAccessor.setAttr<AttrType::anchor>(std::make_tuple(false, anchor), NotificationType::synchronous);
+            if(!event.mouseWasDraggedSinceMouseDown())
+            {
+                // Halves the visible range around the anchor to zoom in or doubles it to zoom out
+                auto const ratio = event.mods.isAltDown() ? -1.0 : 0.5;
+                Tools::zoomIn(mAccessor, ratio, anchor, NotificationType::synchronous);
             }
         }
         break;
