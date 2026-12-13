@@ -8,7 +8,7 @@ Track::Section::Section(Director& director, juce::ApplicationCommandManager& com
 : mDirector(director)
 , mTimeZoomAccessor(timeZoomAcsr)
 , mTransportAccessor(transportAcsr)
-, mThumbnail(mDirector, mTimeZoomAccessor, mTransportAccessor, presetListAcsr)
+, mThumbnail(mDirector, mTimeZoomAccessor, mTransportAccessor, presetListAcsr, commandManager)
 , mPlot(mDirector.getAccessor(), mTimeZoomAccessor)
 , mEditor(mDirector, mTimeZoomAccessor, mTransportAccessor, commandManager, mPlot, nullptr, true)
 {

@@ -8,6 +8,7 @@ Group::Section::Section(Director& director, juce::ApplicationCommandManager& com
 : mDirector(director)
 , mTransportAccessor(transportAcsr)
 , mTimeZoomAccessor(timeZoomAcsr)
+, mThumbnail(mDirector, mTransportAccessor, commandManager)
 , mPlot(mAccessor, mTimeZoomAccessor)
 , mEditor(mDirector, mTimeZoomAccessor, mTransportAccessor, commandManager, mPlot)
 , mLayoutNotifier(mAccessor, [this]()

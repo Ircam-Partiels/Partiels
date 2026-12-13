@@ -22,7 +22,7 @@ namespace Track
         };
         // clang-format on
 
-        Thumbnail(Director& director, Zoom::Accessor& timeZoomAccessor, Transport::Accessor& transportAcsr, PresetList::Accessor& presetListAcsr);
+        Thumbnail(Director& director, Zoom::Accessor& timeZoomAccessor, Transport::Accessor& transportAcsr, PresetList::Accessor& presetListAcsr, juce::ApplicationCommandManager& commandManager);
         ~Thumbnail() override;
 
         // juce::Component
@@ -48,7 +48,7 @@ namespace Track
         PropertyPanel::WindowContainer mPropertyWindowContainer{mPropertyPanel};
         Result::Table mResultsTable{mDirector, mTimeZoomAccessor, mTransportAccessor};
         Result::Table::WindowContainer mResultsWindowContainer{mResultsTable};
-        Slice mSlice{mAccessor, mTransportAccessor};
+        Slice mSlice;
         Slice::WindowContainer mSliceWindowContainer{mSlice};
         Icon mPropertiesButton;
         Icon mResultsButton;

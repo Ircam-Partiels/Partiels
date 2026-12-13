@@ -5,11 +5,12 @@
 
 ANALYSE_FILE_BEGIN
 
-Track::Thumbnail::Thumbnail(Director& director, Zoom::Accessor& timeZoomAccessor, Transport::Accessor& transportAcsr, PresetList::Accessor& presetListAcsr)
+Track::Thumbnail::Thumbnail(Director& director, Zoom::Accessor& timeZoomAccessor, Transport::Accessor& transportAcsr, PresetList::Accessor& presetListAcsr, juce::ApplicationCommandManager& commandManager)
 : mDirector(director)
 , mTimeZoomAccessor(timeZoomAccessor)
 , mTransportAccessor(transportAcsr)
 , mPropertyPanel(mDirector, presetListAcsr)
+, mSlice(mAccessor, mTransportAccessor, commandManager)
 , mPropertiesButton(ScalableImage::fromSvg(AnlIconsData::Settings_svg, AnlIconsData::Settings_svgSize))
 , mResultsButton(ScalableImage::fromSvg(AnlIconsData::Sheetspread_svg, AnlIconsData::Sheetspread_svgSize))
 , mSliceButton(ScalableImage::fromSvg(AnlIconsData::Slice_svg, AnlIconsData::Slice_svgSize))

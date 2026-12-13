@@ -14,7 +14,7 @@ namespace Track
     : public juce::Component
     {
     public:
-        Slice(Accessor& accessor, Transport::Accessor& transportAccessor);
+        Slice(Accessor& accessor, Transport::Accessor& transportAccessor, juce::ApplicationCommandManager& commandManager);
         ~Slice() override;
 
         // juce::Component
@@ -80,13 +80,14 @@ namespace Track
 
         //! @brief Allows zooming and scrolling the horizontal and vertical axes of a slice with the mouse as on the plots of the main interface
         //! @details The navigator listens to the mouse events of a content and overlays it. The mouse wheel and the pinch
-        //! zoom control the horizontal axis (or the vertical axis with Ctrl) and the click and drag with the modifiers of the
-        //! navigation mode (see Zoom::Ruler::getNavigationMode()) zoom and move both axes.
+        //! zoom control the horizontal axis (or the vertical axis with Ctrl) and the click and drag zoom and move both axes
+        //! with the active tool of the navigate mode (move view, zoom to selection or zoom to point).
         class Navigator
         : public juce::Component
+        , private juce::ApplicationCommandManagerListener
         {
         public:
-            Navigator(juce::Component& content);
+            Navigator(juce::Component& content, juce::ApplicationCommandManager& commandManager);
             ~Navigator() override;
 
             //! @brief Sets the zooms controlled by the navigator
@@ -96,26 +97,28 @@ namespace Track
 
             // juce::Component
             void resized() override;
-            void mouseMove(juce::MouseEvent const& event) override;
-            void mouseDown(juce::MouseEvent const& event) override;
-            void mouseUp(juce::MouseEvent const& event) override;
             void mouseWheelMove(juce::MouseEvent const& event, juce::MouseWheelDetails const& wheel) override;
             void mouseMagnify(juce::MouseEvent const& event, float magnifyAmount) override;
 
         private:
             using NavigationMode = Zoom::Ruler::NavigationMode;
-            static std::unique_ptr<Zoom::Ruler> createRuler(Zoom::Accessor& zoomAccessor, Zoom::Ruler::Orientation orientation);
+
+            // juce::ApplicationCommandManagerListener
+            void applicationCommandInvoked(juce::ApplicationCommandTarget::InvocationInfo const& info) override;
+            void applicationCommandListChanged() override;
+
+            std::unique_ptr<Zoom::Ruler> createRuler(Zoom::Accessor& zoomAccessor, Zoom::Ruler::Orientation orientation);
             void setRulersListening(bool state);
-            void updateInteraction(juce::ModifierKeys const& modifiers);
-            void updateMouseCursor(juce::ModifierKeys const& modifiers);
+            void updateNavigationCursor();
 
             juce::Component& mContent;
+            juce::ApplicationCommandManager& mApplicationCommandManager;
             MouseScroller mScroller;
             Zoom::Accessor* mHorizontalZoomAccessor{nullptr};
             Zoom::Accessor* mVerticalZoomAccessor{nullptr};
             std::unique_ptr<Zoom::Ruler> mHorizontalRuler;
             std::unique_ptr<Zoom::Ruler> mVerticalRuler;
-            NavigationMode mNavigationMode{NavigationMode::navigate};
+            NavigationMode mNavigationMode{NavigationMode::translate};
         };
 
         //! @brief Surrounds a content with the rulers and the scroll bars of the horizontal and vertical axes of a slice
@@ -125,7 +128,7 @@ namespace Track
         : public juce::Component
         {
         public:
-            Frame(juce::Component& content);
+            Frame(juce::Component& content, juce::ApplicationCommandManager& commandManager);
             ~Frame() override;
 
             //! @brief Sets the tracks whose zooms are controlled by the rulers and the scroll bars
@@ -174,7 +177,7 @@ namespace Track
         Accessor& mAccessor;
         Accessor::Listener mListener{typeid(*this).name()};
         Plot mPlot;
-        Frame mFrame{mPlot};
+        Frame mFrame;
     };
 } // namespace Track
 

@@ -15,7 +15,7 @@ namespace Group
     : public juce::Component
     {
     public:
-        Slice(Accessor& accessor, Transport::Accessor& transportAccessor);
+        Slice(Accessor& accessor, Transport::Accessor& transportAccessor, juce::ApplicationCommandManager& commandManager);
         ~Slice() override;
 
         // juce::Component
@@ -81,7 +81,7 @@ namespace Group
 
         Accessor& mAccessor;
         Plot mPlot;
-        Track::Slice::Frame mFrame{mPlot};
+        Track::Slice::Frame mFrame;
         LayoutNotifier mLayoutNotifier;
     };
 } // namespace Group

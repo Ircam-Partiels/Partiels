@@ -240,9 +240,10 @@ void Group::Slice::Plot::mouseExit([[maybe_unused]] juce::MouseEvent const& even
     setTooltip("");
 }
 
-Group::Slice::Slice(Accessor& accessor, Transport::Accessor& transportAccessor)
+Group::Slice::Slice(Accessor& accessor, Transport::Accessor& transportAccessor, juce::ApplicationCommandManager& commandManager)
 : mAccessor(accessor)
 , mPlot(accessor, transportAccessor)
+, mFrame(mPlot, commandManager)
 , mLayoutNotifier(accessor, [this]()
                   {
                       updateFrame();
