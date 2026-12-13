@@ -27,10 +27,11 @@ namespace Zoom
         
         enum class NavigationMode
         {
-              zoom
-            , translate
-            , select
-            , navigate
+              zoom        //!< Drag to zoom around the clicked position
+            , translate   //!< Drag to shift the visible range
+            , select      //!< Drag to select a range and zoom into it
+            , navigate    //!< Drag to zoom and shift the visible range
+            , zoomToPoint //!< Click to zoom in towards the clicked position (zoom out with Alt) or drag to zoom around it
         };
         // clang-format on
 
@@ -49,6 +50,10 @@ namespace Zoom
 
         static NavigationMode getNavigationMode(juce::ModifierKeys const& modifiers);
 
+        //! @brief Forces the navigation mode used when the mouse is pressed
+        //! @param mode The navigation mode, or nullopt to use the mode of the modifier keys (see getNavigationMode())
+        void setNavigationMode(std::optional<NavigationMode> mode);
+
     private:
         Accessor& mAccessor;
         Accessor::Listener mListener{typeid(*this).name()};
@@ -63,6 +68,7 @@ namespace Zoom
         bool mMouseOverwritten{false};
 
         NavigationMode mNavigationMode{NavigationMode::zoom};
+        std::optional<NavigationMode> mForcedNavigationMode;
     };
 } // namespace Zoom
 
