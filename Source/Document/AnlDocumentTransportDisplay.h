@@ -29,7 +29,9 @@ namespace Document
         juce::ApplicationCommandManager& mApplicationCommandManager;
 
         Icon mRewindButton;
-        Icon mPlaybackButton;
+        Icon mStopButton;
+        Icon mPlayButton;
+        Icon mPauseButton;
         Icon mLoopButton;
         HMSmsField mPosition;
         juce::Slider mVolumeSlider{juce::Slider::SliderStyle::LinearHorizontal, juce::Slider::TextEntryBoxPosition::NoTextBox};
