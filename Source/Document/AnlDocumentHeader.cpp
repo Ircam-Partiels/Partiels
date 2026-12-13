@@ -10,21 +10,21 @@ Document::Header::Header(Director& director, juce::ApplicationCommandManager& co
 , mApplicationCommandManager(commandManager)
 , mDocumentFileButton(ScalableImage::fromSvg(AnlIconsData::DocumentFile_svg, AnlIconsData::DocumentFile_svgSize))
 , mReaderLayoutButton(ScalableImage::fromSvg(AnlIconsData::AudioLayer_svg, AnlIconsData::AudioLayer_svgSize))
+, mInteractionBar(commandManager)
 , mChannelsPlaybackButton(juce::translate("M / S"), juce::translate("Mute or solo the channels of the audio files layout during the playback"))
 , mTransportDisplay(mAccessor.getAcsr<AcsrType::transport>(), mAccessor.getAcsr<AcsrType::timeZoom>(), commandManager)
 , mTransportSelectionInfo(mAccessor.getAcsr<AcsrType::transport>(), mAccessor.getAcsr<AcsrType::timeZoom>())
 , mOscButton(juce::translate("OSC"), juce::translate("Show OSC Settings"))
 , mBubbleTooltipButton(ScalableImage::fromSvg(AnlIconsData::Bubble_svg, AnlIconsData::Bubble_svgSize))
-, mEditModeButton(ScalableImage::fromSvg(AnlIconsData::Edit_svg, AnlIconsData::Edit_svgSize))
 {
     addAndMakeVisible(mReaderLayoutButton);
     addAndMakeVisible(mDocumentFileButton);
+    addAndMakeVisible(mInteractionBar);
     addAndMakeVisible(mChannelsPlaybackButton);
     addAndMakeVisible(mTransportDisplay);
     addAndMakeVisible(mTransportSelectionInfo);
     addAndMakeVisible(mOscButton);
     addAndMakeVisible(mBubbleTooltipButton);
-    addAndMakeVisible(mEditModeButton);
 
     mDocumentFileButton.setWantsKeyboardFocus(false);
     mDocumentFileButton.setPadding(3);
@@ -56,13 +56,6 @@ Document::Header::Header(Director& director, juce::ApplicationCommandManager& co
     mBubbleTooltipButton.onClick = [this]()
     {
         mApplicationCommandManager.invokeDirectly(ApplicationCommandIDs::viewInfoBubble, true);
-    };
-
-    mEditModeButton.setClickingTogglesState(true);
-    mEditModeButton.setPadding(2);
-    mEditModeButton.onClick = [this]()
-    {
-        mApplicationCommandManager.invokeDirectly(ApplicationCommandIDs::frameToggleDrawing, true);
     };
 
     mListener.onAttrChanged = [&](Accessor const& acsr, AttrType attribute)
@@ -100,7 +93,9 @@ Document::Header::Header(Director& director, juce::ApplicationCommandManager& co
             case AttrType::samplerate:
             case AttrType::channels:
             case AttrType::editMode:
-            case AttrType::drawingState:
+            case AttrType::interactionMode:
+            case AttrType::navigationTool:
+            case AttrType::editionTool:
             case AttrType::description:
                 break;
         }
@@ -120,63 +115,95 @@ Document::Header::~Header()
 
 void Document::Header::resized()
 {
-    auto bounds = getLocalBounds();
     static auto constexpr spaceWidth = 4;
     static auto constexpr buttonHeight = 30;
     static auto constexpr transportDisplayWidth = 344;
+    static auto constexpr transportDisplayHeight = 40;
     static auto constexpr rightButtonSize = 20;
-    static auto constexpr rightButtonSpace = 4;
-    auto const sideWidth = std::max((bounds.getWidth() - transportDisplayWidth) / 2, 0);
-
-    auto leftPart = bounds.removeFromLeft(sideWidth).withSizeKeepingCentre(sideWidth - spaceWidth * 2, buttonHeight);
-    mDocumentFileButton.setVisible(leftPart.getWidth() >= buttonHeight);
-    if(mDocumentFileButton.isVisible())
-    {
-        mDocumentFileButton.setBounds(leftPart.removeFromLeft(buttonHeight));
-        leftPart = leftPart.withTrimmedLeft(spaceWidth);
-    }
-    mReaderLayoutButton.setVisible(leftPart.getWidth() >= buttonHeight);
-    if(mReaderLayoutButton.isVisible())
-    {
-        mReaderLayoutButton.setBounds(leftPart.removeFromLeft(buttonHeight));
-        leftPart = leftPart.withTrimmedLeft(spaceWidth);
-    }
-
-    auto rightPart = bounds.removeFromRight(sideWidth);
-    auto const scrollbarWidth = getLookAndFeel().getDefaultScrollbarWidth();
-    auto const hasRightButtons = rightPart.getWidth() >= 24 + scrollbarWidth + spaceWidth;
-    mBubbleTooltipButton.setVisible(hasRightButtons);
-    mEditModeButton.setVisible(hasRightButtons);
-    if(hasRightButtons)
-    {
-        // The buttons are aligned with the magnetize button of the document section (same column, size and spacing)
-        auto rightButtonBounds = rightPart.removeFromRight(24 + scrollbarWidth);
-        mEditModeButton.setBounds(rightButtonBounds.removeFromBottom(rightButtonSize).withSizeKeepingCentre(rightButtonSize, rightButtonSize));
-        rightButtonBounds.removeFromBottom(rightButtonSpace);
-        mBubbleTooltipButton.setBounds(rightButtonBounds.removeFromBottom(rightButtonSize).withSizeKeepingCentre(rightButtonSize, rightButtonSize));
-    }
-    rightPart = rightPart.reduced(spaceWidth, 0);
-    mTransportSelectionInfo.setVisible(rightPart.getWidth() >= 164);
-    if(mTransportSelectionInfo.isVisible())
-    {
-        mTransportSelectionInfo.setBounds(rightPart.removeFromRight(164));
-    }
-    // The OSC button and the channels playback button are stacked and centered in the column
+    static auto constexpr selectionInfoWidth = 164;
+    static auto constexpr textButtonColumnWidth = 44;
     static auto constexpr textButtonWidth = 40;
     static auto constexpr textButtonHeight = 16;
     static auto constexpr textButtonSpace = 6;
-    auto const hasTextButtonColumn = rightPart.getWidth() > 44;
+    auto const interactionBarWidth = InteractionBar::getRequiredWidth(buttonHeight);
+    auto const rightButtonColumnWidth = 24 + getLookAndFeel().getDefaultScrollbarWidth();
+
+    // The components are displayed by order of priority if the width is not large enough (with a minimum space between them)
+    auto const minimumSpace = spaceWidth * 2;
+    auto remainingWidth = getWidth() - minimumSpace;
+    auto const reserve = [&](juce::Component& component, int width)
+    {
+        auto const isVisible = remainingWidth >= width + minimumSpace;
+        if(isVisible)
+        {
+            remainingWidth -= width + minimumSpace;
+        }
+        component.setVisible(isVisible);
+        return isVisible;
+    };
+    reserve(mTransportDisplay, transportDisplayWidth);
+    reserve(mDocumentFileButton, buttonHeight);
+    reserve(mReaderLayoutButton, buttonHeight);
+    reserve(mInteractionBar, interactionBarWidth);
+    reserve(mBubbleTooltipButton, rightButtonColumnWidth);
+    reserve(mTransportSelectionInfo, selectionInfoWidth);
+    auto const hasTextButtonColumn = remainingWidth >= textButtonColumnWidth + minimumSpace;
     mOscButton.setVisible(hasTextButtonColumn);
     mChannelsPlaybackButton.setVisible(hasTextButtonColumn);
-    auto textButtonColumn = rightPart.removeFromLeft(44).withSizeKeepingCentre(textButtonWidth, textButtonHeight * 2 + textButtonSpace);
-    mOscButton.setBounds(textButtonColumn.removeFromTop(textButtonHeight));
-    mChannelsPlaybackButton.setBounds(textButtonColumn.removeFromBottom(textButtonHeight));
 
-    mTransportDisplay.setVisible(bounds.getWidth() >= transportDisplayWidth);
-    if(mTransportDisplay.isVisible())
+    auto bounds = getLocalBounds();
+
+    // The button is aligned with the magnetize button of the document section (same column and size) and centered vertically
+    if(mBubbleTooltipButton.isVisible())
     {
-        bounds.removeFromLeft((bounds.getWidth() - transportDisplayWidth) / 2);
-        mTransportDisplay.setBounds(bounds.removeFromLeft(transportDisplayWidth).withSizeKeepingCentre(transportDisplayWidth, 40));
+        mBubbleTooltipButton.setBounds(bounds.removeFromRight(rightButtonColumnWidth).withSizeKeepingCentre(rightButtonSize, rightButtonSize));
+    }
+    bounds.removeFromRight(spaceWidth);
+    if(mTransportSelectionInfo.isVisible())
+    {
+        mTransportSelectionInfo.setBounds(bounds.removeFromRight(selectionInfoWidth));
+        bounds.removeFromRight(minimumSpace);
+    }
+
+    bounds.removeFromLeft(minimumSpace);
+    for(auto* button : {&mDocumentFileButton, &mReaderLayoutButton})
+    {
+        if(button->isVisible())
+        {
+            button->setBounds(bounds.removeFromLeft(buttonHeight).withSizeKeepingCentre(buttonHeight, buttonHeight));
+            bounds.removeFromLeft(spaceWidth);
+        }
+    }
+
+    // The transport display (followed by the column of the OSC and channels playback buttons) and the interaction bar
+    // are distributed with equal spaces between the left and right components
+    auto const hasTransport = mTransportDisplay.isVisible();
+    auto const hasInteractionBar = mInteractionBar.isVisible();
+    auto const transportWidth = (hasTransport ? transportDisplayWidth : 0) + (hasTextButtonColumn ? textButtonColumnWidth + (hasTransport ? spaceWidth : 0) : 0);
+    auto const usedWidth = transportWidth + (hasInteractionBar ? interactionBarWidth : 0);
+    auto const numSpaces = 1 + (transportWidth > 0 ? 1 : 0) + (hasInteractionBar ? 1 : 0);
+    auto const space = std::max((bounds.getWidth() - usedWidth) / numSpaces, 0);
+    if(transportWidth > 0)
+    {
+        bounds.removeFromLeft(space);
+        auto transportBounds = bounds.removeFromLeft(transportWidth);
+        if(hasTransport)
+        {
+            mTransportDisplay.setBounds(transportBounds.removeFromLeft(transportDisplayWidth).withSizeKeepingCentre(transportDisplayWidth, transportDisplayHeight));
+            transportBounds.removeFromLeft(spaceWidth);
+        }
+        // The OSC button and the channels playback button are stacked, centered vertically and aligned on the transport display
+        if(hasTextButtonColumn)
+        {
+            auto textButtonColumn = transportBounds.removeFromLeft(textButtonWidth).withSizeKeepingCentre(textButtonWidth, textButtonHeight * 2 + textButtonSpace);
+            mOscButton.setBounds(textButtonColumn.removeFromTop(textButtonHeight));
+            mChannelsPlaybackButton.setBounds(textButtonColumn.removeFromBottom(textButtonHeight));
+        }
+    }
+    if(hasInteractionBar)
+    {
+        bounds.removeFromLeft(space);
+        mInteractionBar.setBounds(bounds.removeFromLeft(interactionBarWidth).withSizeKeepingCentre(interactionBarWidth, buttonHeight));
     }
 }
 
@@ -226,7 +253,9 @@ Document::Header::ChannelPlaybackItem::ChannelPlaybackItem(Accessor& accessor, s
             case AttrType::samplerate:
             case AttrType::channels:
             case AttrType::editMode:
-            case AttrType::drawingState:
+            case AttrType::interactionMode:
+            case AttrType::navigationTool:
+            case AttrType::editionTool:
             case AttrType::description:
                 break;
         }
@@ -376,9 +405,6 @@ void Document::Header::applicationCommandInvoked(juce::ApplicationCommandTarget:
         case ApplicationCommandIDs::viewInfoBubble:
             mBubbleTooltipButton.setToggleState(info.commandFlags & juce::ApplicationCommandInfo::CommandFlags::isTicked, juce::NotificationType::dontSendNotification);
             break;
-        case ApplicationCommandIDs::frameToggleDrawing:
-            mEditModeButton.setToggleState(info.commandFlags & juce::ApplicationCommandInfo::CommandFlags::isTicked, juce::NotificationType::dontSendNotification);
-            break;
         case ApplicationCommandIDs::transportOscConnected:
             // The colour is removed when disconnected so the button uses the colour of the look and feel again
             if(info.commandFlags & juce::ApplicationCommandInfo::CommandFlags::isTicked)
@@ -398,8 +424,7 @@ void Document::Header::applicationCommandInvoked(juce::ApplicationCommandTarget:
 void Document::Header::applicationCommandListChanged()
 {
     mBubbleTooltipButton.setTooltip(Utils::getCommandDescriptionWithKey(mApplicationCommandManager, ApplicationCommandIDs::viewInfoBubble));
-    mEditModeButton.setTooltip(Utils::getCommandDescriptionWithKey(mApplicationCommandManager, ApplicationCommandIDs::frameToggleDrawing));
-    Utils::notifyListener(mApplicationCommandManager, *this, {ApplicationCommandIDs::viewInfoBubble, ApplicationCommandIDs::frameToggleDrawing, ApplicationCommandIDs::transportOscConnected});
+    Utils::notifyListener(mApplicationCommandManager, *this, {ApplicationCommandIDs::viewInfoBubble, ApplicationCommandIDs::transportOscConnected});
 }
 
 ANALYSE_FILE_END
