@@ -120,6 +120,9 @@ enum ApplicationCommandIDs : int
     , frameToggleDrawing
     
     , transportTogglePlayback
+    , transportStartPlayback
+    , transportPausePlayback
+    , transportStopPlayback
     , transportToggleLooping
     , transportToggleStopAtLoopEnd
     , transportToggleMagnetism
