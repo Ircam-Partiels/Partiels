@@ -5,7 +5,7 @@
 <i>Manual by Pierre Guillot</i><br>
 <a href="https://www.ircam.fr">www.ircam.fr</a><br><br>
 
-<img src="Images/overview-v2.1.1.png" alt="Example" width="600" style="box-shadow: 0px 0px 12px 0px black;"/>
+<img src="Images/overview-v3.0.0.png" alt="Example" width="600" style="box-shadow: 0px 0px 12px 0px black;"/>
 </p>
 
 <div style="page-break-after: always;"></div>
@@ -154,7 +154,7 @@ The license terms of the dependencies are reproduced in the file `ThirdPartyLice
 
 Partiels has a main graphical interface to view, navigate and edit the different analyses of a document. The actions and interaction modes are presented in detail in the different sections of this manual.  
 
-<p align="center"><img src="Images/section-overview.1-v2.1.1.png" alt="Example" width="1250"/></p>
+<p align="center"><img src="Images/section-overview.1-v3.0.0.png" alt="Example" width="1250"/></p>
 
 To begin the analysis and exploration of the sound, you must create or load a document as presented in the following section. 
 
@@ -385,14 +385,10 @@ On the graphical plot, markers are represented by vertical lines on the timeline
 
 Interactions on a group's graphical plot modify the results of the group's reference track. The reference track can be accessed via the group's properties window or via the popup menu displayed by right-clicking on the graphical plot.
 
-Editing actions with the mouse require drawing mode:
+Editing actions with the mouse require the edit mode, selected with the edit button (**I3**) of the interaction toolbar in the header of the main interface ([Overview](#2-overview) **I**), or with the keyboard shortcut `3` (see [Plot](#823-plot)). The edit mode offers two tools, selected by right-clicking on the edit button or via the submenu `Frame → Edit Mode` of the main menu, which also selects the edit mode (the edit button displays the icon of the active tool):
 
-- Click with `⌘ Cmd` (Mac) or `Ctrl` (Linux/Windows) on a marker track to create a new marker at the corresponding time.  
-- Click on a marker and drag it to move it to the desired time.
-- Click on the marker region with `⎇ Option` (Mac) or `Alt` (Linux/Windows) and drag it to resize its duration.
-- Click and drag with `⌘ Cmd` (Mac) or `Ctrl` (Linux/Windows) on a point track to create new points at the corresponding times and values. 
-
-> 💡 **Tip**: Toggle between navigation mode and drawing mode with the edit button ([Overview](#2-overview) **Ka**), the main menu `Frame → Toggle Drawing mode`, or using the keyboard shortcuts `⌘ Cmd + E` (Mac) or `Ctrl + E` (Linux/Windows).
+- **Draw**: Click on a marker track to create a new marker at the corresponding time, or click and drag on a point track to create new points at the corresponding times and values. Click on an existing marker and drag it to move it to the desired time.
+- **Resize**: Click on the region of a marker or a point and drag it to change its duration. Elsewhere, the mouse selects a time range as in the select mode.
 
 Other editing actions can be performed at any time:
 
@@ -570,7 +566,7 @@ Enable or disable the magnetize option by clicking the `Magnetize` button in the
 
 Each track and group offers two representations of analysis results. The main representation shows the results over time ([Overview](#2-overview) **V2**) as vertical lines for markers, points (connected into segments) for values, and images for matrices. The secondary display shows an instantaneous value of the results at the playhead position ([Overview](#2-overview) **V1**).
 
-- Click the instant results button in the thumbnail of a track or a group with values or vectors (above the results button) to show the instant results in a resizable floating window. For values, the horizontal axis corresponds to the values. For vectors, the horizontal axis corresponds to the bins, the vertical axis to the values, and the curve uses the color map of the track. The rulers and scroll bars of the window control the same ranges as the vertical ruler and scroll bar of the track or group in the main interface for the horizontal axis and, for vectors, the value range (which is also the range of the color map) for the vertical axis. As on the plots of the main interface, the mouse wheel and the pinch zoom (with `Ctrl` for the vertical axis) and the click and drag with `⌘ Cmd` (Mac) or `Ctrl` (Linux/Windows), `⎇ Option` (Mac) or `Alt` (Linux/Windows), or `⇧ Shift` zoom and move these ranges.
+- Click the instant results button in the thumbnail of a track or a group with values or vectors (above the results button) to show the instant results in a resizable floating window. For values, the horizontal axis corresponds to the values. For vectors, the horizontal axis corresponds to the bins, the vertical axis to the values, and the curve uses the color map of the track. The rulers and scroll bars of the window control the same ranges as the vertical ruler and scroll bar of the track or group in the main interface for the horizontal axis and, for vectors, the value range (which is also the range of the color map) for the vertical axis. As on the plots of the main interface, the mouse wheel and the pinch zoom (with `Ctrl` for the vertical axis) zoom and move these ranges, and the click and drag zoom and move them with the active tool of the navigate mode (see [Plot](#823-plot)).
 
 - Right-click on the thumbnail of a track or a group to display a menu giving access to the properties, the table results and the instant results (useful when the track or the group is too small to display the buttons of its thumbnail).
 
@@ -582,7 +578,7 @@ Each track and group offers two representations of analysis results. The main re
 
 Partiels offers the ability to navigate and zoom on the horizontal axis corresponding to the time range, and on the vertical axis corresponding to the value (or frequency) range.
 
-Click and drag without modifiers on a track or group to select a time range. If the magnetize option is enabled, the position snaps to the nearest marker. The time selection can be visualized and modified with the time fields in the header of the main interface ([Overview](#2-overview) - **N**).
+In the select mode (see [Plot](#823-plot)), click and drag on a track or group to select a time range. If the magnetize option is enabled, the position snaps to the nearest marker. The time selection can be visualized and modified with the time fields in the header of the main interface ([Overview](#2-overview) - **N**).
 
 #### 8.2.1 Horizontal  
 
@@ -625,14 +621,24 @@ For matrix tracks whose bins correspond to frequencies (e.g. a spectrogram), the
 
 #### 8.2.3 Plot
 
-When navigation mode is enabled, the group and track plots allow navigating and zooming horizontally and vertically.
+The interactions of the mouse on the group and track plots depend on the interaction mode. The select, navigate and edit modes are displayed as mutually exclusive buttons in the interaction toolbar of the header of the main interface ([Overview](#2-overview) **I**). The buttons of the navigate and edit modes display the icon of the active tool of the mode: right-click on them to select another tool in a popup menu. You can also select the modes with the keyboard shortcuts `1` (select), `2` (navigate) and `3` (edit), or via the main menu `Frame` where the tools of the navigate and edit modes are displayed in the submenus of the modes (selecting a tool also selects its mode, and the active tool of a mode displays the keyboard shortcut of the mode and is ticked when the mode is selected). Each mode remembers its last selected tool. The select mode is active when Partiels starts.
 
-- Click with `⌘ Cmd` (Mac) or `Ctrl` (Linux/Windows) and drag to select the time and value ranges to zoom in on.
-- Click with `⎇ Option` (Mac) or `Alt` (Linux/Windows) and drag from the top left to the bottom right corner to zoom in on the time and value ranges, and conversely, from the bottom right to the top left corner to zoom out on the time and value ranges.
-- Click with `⇧ Shift` and drag to move the time and value ranges forward and backward.
-- Double-click with `⇧ Shift`, `⌘ Cmd` (Mac) or `Ctrl` (Linux/Windows) or `⎇ Option` (Mac) or `Alt` (Linux/Windows) to zoom out to the entire time and value ranges.
+<p align="center">
+<img src="Images/section-navigation-zoom-and-transport.3-v3.0.0.png" alt="Interaction Toolbar" width="126"/>
+</p>
 
-> 💡 **Tip**: Toggle between navigation mode and drawing mode with the edit button ([Overview](#2-overview) **Ka**), the main menu `Frame → Toggle Drawing mode`, or using the keyboard shortcuts `⌘ Cmd + E` (Mac) or `Ctrl + E` (Linux/Windows).
+- **Select** (**I1**, `1`): The mouse controls the playhead and the time selection:
+  - Click to set the playhead starting position.
+  - Click and drag to select a time range, or drag the borders of the time selection to resize it.
+  - Double-click between two markers to select the range between them and move the playhead starting position to the first one.
+- **Navigate** (**I2**, `2`): The mouse navigates horizontally and vertically with the selected tool:
+  - **Move View**: Click and drag to move the time and value ranges.
+  - **Zoom to Selection**: Click and drag to draw a rectangle and zoom in on the corresponding time and value ranges.
+  - **Zoom to Point**: Click to zoom in towards the position, click with `⎇ Option` (Mac) or `Alt` (Linux/Windows) to zoom out from it, or click and drag to zoom in and out continuously around the position.
+  - With the move view and zoom to selection tools, double-click to zoom out to the entire time and value ranges.
+- **Edit** (**I3**, `3`): The mouse edits the markers and the points with the draw or resize tool (see [Plot](#61-plot)).
+
+In all modes, the mouse wheel and the pinch zoom zoom and move the ranges (see above), and the right-click displays the popup menu. You can reset the time zoom to the full time range via the main menu `View → Reset Time Zoom` or with the keyboard shortcut `⌘ Cmd + 0` (Mac) or `Ctrl + 0` (Linux/Windows), and the vertical zoom of the selected tracks and groups to their full ranges via the main menu `View → Reset Vertical Zoom` or with the keyboard shortcut `⌘ Cmd + ⇧ Shift + 0` (Mac) or `Ctrl + ⇧ Shift + 0` (Linux/Windows).
 
 ### 8.3. Transport
 
