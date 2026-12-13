@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AnlDocumentDirector.h"
+#include "AnlDocumentInteractionBar.h"
 #include "AnlDocumentTransportDisplay.h"
 #include "AnlDocumentTransportSelectionInfo.h"
 
@@ -67,12 +68,12 @@ namespace Document
 
         Icon mDocumentFileButton;
         Icon mReaderLayoutButton;
+        InteractionBar mInteractionBar;
         juce::TextButton mChannelsPlaybackButton;
         TransportDisplay mTransportDisplay;
         TransportSelectionInfo mTransportSelectionInfo;
         juce::TextButton mOscButton;
         Icon mBubbleTooltipButton;
-        Icon mEditModeButton;
     };
 } // namespace Document
 
