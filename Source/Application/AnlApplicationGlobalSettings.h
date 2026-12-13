@@ -8,7 +8,7 @@ namespace Application
 {
     //! @brief The content of the global settings panel
     //! @details Displays and edits the global settings of the application (theme, file management,
-    //! quick export, edition, updates, default template and translation).
+    //! quick export, edition, playback toggle behaviour, updates, default template and translation).
     class GlobalSettingsContent
     : public juce::Component
     {
@@ -30,6 +30,7 @@ namespace Application
         PropertyToggle mPropertySilentFileManagement;
         PropertyToggle mPropertyIgnoreTimeSelection;
         PropertyToggle mPropertyPreserveFullDuration;
+        PropertyList mPropertyPlaybackToggleMode;
         PropertyToggle mPropertyAutoUpdate;
         PropertyToggle mPropertyIncludePreReleases;
         PropertyList mPropertyDefaultTemplate;

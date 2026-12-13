@@ -28,6 +28,12 @@ namespace
         static_assert(magic_enum::enum_count<Application::ColourMode>() == static_cast<size_t>(4));
         return {juce::translate("Night"), juce::translate("Day"), juce::translate("Grass"), juce::translate("Automatic")};
     }
+
+    juce::StringArray getPlaybackToggleModeNames()
+    {
+        static_assert(magic_enum::enum_count<Application::PlaybackToggleMode>() == static_cast<size_t>(2));
+        return {juce::translate("Play / Stop"), juce::translate("Play / Pause")};
+    }
 } // namespace
 
 Application::GlobalSettingsContent::GlobalSettingsContent()
@@ -51,6 +57,14 @@ Application::GlobalSettingsContent::GlobalSettingsContent()
                                 {
                                     Instance::get().getApplicationAccessor().setAttr<AttrType::preserveFullDurationWhenEditing>(state, NotificationType::synchronous);
                                 })
+, mPropertyPlaybackToggleMode(juce::translate("Playback Toggle Behaviour"), juce::translate("The behaviour of the toggle playback command (space bar by default) when the playback is running: Play / Stop stops the playback and returns the playhead to the start position, Play / Pause pauses the playback and preserves the current position"), "", getPlaybackToggleModeNames(), [](size_t index)
+                              {
+                                  auto const mode = magic_enum::enum_cast<PlaybackToggleMode>(static_cast<int>(index));
+                                  if(mode.has_value())
+                                  {
+                                      Instance::get().getApplicationAccessor().setAttr<AttrType::playbackToggleMode>(mode.value(), NotificationType::synchronous);
+                                  }
+                              })
 , mPropertyAutoUpdate(juce::translate("Automatic Check for New Version"), juce::translate("Check for a new version when the application starts"), [](bool state)
                       {
                           Instance::get().getApplicationAccessor().setAttr<AttrType::autoUpdate>(state, NotificationType::synchronous);
@@ -143,6 +157,7 @@ Application::GlobalSettingsContent::GlobalSettingsContent()
     addAndMakeVisible(mPropertySilentFileManagement);
     addAndMakeVisible(mPropertyIgnoreTimeSelection);
     addAndMakeVisible(mPropertyPreserveFullDuration);
+    addAndMakeVisible(mPropertyPlaybackToggleMode);
     addAndMakeVisible(mPropertyAutoUpdate);
     addAndMakeVisible(mPropertyIncludePreReleases);
     addAndMakeVisible(mPropertyDefaultTemplate);
@@ -178,6 +193,11 @@ Application::GlobalSettingsContent::GlobalSettingsContent()
             case AttrType::preserveFullDurationWhenEditing:
             {
                 mPropertyPreserveFullDuration.entry.setToggleState(acsr.getAttr<AttrType::preserveFullDurationWhenEditing>(), juce::NotificationType::dontSendNotification);
+                break;
+            }
+            case AttrType::playbackToggleMode:
+            {
+                mPropertyPlaybackToggleMode.entry.setSelectedId(static_cast<int>(acsr.getAttr<AttrType::playbackToggleMode>()) + 1, juce::NotificationType::dontSendNotification);
                 break;
             }
             case AttrType::includePreReleases:
@@ -238,6 +258,7 @@ void Application::GlobalSettingsContent::resized()
     setBounds(mPropertySilentFileManagement);
     setBounds(mPropertyIgnoreTimeSelection);
     setBounds(mPropertyPreserveFullDuration);
+    setBounds(mPropertyPlaybackToggleMode);
     setBounds(mPropertyAutoUpdate);
     setBounds(mPropertyIncludePreReleases);
     setBounds(mPropertyDefaultTemplate);
