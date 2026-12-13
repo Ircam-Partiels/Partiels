@@ -2,6 +2,40 @@
 
 MISC_FILE_BEGIN
 
+bool Transport::Tools::isRunningPlayheadCurrent(Accessor const& accessor)
+{
+    return accessor.getAttr<AttrType::playback>() || accessor.getAttr<AttrType::paused>();
+}
+
+double Transport::Tools::getCurrentPlayhead(Accessor const& accessor)
+{
+    return isRunningPlayheadCurrent(accessor) ? accessor.getAttr<AttrType::runningPlayhead>() : accessor.getAttr<AttrType::startPlayhead>();
+}
+
+void Transport::Tools::startPlayback(Accessor& accessor, NotificationType notification)
+{
+    // The pause is cancelled after the start so the audio reader resumes from the paused position
+    accessor.setAttr<AttrType::playback>(true, notification);
+    accessor.setAttr<AttrType::paused>(false, notification);
+}
+
+void Transport::Tools::pausePlayback(Accessor& accessor, NotificationType notification)
+{
+    if(!accessor.getAttr<AttrType::playback>())
+    {
+        return;
+    }
+    // The pause is set before the stop so the audio reader preserves the read position
+    accessor.setAttr<AttrType::paused>(true, notification);
+    accessor.setAttr<AttrType::playback>(false, notification);
+}
+
+void Transport::Tools::stopPlayback(Accessor& accessor, NotificationType notification)
+{
+    accessor.setAttr<AttrType::paused>(false, notification);
+    accessor.setAttr<AttrType::playback>(false, notification);
+}
+
 bool Transport::Tools::canRewindPlayhead(Accessor const& accessor)
 {
     auto const loopRange = accessor.getAttr<AttrType::loopRange>();
