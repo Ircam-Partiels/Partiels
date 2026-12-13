@@ -582,13 +582,13 @@ Application::Osc::TransportDispatcher::TransportDispatcher(Sender& sender)
                 mSender.send(message);
                 if(accessor.getAttr<Transport::AttrType::playback>())
                 {
-                    sendTracks(accessor.getAttr<Transport::AttrType::startPlayhead>());
+                    sendTracks(Transport::Tools::getCurrentPlayhead(accessor));
                 }
                 break;
             }
             case Transport::AttrType::startPlayhead:
             {
-                if(!accessor.getAttr<Transport::AttrType::playback>())
+                if(!Transport::Tools::isRunningPlayheadCurrent(accessor))
                 {
                     sendTracks(accessor.getAttr<Transport::AttrType::startPlayhead>());
                 }
@@ -596,9 +596,17 @@ Application::Osc::TransportDispatcher::TransportDispatcher(Sender& sender)
             break;
             case Transport::AttrType::runningPlayhead:
             {
-                if(accessor.getAttr<Transport::AttrType::playback>())
+                if(Transport::Tools::isRunningPlayheadCurrent(accessor))
                 {
                     sendTracks(accessor.getAttr<Transport::AttrType::runningPlayhead>());
+                }
+                break;
+            }
+            case Transport::AttrType::paused:
+            {
+                if(!accessor.getAttr<Transport::AttrType::playback>())
+                {
+                    sendTracks(Transport::Tools::getCurrentPlayhead(accessor));
                 }
                 break;
             }
