@@ -32,6 +32,7 @@ Document::TransportSelectionInfo::TransportSelectionInfo(Transport::Accessor& ac
             case Transport::AttrType::autoScroll:
             case Transport::AttrType::markers:
             case Transport::AttrType::magnetize:
+            case Transport::AttrType::paused:
                 break;
             case Transport::AttrType::selection:
             {

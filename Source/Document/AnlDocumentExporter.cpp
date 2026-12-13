@@ -614,6 +614,7 @@ Document::Exporter::Panel::Panel(Accessor& accessor, bool showTimeRange, bool sh
             case Transport::AttrType::gain:
             case Transport::AttrType::markers:
             case Transport::AttrType::magnetize:
+            case Transport::AttrType::paused:
                 break;
             case Transport::AttrType::selection:
             {

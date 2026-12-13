@@ -205,6 +205,7 @@ Document::Section::Section(Director& director, juce::ApplicationCommandManager& 
             case Transport::AttrType::gain:
             case Transport::AttrType::autoScroll:
             case Transport::AttrType::selection:
+            case Transport::AttrType::paused:
                 break;
             case Transport::AttrType::markers:
             case Transport::AttrType::magnetize:
