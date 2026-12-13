@@ -51,6 +51,10 @@ namespace Tooltip
 
         // juce::TooltipWindow
         juce::String getTipFor(juce::Component& component) override;
+
+        // juce::Component
+        void visibilityChanged() override;
+        void moved() override;
     };
 
     class BubbleClient
@@ -78,6 +82,8 @@ namespace Tooltip
 
         // juce::Component
         void paint(juce::Graphics& g) override;
+        void visibilityChanged() override;
+        void moved() override;
 
         // juce::Timer
         void timerCallback() override;

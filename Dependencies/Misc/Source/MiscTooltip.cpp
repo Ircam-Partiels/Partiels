@@ -51,6 +51,38 @@ void Tooltip::Display::resized()
     mLabel.setBounds(getLocalBounds());
 }
 
+namespace Tooltip
+{
+    //! @brief Restores the mouse cursor of the component under the mouse after showing or moving a tooltip window
+    //! @details On macOS, the system can reset the mouse cursor when a window is shown or moved under the mouse, but
+    //! JUCE only shows the cursor again when it changes. The cursor is restored immediately and once the system has
+    //! processed the changes of the window.
+    static void restoreMouseCursor(juce::Component const& window)
+    {
+        if(!window.isOnDesktop())
+        {
+            return;
+        }
+        juce::Desktop::getInstance().getMainMouseSource().forceMouseCursorUpdate();
+        juce::MessageManager::callAsync([]()
+                                        {
+                                            juce::Desktop::getInstance().getMainMouseSource().forceMouseCursorUpdate();
+                                        });
+    }
+} // namespace Tooltip
+
+void Tooltip::Window::visibilityChanged()
+{
+    juce::TooltipWindow::visibilityChanged();
+    restoreMouseCursor(*this);
+}
+
+void Tooltip::Window::moved()
+{
+    juce::TooltipWindow::moved();
+    restoreMouseCursor(*this);
+}
+
 juce::String Tooltip::Window::getTipFor(juce::Component& component)
 {
     if(dynamic_cast<BubbleClient*>(&component) != nullptr)
@@ -133,6 +165,18 @@ void Tooltip::BubbleWindow::paint(juce::Graphics& g)
         attributedString.clear();
         attributedString.setJustification(juce::Justification::topLeft);
     }
+}
+
+void Tooltip::BubbleWindow::visibilityChanged()
+{
+    juce::Component::visibilityChanged();
+    restoreMouseCursor(*this);
+}
+
+void Tooltip::BubbleWindow::moved()
+{
+    juce::Component::moved();
+    restoreMouseCursor(*this);
 }
 
 void Tooltip::BubbleWindow::timerCallback()
