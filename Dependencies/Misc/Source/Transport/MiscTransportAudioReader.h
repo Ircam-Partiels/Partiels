@@ -37,7 +37,7 @@ namespace Transport
             void releaseResources() override;
             void getNextAudioBlock(juce::AudioSourceChannelInfo const& bufferToFill) override;
 
-            void setPlaying(bool shouldPlay);
+            void setPlaying(bool shouldPlay, bool shouldRewind);
             void setGain(float gain);
             void setStartPlayheadPosition(double position);
             void setLooping(bool shouldLoop);
@@ -74,7 +74,7 @@ namespace Transport
             void releaseResources() override;
             void getNextAudioBlock(juce::AudioSourceChannelInfo const& bufferToFill) override;
 
-            void setPlaying(bool shouldPlay);
+            void setPlaying(bool shouldPlay, bool shouldRewind);
             void setGain(float gain);
             void setStartPlayheadPosition(double position);
             void setLooping(bool shouldLoop);

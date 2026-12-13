@@ -1,4 +1,5 @@
 #include "MiscTransportAudioReader.h"
+#include "MiscTransportTools.h"
 
 MISC_FILE_BEGIN
 
@@ -96,9 +97,12 @@ double Transport::AudioReader::Source::getReadPlayheadPosition() const
     return static_cast<double>(mReadPosition.load()) / sampleRate;
 }
 
-void Transport::AudioReader::Source::setPlaying(bool shouldPlay)
+void Transport::AudioReader::Source::setPlaying(bool shouldPlay, bool shouldRewind)
 {
-    mReadPosition.store(mStartPosition.load());
+    if(shouldRewind)
+    {
+        mReadPosition.store(mStartPosition.load());
+    }
     mIsPlaying = shouldPlay;
 }
 
@@ -171,9 +175,9 @@ double Transport::AudioReader::ResamplingSource::getReadPlayheadPosition() const
     return mSource.getReadPlayheadPosition();
 }
 
-void Transport::AudioReader::ResamplingSource::setPlaying(bool shouldPlay)
+void Transport::AudioReader::ResamplingSource::setPlaying(bool shouldPlay, bool shouldRewind)
 {
-    mSource.setPlaying(shouldPlay);
+    mSource.setPlaying(shouldPlay, shouldRewind);
 }
 
 void Transport::AudioReader::ResamplingSource::setGain(float gain)
@@ -210,12 +214,14 @@ Transport::AudioReader::AudioReader(Accessor& accessor)
         {
             case AttrType::playback:
             {
+                // When the playback is paused, the read position is preserved so the playback can resume from it
+                auto const isPaused = acsr.getAttr<AttrType::paused>();
                 if(static_cast<bool>(acsr.getAttr<AttrType::playback>()))
                 {
                     std::unique_lock<audio_spin_mutex> lock(mMutex);
                     if(mSource != nullptr)
                     {
-                        mSource->setPlaying(true);
+                        mSource->setPlaying(true, !isPaused);
                     }
                     startTimer(20);
                 }
@@ -223,10 +229,32 @@ Transport::AudioReader::AudioReader(Accessor& accessor)
                 {
                     stopTimer();
                     std::unique_lock<audio_spin_mutex> lock(mMutex);
+                    auto position = acsr.getAttr<AttrType::startPlayhead>();
                     if(mSource != nullptr)
                     {
-                        mSource->setPlaying(false);
+                        if(isPaused)
+                        {
+                            position = mSource->getReadPlayheadPosition();
+                        }
+                        mSource->setPlaying(false, !isPaused);
                     }
+                    lock.unlock();
+                    mAccessor.setAttr<AttrType::runningPlayhead>(position, NotificationType::synchronous);
+                }
+            }
+            break;
+            case AttrType::paused:
+            {
+                // When the pause is cancelled while the playback is stopped, the playhead returns to the start position
+                if(!acsr.getAttr<AttrType::paused>() && !acsr.getAttr<AttrType::playback>())
+                {
+                    std::unique_lock<audio_spin_mutex> lock(mMutex);
+                    if(mSource != nullptr)
+                    {
+                        mSource->setPlaying(false, true);
+                    }
+                    lock.unlock();
+                    mAccessor.setAttr<AttrType::runningPlayhead>(acsr.getAttr<AttrType::startPlayhead>(), NotificationType::synchronous);
                 }
             }
             break;
@@ -310,7 +338,7 @@ void Transport::AudioReader::setAudioFormatReader(std::unique_ptr<juce::AudioFor
         source->setLoopRange(mAccessor.getAttr<AttrType::loopRange>());
         source->setStopAtLoopEnd(mAccessor.getAttr<AttrType::stopAtLoopEnd>());
         source->prepareToPlay(mSamplesPerBlockExpected, mSampleRate);
-        source->setPlaying(mAccessor.getAttr<AttrType::playback>());
+        source->setPlaying(mAccessor.getAttr<AttrType::playback>(), true);
     }
     std::unique_lock<audio_spin_mutex> lock(mMutex);
     mSource = std::move(source);
@@ -325,7 +353,7 @@ void Transport::AudioReader::prepareToPlay(int samplesPerBlockExpected, double s
     {
         mSource->setGain(static_cast<float>(mAccessor.getAttr<AttrType::gain>()));
         mSource->setLooping(mAccessor.getAttr<AttrType::looping>());
-        mSource->setPlaying(mAccessor.getAttr<AttrType::playback>());
+        mSource->setPlaying(mAccessor.getAttr<AttrType::playback>(), !mAccessor.getAttr<AttrType::paused>());
         mSource->setStopAtLoopEnd(mAccessor.getAttr<AttrType::stopAtLoopEnd>());
         mSource->prepareToPlay(samplesPerBlockExpected, sampleRate);
     }
@@ -365,5 +393,124 @@ void Transport::AudioReader::timerCallback()
         mAccessor.setAttr<AttrType::playback>(playing, NotificationType::synchronous);
     }
 }
+
+class TransportAudioReaderUnitTest
+: public juce::UnitTest
+{
+public:
+    TransportAudioReaderUnitTest()
+    : juce::UnitTest("Transport - AudioReader", "Transport")
+    {
+    }
+
+    ~TransportAudioReaderUnitTest() override = default;
+
+    void runTest() override
+    {
+        using namespace Transport;
+        static auto constexpr sampleRate = 44100.0;
+        static auto constexpr blockSize = 512;
+        static auto constexpr numBlocks = 10;
+        static auto constexpr startPosition = 0.1;
+        // The duration of the processed blocks with a tolerance for the latency of the resampling
+        static auto constexpr minimumDuration = static_cast<double>(blockSize * numBlocks) / sampleRate * 0.9;
+
+        Accessor accessor;
+        AudioReader reader(accessor);
+        reader.setAudioFormatReader(createAudioFormatReader(sampleRate, static_cast<int>(sampleRate)));
+        reader.prepareToPlay(blockSize, sampleRate);
+        accessor.setAttr<AttrType::startPlayhead>(startPosition, NotificationType::synchronous);
+
+        juce::AudioBuffer<float> buffer(2, blockSize);
+        auto const process = [&]()
+        {
+            for(auto i = 0; i < numBlocks; ++i)
+            {
+                reader.getNextAudioBlock(juce::AudioSourceChannelInfo(buffer));
+            }
+        };
+
+        beginTest("pause and resume");
+        {
+            Tools::startPlayback(accessor, NotificationType::synchronous);
+            process();
+            Tools::pausePlayback(accessor, NotificationType::synchronous);
+            expect(!accessor.getAttr<AttrType::playback>());
+            expect(accessor.getAttr<AttrType::paused>());
+            expect(Tools::isRunningPlayheadCurrent(accessor));
+            auto const pausedPosition = accessor.getAttr<AttrType::runningPlayhead>();
+            expectGreaterThan(pausedPosition, startPosition + minimumDuration);
+            expectEquals(Tools::getCurrentPlayhead(accessor), pausedPosition);
+            expectEquals(accessor.getAttr<AttrType::startPlayhead>(), startPosition);
+
+            process();
+            Tools::startPlayback(accessor, NotificationType::synchronous);
+            expect(accessor.getAttr<AttrType::playback>());
+            expect(!accessor.getAttr<AttrType::paused>());
+            process();
+            Tools::pausePlayback(accessor, NotificationType::synchronous);
+            expectGreaterThan(accessor.getAttr<AttrType::runningPlayhead>(), pausedPosition + minimumDuration);
+        }
+
+        beginTest("stop when paused");
+        {
+            Tools::stopPlayback(accessor, NotificationType::synchronous);
+            expect(!accessor.getAttr<AttrType::playback>());
+            expect(!accessor.getAttr<AttrType::paused>());
+            expect(!Tools::isRunningPlayheadCurrent(accessor));
+            expectEquals(accessor.getAttr<AttrType::runningPlayhead>(), startPosition);
+            expectEquals(Tools::getCurrentPlayhead(accessor), startPosition);
+        }
+
+        beginTest("stop when playing");
+        {
+            Tools::startPlayback(accessor, NotificationType::synchronous);
+            process();
+            Tools::stopPlayback(accessor, NotificationType::synchronous);
+            expect(!accessor.getAttr<AttrType::playback>());
+            expectEquals(accessor.getAttr<AttrType::runningPlayhead>(), startPosition);
+
+            Tools::startPlayback(accessor, NotificationType::synchronous);
+            process();
+            Tools::pausePlayback(accessor, NotificationType::synchronous);
+            auto const position = accessor.getAttr<AttrType::runningPlayhead>();
+            expectGreaterThan(position, startPosition + minimumDuration);
+            expectLessThan(position, startPosition + minimumDuration * 2.0);
+            Tools::stopPlayback(accessor, NotificationType::synchronous);
+        }
+
+        beginTest("pause when stopped");
+        {
+            Tools::pausePlayback(accessor, NotificationType::synchronous);
+            expect(!accessor.getAttr<AttrType::playback>());
+            expect(!accessor.getAttr<AttrType::paused>());
+        }
+
+        reader.releaseResources();
+    }
+
+private:
+    static std::unique_ptr<juce::AudioFormatReader> createAudioFormatReader(double sampleRate, int numSamples)
+    {
+        juce::AudioBuffer<float> buffer(2, numSamples);
+        buffer.clear();
+        juce::MemoryBlock data;
+        juce::WavAudioFormat format;
+        {
+            // The writer finalizes the header of the file when it is deleted
+            std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream>(data, false);
+            auto const options = juce::AudioFormatWriterOptions{}.withSampleRate(sampleRate).withNumChannels(2).withBitsPerSample(16);
+            auto writer = format.createWriterFor(stream, options);
+            if(writer == nullptr)
+            {
+                return nullptr;
+            }
+            writer->writeFromAudioSampleBuffer(buffer, 0, numSamples);
+        }
+        return std::unique_ptr<juce::AudioFormatReader>(format.createReaderFor(new juce::MemoryInputStream(std::move(data)), true));
+    }
+};
+
+static TransportAudioReaderUnitTest transportAudioReaderUnitTest;
 
 MISC_FILE_END
