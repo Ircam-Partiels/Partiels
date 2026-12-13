@@ -358,6 +358,8 @@ Document::Director::Director(Accessor& accessor, juce::AudioFormatManager& audio
                 break;
             case Transport::AttrType::startPlayhead:
             {
+                // Moving the playhead cancels the pause so the next playback starts from the new position
+                transportAcsr.setAttr<Transport::AttrType::paused>(false, notification);
                 auto const time = transportAcsr.getAttr<Transport::AttrType::startPlayhead>();
                 if(!transportAcsr.getAttr<Transport::AttrType::playback>())
                 {
@@ -380,6 +382,7 @@ Document::Director::Director(Accessor& accessor, juce::AudioFormatManager& audio
             case Transport::AttrType::magnetize:
             case Transport::AttrType::autoScroll:
             case Transport::AttrType::selection:
+            case Transport::AttrType::paused:
                 break;
         }
     };
@@ -1170,6 +1173,8 @@ void Document::Director::initializeAudioReaders(NotificationType notification)
     auto const channels = mAccessor.getAttr<AttrType::reader>();
     auto& transportAcsr = mAccessor.getAcsr<AcsrType::transport>();
     auto& zoomAcsr = mAccessor.getAcsr<AcsrType::timeZoom>();
+    // The paused position is not relevant with a new audio format reader
+    transportAcsr.setAttr<Transport::AttrType::paused>(false, notification);
     if(channels.empty())
     {
         mAccessor.setAttr<AttrType::samplerate>(0.0, notification);
