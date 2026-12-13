@@ -3,11 +3,10 @@
 
 ANALYSE_FILE_BEGIN
 
-Track::Selector::Selector(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, Transport::Accessor& transportAccessor, juce::ApplicationCommandManager& commandManager)
+Track::Selector::Selector(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, Transport::Accessor& transportAccessor)
 : mAccessor(accessor)
 , mTimeZoomAccessor(timeZoomAccessor)
 , mTransportAccessor(transportAccessor)
-, mCommandManager(commandManager)
 {
     mListener.onAttrChanged = [this](Accessor const& acsr, AttrType attribute)
     {
@@ -53,6 +52,8 @@ Track::Selector::Selector(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, 
                 while(channelsLayout.size() > mSelectionBars.size())
                 {
                     auto bar = std::make_unique<Transport::SelectionBar>(mTransportAccessor, mTimeZoomAccessor);
+                    // The I-beam cursor indicates that the mouse sets the playback position and selects time ranges
+                    bar->setDefaultMouseCursor(juce::MouseCursor::IBeamCursor);
                     addAndMakeVisible(bar.get());
                     mSelectionBars.push_back(std::move(bar));
                 }
@@ -61,7 +62,6 @@ Track::Selector::Selector(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, 
                     bar->setVisible(false);
                 }
                 colourChanged();
-                applicationCommandListChanged();
                 resized();
             }
             break;
@@ -69,12 +69,10 @@ Track::Selector::Selector(Accessor& accessor, Zoom::Accessor& timeZoomAccessor, 
     };
 
     mAccessor.addListener(mListener, NotificationType::synchronous);
-    mCommandManager.addListener(this);
 }
 
 Track::Selector::~Selector()
 {
-    mCommandManager.removeListener(this);
     mAccessor.removeListener(mListener);
 }
 
@@ -106,29 +104,6 @@ void Track::Selector::colourChanged()
         bar->setColour(Transport::SelectionBar::thumbCoulourId, colour.withAlpha(hasFocus ? 0.5f : 0.3f));
         bar->setColour(Transport::SelectionBar::borderColourId, colour.withAlpha(hasFocus ? 1.0f : 0.6f));
     }
-}
-
-void Track::Selector::applicationCommandInvoked(juce::ApplicationCommandTarget::InvocationInfo const& info)
-{
-    switch(info.commandID)
-    {
-        case ApplicationCommandIDs::frameToggleDrawing:
-        {
-            auto const isDrawingMode = info.commandFlags & juce::ApplicationCommandInfo::CommandFlags::isTicked;
-            for(auto& bar : mSelectionBars)
-            {
-                bar->setDefaultMouseCursor(isDrawingMode ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
-            }
-            break;
-        }
-        default:
-            break;
-    }
-}
-
-void Track::Selector::applicationCommandListChanged()
-{
-    Utils::notifyListener(mCommandManager, *this, {ApplicationCommandIDs::frameToggleDrawing});
 }
 
 void Track::Selector::setFocusInfo(FocusInfo const& info)
