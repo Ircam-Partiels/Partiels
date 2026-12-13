@@ -228,6 +228,7 @@ Track::Result::Table::Table(Director& director, Zoom::Accessor& timeZoomAccessor
             case Transport::AttrType::autoScroll:
                 break;
             case Transport::AttrType::playback:
+            case Transport::AttrType::paused:
             case Transport::AttrType::startPlayhead:
             case Transport::AttrType::runningPlayhead:
             {
@@ -766,8 +767,7 @@ std::optional<size_t> Track::Result::Table::getPlayheadRow() const
     {
         return {};
     }
-    auto const isPlaying = mTransportAccessor.getAttr<Transport::AttrType::playback>();
-    auto const time = isPlaying ? mTransportAccessor.getAttr<Transport::AttrType::runningPlayhead>() : mTransportAccessor.getAttr<Transport::AttrType::startPlayhead>();
+    auto const time = Transport::Tools::getCurrentPlayhead(mTransportAccessor);
     auto const doGetIndex = [&](auto const& results) -> std::optional<size_t>
     {
         if(channel.value() >= results.size())

@@ -127,8 +127,8 @@ Group::Slice::Plot::Plot(Accessor& accessor, Transport::Accessor& transportAcces
             case Transport::AttrType::startPlayhead:
             case Transport::AttrType::runningPlayhead:
             {
-                auto const isPlaying = acsr.getAttr<Transport::AttrType::playback>();
-                if(isPlaying == (attribute == Transport::AttrType::runningPlayhead))
+                auto const isRunning = Transport::Tools::isRunningPlayheadCurrent(acsr);
+                if(isRunning == (attribute == Transport::AttrType::runningPlayhead))
                 {
                     repaint();
                     if(isShowing())
@@ -139,6 +139,15 @@ Group::Slice::Plot::Plot(Accessor& accessor, Transport::Accessor& transportAcces
             }
             break;
             case Transport::AttrType::playback:
+            case Transport::AttrType::paused:
+            {
+                repaint();
+                if(isShowing())
+                {
+                    updateTooltip(getMouseXYRelative());
+                }
+            }
+            break;
             case Transport::AttrType::looping:
             case Transport::AttrType::loopRange:
             case Transport::AttrType::stopAtLoopEnd:
