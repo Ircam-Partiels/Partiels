@@ -102,7 +102,7 @@ juce::PopupMenu Application::MainMenuModel::getMenuForIndex(int topLevelMenuInde
         menu.addCommandItem(&commandManager, CommandIDs::frameModeSelect);
         // The tools of the navigate and edit modes are displayed in submenus of the modes (selecting a tool selects the mode).
         // As a submenu entry cannot be triggered, the active tool of a mode is displayed with the command of the mode (its shortcut and its ticked state).
-        for(auto const& [modeCommand, toolCommands] : {std::make_pair(CommandIDs::frameModeNavigate, std::vector<int>{CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint}), std::make_pair(CommandIDs::frameModeEdit, std::vector<int>{CommandIDs::frameToolDraw, CommandIDs::frameToolResize})})
+        for(auto const& [modeCommand, toolCommands] : {std::make_pair(CommandIDs::frameModeNavigate, std::vector<int>{CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint}), std::make_pair(CommandIDs::frameModeEdit, std::vector<int>{CommandIDs::frameToolDraw, CommandIDs::frameToolResize, CommandIDs::frameToolInspect})})
         {
             juce::PopupMenu toolsMenu;
             for(auto const toolCommand : toolCommands)
