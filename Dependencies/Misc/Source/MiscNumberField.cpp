@@ -430,6 +430,16 @@ bool NumberField::isBeingEdited() const
     return mLabel.isBeingEdited();
 }
 
+void NumberField::showEditor()
+{
+    mLabel.showEditor();
+}
+
+void NumberField::hideEditor(bool discardCurrentEditorContents)
+{
+    mLabel.hideEditor(discardCurrentEditorContents);
+}
+
 void NumberField::setEditable(bool editOnSingleClick, bool editOnDoubleClick, bool lossOfFocusDiscards)
 {
     mLabel.setEditable(editOnSingleClick, editOnDoubleClick, lossOfFocusDiscards);
