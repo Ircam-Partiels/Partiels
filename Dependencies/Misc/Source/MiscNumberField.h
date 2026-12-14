@@ -43,6 +43,8 @@ public:
 
     // Forward to internal juce::Label
     bool isBeingEdited() const;
+    void showEditor();
+    void hideEditor(bool discardCurrentEditorContents);
     void setEditable(bool editOnSingleClick, bool editOnDoubleClick, bool lossOfFocusDiscards);
     juce::Font getFont() const noexcept;
     void setFont(juce::Font const& newFont);
