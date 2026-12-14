@@ -9,7 +9,7 @@ namespace Document
     //! @brief A toolbar that selects the interaction mode of the mouse on the analyses and the tool of the mode
     //! @details The select, navigate and edit modes are displayed as mutually exclusive buttons. The buttons of the
     //! navigate and edit modes display the icon of the active tool of the mode (move view, zoom to selection or zoom to point
-    //! for the navigate mode, draw or resize for the edit mode), and a right click on them displays a popup menu with
+    //! for the navigate mode, draw, resize or value for the edit mode), and a right click on them displays a popup menu with
     //! the icons of the tools to select the tool. The buttons trigger the commands of the modes and the tools, and reflect their states.
     class InteractionBar
     : public juce::Component
