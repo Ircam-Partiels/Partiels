@@ -125,6 +125,7 @@ enum ApplicationCommandIDs : int
     , frameToolZoomToPoint
     , frameToolDraw
     , frameToolResize
+    , frameToolInspect
     
     , transportTogglePlayback
     , transportStartPlayback
