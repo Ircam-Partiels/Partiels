@@ -407,7 +407,7 @@ Other editing actions can be performed at any time:
 
 The results table displays data in three columns, the first corresponding to time, the second to duration, and the third to the label for markers, the numerical value for points, and the list of values for vectors. Markers and points can be deleted, copied, pasted, and duplicated. The time, duration, label, or value of markers and points can be edited.
 
-- Click on a cell to edit the time, duration, label or value of a point or marker.
+- Click on a cell to edit the time, duration, label or value of a point or marker. The line breaks of the marker labels are displayed and entered as `\n` (e.g. `Verse\nPiano` displays the label on two lines).
 - Press the `Delete ⌫` key to delete markers or points of the selected rows.
 - Use the keyboard shortcut `⌘ Cmd + C` (Mac) or `Ctrl + C` (Linux/Windows) to copy markers or points of the selected rows to the clipboard.
 - Use the keyboard shortcut `⌘ Cmd + X` (Mac) or `Ctrl + X` (Linux/Windows) to cut markers or points of the selected rows to the clipboard.
@@ -868,11 +868,11 @@ Label properties are only available for marker analyses. They allow you to adapt
 <img src="Images/section-track-properties.6.d-v2.0.3.png" width="196"/>
 </p>
 
-- Label Justification: Vertical anchoring of the label (top, center, bottom).
+- Label Justification: Vertical anchoring of the label (top, center, bottom). The labels containing line breaks are displayed on several lines that extend downward from the top, upward from the bottom, or on both sides of the center.
 - Label Position: Vertical positioning in pixels of the labels relative to the justification.
 - Marker Style: The style used to render the markers and their durations:
   - *Bar* (default): Each marker is rendered as a vertical line over the entire height of the track, and its duration as a colored area over the entire height of the track.
-  - *Underline*: Each marker is rendered as a short vertical tick next to its label, and its duration as a horizontal line under the label (the thickness of the line corresponds to the line width). This style is useful to display the durations of the markers as horizontal bars without hiding the other tracks of the group.
+  - *Underline*: Each marker is rendered as a short vertical tick next to its label, and its duration as a horizontal line under the label (the thickness of the line corresponds to the line width). The tick and the line are aligned with the last line of a label displayed on several lines. This style is useful to display the durations of the markers as horizontal bars without hiding the other tracks of the group.
 
 #### 9.2.3. Ranges
 
