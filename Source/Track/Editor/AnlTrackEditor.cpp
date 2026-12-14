@@ -220,7 +220,19 @@ void Track::Editor::applicationCommandListChanged()
         return Navigator::NavigationMode::translate;
     }();
     mNavigator->setNavigationMode(navigationMode);
-    mWriter.setTool(isTicked(CommandIDs::frameToolResize) ? Writer::Tool::resize : Writer::Tool::draw);
+    auto const editionTool = [&]()
+    {
+        if(isTicked(CommandIDs::frameToolResize))
+        {
+            return Writer::Tool::resize;
+        }
+        if(isTicked(CommandIDs::frameToolInspect))
+        {
+            return Writer::Tool::inspect;
+        }
+        return Writer::Tool::draw;
+    }();
+    mWriter.setTool(editionTool);
 
     auto const interactionMode = [&]()
     {
