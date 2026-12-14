@@ -37,8 +37,9 @@ namespace Document
     //! @brief The tools of the edition mode
     enum class EditionTool
     {
-          draw   //!< Click to add markers or points and drag markers to move them
-        , resize //!< Click and drag on markers to change their duration
+          draw    //!< Click to add markers or points and drag markers to move them
+        , resize  //!< Click and drag on markers to change their duration
+        , inspect //!< Click on markers or points to edit their times, durations and labels or values
     };
     
     enum class AttrType : size_t
