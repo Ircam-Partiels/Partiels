@@ -862,7 +862,7 @@ juce::Result Track::Exporter::toCue(Accessor const& accessor, Zoom::Range timeRa
                     stream << "  "
                            << "TRACK " << to2Digits(static_cast<int>(frameIndex)) << " AUDIO \n";
                     stream << "    "
-                           << "TITLE \"" << std::get<2_z>(*it) << "\"\n";
+                           << "TITLE \"" << juce::String(std::get<2_z>(*it)).replace("\r", "\\r").replace("\n", "\\n") << "\"\n";
                     stream << "    "
                            << "INDEX 01 " << timeToString(std::get<0_z>(*it)) << "\n";
                 }
