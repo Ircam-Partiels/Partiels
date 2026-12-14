@@ -96,13 +96,15 @@ void Track::Selector::resized()
 
 void Track::Selector::colourChanged()
 {
-    auto const onColour = getLookAndFeel().findColour(Transport::SelectionBar::thumbCoulourId);
-    auto const offColour = onColour.withAlpha(onColour.getFloatAlpha() * 0.5f);
+    // The selection is filled with a translucent colour that preserves the visibility of the results,
+    // and delimited by opaque borders that remain visible on all the plots
+    auto const colour = getLookAndFeel().findColour(Transport::SelectionBar::thumbCoulourId);
     for(auto channel = 0_z; channel < mSelectionBars.size() && channel < mFocusInfo.size(); ++channel)
     {
         auto& bar = mSelectionBars[channel];
-        auto const colour = mFocusInfo.test(channel) ? onColour : offColour;
-        bar->setColour(Transport::SelectionBar::thumbCoulourId, colour);
+        auto const hasFocus = mFocusInfo.test(channel);
+        bar->setColour(Transport::SelectionBar::thumbCoulourId, colour.withAlpha(hasFocus ? 0.5f : 0.3f));
+        bar->setColour(Transport::SelectionBar::borderColourId, colour.withAlpha(hasFocus ? 1.0f : 0.6f));
     }
 }
 
