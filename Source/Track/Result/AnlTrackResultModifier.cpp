@@ -14,6 +14,33 @@ namespace
                                  .withButton(juce::translate("Ok"), 0);
         juce::AlertWindow::showAsync(options, nullptr);
     }
+
+    template <typename frame_type>
+    std::optional<frame_type> getFrame(Track::Accessor const& accessor, size_t const channel, size_t const index)
+    {
+        auto const& results = accessor.getAttr<Track::AttrType::results>();
+        auto const access = results.getReadAccess();
+        if(!static_cast<bool>(access))
+        {
+            return {};
+        }
+        auto const channels = [&]()
+        {
+            if constexpr(std::is_same_v<frame_type, Track::Result::Data::Marker>)
+            {
+                return results.getMarkers();
+            }
+            else
+            {
+                return results.getPoints();
+            }
+        }();
+        if(channels == nullptr || channel >= channels->size() || index >= channels->at(channel).size())
+        {
+            return {};
+        }
+        return channels->at(channel).at(index);
+    }
 } // namespace
 
 juce::Range<double> Track::Result::Modifier::getTimeRange(ChannelData const& data)
@@ -694,6 +721,86 @@ bool Track::Result::Modifier::ActionResetDuration::undo()
     }
     MiscWeakAssert(false);
     return false;
+}
+
+Track::Result::Modifier::ActionSetLabel::ActionSetLabel(std::function<Accessor&()> fn, size_t const channel, size_t const index, std::string newLabel)
+: ActionBase(fn, channel)
+, mIndex(index)
+, mCurrentLabel([&]()
+                {
+                    auto const frame = getFrame<Data::Marker>(mGetAccessorFn(), channel, index);
+                    return frame.has_value() ? std::get<2_z>(frame.value()) : std::string{};
+                }())
+, mNewLabel(std::move(newLabel))
+{
+}
+
+bool Track::Result::Modifier::ActionSetLabel::perform()
+{
+    updateFrame<Data::Type::marker>(mGetAccessorFn(), mChannel, mIndex, mNewCommit, [&](auto& frame)
+                                    {
+                                        if(std::get<2_z>(frame) != mNewLabel)
+                                        {
+                                            std::get<2_z>(frame) = mNewLabel;
+                                            return true;
+                                        }
+                                        return false;
+                                    });
+    return true;
+}
+
+bool Track::Result::Modifier::ActionSetLabel::undo()
+{
+    updateFrame<Data::Type::marker>(mGetAccessorFn(), mChannel, mIndex, mCurrentCommit, [&](auto& frame)
+                                    {
+                                        if(std::get<2_z>(frame) != mCurrentLabel)
+                                        {
+                                            std::get<2_z>(frame) = mCurrentLabel;
+                                            return true;
+                                        }
+                                        return false;
+                                    });
+    return true;
+}
+
+Track::Result::Modifier::ActionSetValue::ActionSetValue(std::function<Accessor&()> fn, size_t const channel, size_t const index, std::optional<float> newValue)
+: ActionBase(fn, channel)
+, mIndex(index)
+, mCurrentValue([&]()
+                {
+                    auto const frame = getFrame<Data::Point>(mGetAccessorFn(), channel, index);
+                    return frame.has_value() ? std::get<2_z>(frame.value()) : std::optional<float>{};
+                }())
+, mNewValue(newValue)
+{
+}
+
+bool Track::Result::Modifier::ActionSetValue::perform()
+{
+    updateFrame<Data::Type::point>(mGetAccessorFn(), mChannel, mIndex, mNewCommit, [&](auto& frame)
+                                   {
+                                       if(mNewValue.has_value() != std::get<2_z>(frame).has_value() || (mNewValue.has_value() && std::abs(mNewValue.value() - std::get<2_z>(frame).value()) > std::numeric_limits<float>::epsilon()))
+                                       {
+                                           std::get<2_z>(frame) = mNewValue;
+                                           return true;
+                                       }
+                                       return false;
+                                   });
+    return true;
+}
+
+bool Track::Result::Modifier::ActionSetValue::undo()
+{
+    updateFrame<Data::Type::point>(mGetAccessorFn(), mChannel, mIndex, mCurrentCommit, [&](auto& frame)
+                                   {
+                                       if(mCurrentValue.has_value() != std::get<2_z>(frame).has_value() || (mCurrentValue.has_value() && std::abs(mCurrentValue.value() - std::get<2_z>(frame).value()) > std::numeric_limits<float>::epsilon()))
+                                       {
+                                           std::get<2_z>(frame) = mCurrentValue;
+                                           return true;
+                                       }
+                                       return false;
+                                   });
+    return true;
 }
 
 Track::Result::Modifier::FocusRestorer::FocusRestorer(std::function<Accessor&()> fn)
