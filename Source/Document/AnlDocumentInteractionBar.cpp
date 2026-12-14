@@ -75,7 +75,7 @@ Document::InteractionBar::InteractionBar(juce::ApplicationCommandManager& comman
 : mApplicationCommandManager(commandManager)
 , mSelectButton(ScalableImage::fromSvg(AnlIconsData::ModeSelect_svg, AnlIconsData::ModeSelect_svgSize), CommandIDs::frameModeSelect, {})
 , mNavigateButton(ScalableImage::fromSvg(AnlIconsData::ToolMoveView_svg, AnlIconsData::ToolMoveView_svgSize), CommandIDs::frameModeNavigate, {CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint})
-, mEditButton(ScalableImage::fromSvg(AnlIconsData::Edit_svg, AnlIconsData::Edit_svgSize), CommandIDs::frameModeEdit, {CommandIDs::frameToolDraw, CommandIDs::frameToolResize})
+, mEditButton(ScalableImage::fromSvg(AnlIconsData::Edit_svg, AnlIconsData::Edit_svgSize), CommandIDs::frameModeEdit, {CommandIDs::frameToolDraw, CommandIDs::frameToolResize, CommandIDs::frameToolInspect})
 {
     for(auto& button : {std::ref(mSelectButton), std::ref(mNavigateButton), std::ref(mEditButton)})
     {
@@ -158,6 +158,8 @@ ScalableImage Document::InteractionBar::getToolImage(int command)
             return ScalableImage::fromSvg(AnlIconsData::ToolZoomToPoint_svg, AnlIconsData::ToolZoomToPoint_svgSize);
         case CommandIDs::frameToolResize:
             return ScalableImage::fromSvg(AnlIconsData::ToolResize_svg, AnlIconsData::ToolResize_svgSize);
+        case CommandIDs::frameToolInspect:
+            return ScalableImage::fromSvg(AnlIconsData::ToolInspect_svg, AnlIconsData::ToolInspect_svgSize);
         case CommandIDs::frameToolDraw:
         case CommandIDs::frameModeEdit:
             return ScalableImage::fromSvg(AnlIconsData::Edit_svg, AnlIconsData::Edit_svgSize);
@@ -270,6 +272,7 @@ public:
             checkState("Edit Resize", {CommandIDs::frameToolResize}, CommandIDs::frameModeEdit, CommandIDs::frameToolZoomToPoint, CommandIDs::frameToolResize);
             // The modes restore the last tools selected
             checkState("Navigate Restored", {CommandIDs::frameModeSelect, CommandIDs::frameModeNavigate}, CommandIDs::frameModeNavigate, CommandIDs::frameToolZoomToPoint, CommandIDs::frameToolResize);
+            checkState("Edit Inspect", {CommandIDs::frameToolInspect}, CommandIDs::frameModeEdit, CommandIDs::frameToolZoomToPoint, CommandIDs::frameToolInspect);
             checkState("Edit Draw", {CommandIDs::frameToolDraw}, CommandIDs::frameModeEdit, CommandIDs::frameToolZoomToPoint, CommandIDs::frameToolDraw);
             checkState("Navigate Zoom To Selection", {CommandIDs::frameToolZoomToSelection}, CommandIDs::frameModeNavigate, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolDraw);
         }
@@ -281,7 +284,7 @@ private:
     static std::vector<int> getCommandIds()
     {
         using CommandIDs = ApplicationCommandIDs;
-        return {CommandIDs::frameModeSelect, CommandIDs::frameModeNavigate, CommandIDs::frameModeEdit, CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint, CommandIDs::frameToolDraw, CommandIDs::frameToolResize};
+        return {CommandIDs::frameModeSelect, CommandIDs::frameModeNavigate, CommandIDs::frameModeEdit, CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint, CommandIDs::frameToolDraw, CommandIDs::frameToolResize, CommandIDs::frameToolInspect};
     }
 
     //! @brief A command target that reproduces the modes and the tools of the document
@@ -324,6 +327,7 @@ private:
                     break;
                 case CommandIDs::frameToolDraw:
                 case CommandIDs::frameToolResize:
+                case CommandIDs::frameToolInspect:
                     result.setTicked(mEditionTool == commandID);
                     break;
                 default:
@@ -349,6 +353,7 @@ private:
                     return true;
                 case CommandIDs::frameToolDraw:
                 case CommandIDs::frameToolResize:
+                case CommandIDs::frameToolInspect:
                     mEditionTool = info.commandID;
                     mMode = CommandIDs::frameModeEdit;
                     return true;
