@@ -174,6 +174,7 @@ void Application::CommandTarget::getAllCommands(juce::Array<juce::CommandID>& co
         , CommandIDs::frameToolZoomToPoint
         , CommandIDs::frameToolDraw
         , CommandIDs::frameToolResize
+        , CommandIDs::frameToolInspect
         
         , CommandIDs::transportTogglePlayback
         , CommandIDs::transportStartPlayback
@@ -568,6 +569,13 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         {
             result.setInfo(juce::translate("Resize Tool"), juce::translate("Click and drag a marker or a point to change its duration"), "Edit", 0);
             result.setTicked(documentAcsr.getAttr<Document::AttrType::editionTool>() == Document::EditionTool::resize);
+            result.setActive(true);
+            break;
+        }
+        case CommandIDs::frameToolInspect:
+        {
+            result.setInfo(juce::translate("Inspect Tool"), juce::translate("Click on a marker or a point to edit its time, its duration and its label or its value"), "Edit", 0);
+            result.setTicked(documentAcsr.getAttr<Document::AttrType::editionTool>() == Document::EditionTool::inspect);
             result.setActive(true);
             break;
         }
@@ -1555,8 +1563,9 @@ bool Application::CommandTarget::perform(juce::ApplicationCommandTarget::Invocat
         }
         case CommandIDs::frameToolDraw:
         case CommandIDs::frameToolResize:
+        case CommandIDs::frameToolInspect:
         {
-            auto const tool = info.commandID == CommandIDs::frameToolDraw ? Document::EditionTool::draw : Document::EditionTool::resize;
+            auto const tool = info.commandID == CommandIDs::frameToolDraw ? Document::EditionTool::draw : (info.commandID == CommandIDs::frameToolResize ? Document::EditionTool::resize : Document::EditionTool::inspect);
             documentAcsr.setAttr<Document::AttrType::editionTool>(tool, NotificationType::synchronous);
             documentAcsr.setAttr<Document::AttrType::interactionMode>(Document::InteractionMode::edit, NotificationType::synchronous);
             return true;
