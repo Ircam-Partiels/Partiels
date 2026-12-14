@@ -2,6 +2,7 @@
 #include "../../Plugin/AnlPluginTools.h"
 #include "../AnlTrackTools.h"
 #include "AnlTrackResultCell.h"
+#include <AnlIconsData.h>
 
 ANALYSE_FILE_BEGIN
 
@@ -68,6 +69,9 @@ Track::Result::Table::Table(Director& director, Zoom::Accessor& timeZoomAccessor
 : mDirector(director)
 , mTransportAccessor(transportAcsr)
 , mTimeZoomAccessor(timeZoomAccessor)
+, mSearchIcon(ScalableImage::fromSvg(AnlIconsData::Search_svg, AnlIconsData::Search_svgSize))
+, mSearchPreviousButton(ScalableImage::fromSvg(AnlIconsData::ChevronUp_svg, AnlIconsData::ChevronUp_svgSize))
+, mSearchNextButton(ScalableImage::fromSvg(AnlIconsData::ChevronDown_svg, AnlIconsData::ChevronDown_svgSize))
 {
     setSize(420 + mTable.getVerticalScrollBar().getWidth(), 600);
     setWantsKeyboardFocus(true);
@@ -126,18 +130,21 @@ Track::Result::Table::Table(Director& director, Zoom::Accessor& timeZoomAccessor
                             case Track::FrameType::label:
                             {
                                 header.setColumnName(valueColumnId, valueName.empty() ? juce::translate("Label") : valueName);
+                                mSearchIcon.setTooltip(juce::translate("Search for an entry by label"));
                                 setNumChannels(results.getMarkers());
                                 break;
                             }
                             case Track::FrameType::value:
                             {
                                 header.setColumnName(valueColumnId, valueName.empty() ? juce::translate("Value") : valueName);
+                                mSearchIcon.setTooltip(juce::translate("Search for an entry by value"));
                                 setNumChannels(results.getPoints());
                                 break;
                             }
                             case Track::FrameType::vector:
                             {
                                 header.setColumnName(valueColumnId, valueName.empty() ? juce::translate("Values") : valueName);
+                                mSearchIcon.setTooltip(juce::translate("Search for an entry by value of any component"));
                                 setNumChannels(results.getColumns());
                                 break;
                             }
@@ -159,6 +166,7 @@ Track::Result::Table::Table(Director& director, Zoom::Accessor& timeZoomAccessor
                 mTable.repaint();
                 resized();
                 mTabbedButtonBar.addChangeListener(this);
+                updateSearchMatches();
                 selectionUpdated();
             }
             break;
@@ -204,6 +212,7 @@ Track::Result::Table::Table(Director& director, Zoom::Accessor& timeZoomAccessor
                             mTabbedButtonBar.setCurrentTabIndex(static_cast<int>(index), false);
                             mTable.updateContent();
                             mTable.repaint();
+                            updateSearchMatches();
                             break;
                         }
                     }
@@ -274,7 +283,66 @@ Track::Result::Table::Table(Director& director, Zoom::Accessor& timeZoomAccessor
     addAndMakeVisible(mTable);
     addAndMakeVisible(mSeparator);
     addAndMakeVisible(mTabbedButtonBar);
+    addAndMakeVisible(mSearchSeparator);
+    addAndMakeVisible(mSearchIcon);
+    addAndMakeVisible(mSearchField);
+    addAndMakeVisible(mSearchStatus);
+    addAndMakeVisible(mSearchPreviousButton);
+    addAndMakeVisible(mSearchNextButton);
     mTabbedButtonBar.setMinimumTabScaleFactor(1.0f);
+
+    mSearchIcon.onClick = [this]()
+    {
+        mSearchField.grabKeyboardFocus();
+    };
+
+    mSearchField.setMultiLine(false);
+    mSearchField.setPopupMenuEnabled(false);
+    mSearchField.setCaretVisible(true);
+    mSearchField.setJustification(juce::Justification::centredLeft);
+    mSearchField.setBorder({});
+    mSearchField.setIndents(0, 0);
+    mSearchField.onTextChange = [this]()
+    {
+        updateSearchMatches();
+        selectSearchMatch(SearchDirection::first);
+    };
+    mSearchField.onEscapeKey = [this]()
+    {
+        mSearchField.setText("");
+        grabKeyboardFocus();
+    };
+    mSearchField.onReturnKey = [this]()
+    {
+        if(!selectSearchMatch(SearchDirection::next))
+        {
+            getLookAndFeel().playAlertSound();
+        }
+    };
+
+    mSearchStatus.setJustificationType(juce::Justification::centredRight);
+    mSearchStatus.setMinimumHorizontalScale(1.0f);
+    mSearchStatus.setTooltip(juce::translate("The position of the selected entry among the matching entries and the number of matching entries"));
+
+    mSearchPreviousButton.setTooltip(juce::translate("Select the previous matching entry"));
+    mSearchPreviousButton.setEnabled(false);
+    mSearchPreviousButton.onClick = [this]()
+    {
+        if(!selectSearchMatch(SearchDirection::previous))
+        {
+            getLookAndFeel().playAlertSound();
+        }
+    };
+
+    mSearchNextButton.setTooltip(juce::translate("Select the next matching entry"));
+    mSearchNextButton.setEnabled(false);
+    mSearchNextButton.onClick = [this]()
+    {
+        if(!selectSearchMatch(SearchDirection::next))
+        {
+            getLookAndFeel().playAlertSound();
+        }
+    };
 
     mTable.setHeaderHeight(28);
     mTable.setRowHeight(22);
@@ -300,12 +368,29 @@ Track::Result::Table::~Table()
 void Track::Result::Table::resized()
 {
     auto bounds = getLocalBounds();
+    auto searchBar = bounds.removeFromBottom(20);
+    mSearchIcon.setBounds(searchBar.removeFromLeft(20).reduced(2));
+    mSearchNextButton.setBounds(searchBar.removeFromRight(20).reduced(2));
+    mSearchPreviousButton.setBounds(searchBar.removeFromRight(20).reduced(2));
+    mSearchStatus.setBounds(searchBar.removeFromRight(80));
+    mSearchField.setBounds(searchBar);
+    // The search separator is only required between the search bar and the channel tabs (the table already has a separator)
+    mSearchSeparator.setVisible(mTabbedButtonBar.isVisible());
     if(mTabbedButtonBar.isVisible())
     {
+        mSearchSeparator.setBounds(bounds.removeFromBottom(1));
         mTabbedButtonBar.setBounds(bounds.removeFromBottom(28));
     }
     mSeparator.setBounds(bounds.removeFromBottom(1));
     mTable.setBounds(bounds);
+}
+
+void Track::Result::Table::colourChanged()
+{
+    auto const text = mSearchField.getText();
+    mSearchField.clear();
+    mSearchField.setText(text, false);
+    mSearchField.setTextToShowWhenEmpty(juce::translate("Search..."), getLookAndFeel().findColour(juce::TableListBox::ColourIds::textColourId));
 }
 
 void Track::Result::Table::visibilityChanged()
@@ -317,6 +402,7 @@ void Track::Result::Table::visibilityChanged()
 
 void Track::Result::Table::parentHierarchyChanged()
 {
+    colourChanged();
     if(!isShowing())
     {
         mTimeZoomAccessor.removeListener(mTimeZoomListener);
@@ -703,6 +789,7 @@ void Track::Result::Table::changeListenerCallback(juce::ChangeBroadcaster* sourc
 
     mTable.updateContent();
     mTable.repaint();
+    updateSearchMatches();
 }
 
 bool Track::Result::Table::keyPressed(juce::KeyPress const& key)
@@ -742,6 +829,22 @@ bool Track::Result::Table::keyPressed(juce::KeyPress const& key)
     if(key == juce::KeyPress('d', juce::ModifierKeys::commandModifier, 0))
     {
         if(!duplicateSelection())
+        {
+            getLookAndFeel().playAlertSound();
+        }
+        return true;
+    }
+    if(key == juce::KeyPress('f', juce::ModifierKeys::commandModifier, 0))
+    {
+        mSearchField.grabKeyboardFocus();
+        mSearchField.selectAll();
+        return true;
+    }
+    auto const isNextKey = key == juce::KeyPress('g', juce::ModifierKeys::commandModifier, 0);
+    auto const isPreviousKey = key == juce::KeyPress('g', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0) || key == juce::KeyPress(juce::KeyPress::returnKey, juce::ModifierKeys::shiftModifier, 0);
+    if(isNextKey || isPreviousKey)
+    {
+        if(!selectSearchMatch(isNextKey ? SearchDirection::next : SearchDirection::previous))
         {
             getLookAndFeel().playAlertSound();
         }
@@ -1005,6 +1108,157 @@ void Track::Result::Table::selectionUpdated()
     fillSet();
     mTable.setSelectedRows(set, juce::NotificationType::dontSendNotification);
     mTable.repaint();
+    updateSearchStatus();
+}
+
+void Track::Result::Table::updateSearchMatches()
+{
+    mSearchMatches.clear();
+    auto const channel = getSelectedChannel();
+    auto const query = mSearchField.getText().trim();
+    if(query.isNotEmpty() && channel.has_value())
+    {
+        // The value matches if its number displayed in the table (rounded to 4 decimals) starts with the number of the query (e.g. 261 and 261.6 match 261.6256 but not 2610 or -261.6256)
+        auto const unit = Tools::getUnit(mAccessor).trim();
+        auto const number = unit.isNotEmpty() && query.endsWithIgnoreCase(unit) ? query.dropLastCharacters(unit.length()).trim() : query;
+        auto const isNumber = number.containsOnly("0123456789.-+eE") && number.containsAnyOf("0123456789");
+        auto const exponentIndex = number.indexOfAnyOf("eE");
+        auto const mantissa = exponentIndex >= 0 ? number.substring(0, exponentIndex) : number;
+        auto const decimalIndex = mantissa.indexOfChar('.');
+        auto const numDecimals = decimalIndex >= 0 ? mantissa.length() - decimalIndex - 1 : 0;
+        auto const exponent = exponentIndex >= 0 ? number.substring(exponentIndex + 1).getIntValue() : 0;
+        auto const isNegative = number.startsWithChar('-');
+        auto const step = std::pow(10.0, static_cast<double>(exponent - numDecimals));
+        auto const queryStep = std::round(number.getDoubleValue() / step);
+        auto const matchValue = [&](float value)
+        {
+            if(!isNumber)
+            {
+                return false;
+            }
+            auto const displayedValue = std::round(static_cast<double>(value) * 1.0e4) / 1.0e4;
+            if((displayedValue < 0.0) != isNegative)
+            {
+                return false;
+            }
+            // The epsilon compensates the floating point errors of the division
+            auto const valueStep = displayedValue / step;
+            auto const epsilon = 1.0e-9 * std::max(1.0, std::abs(valueStep));
+            return std::trunc(valueStep + std::copysign(epsilon, valueStep)) == queryStep;
+        };
+
+        auto const fillMatches = [&](auto const& results, auto const& match)
+        {
+            if(*channel >= results.size())
+            {
+                return;
+            }
+            auto const& channelFrames = results.at(*channel);
+            for(auto index = 0_z; index < channelFrames.size(); ++index)
+            {
+                if(match(std::get<2_z>(channelFrames[index])))
+                {
+                    mSearchMatches.push_back(index);
+                }
+            }
+        };
+
+        auto const& results = mAccessor.getAttr<AttrType::results>();
+        auto const access = results.getReadAccess();
+        if(static_cast<bool>(access))
+        {
+            if(auto markers = results.getMarkers())
+            {
+                fillMatches(*markers, [&](std::string const& label)
+                            {
+                                return juce::String(label).containsIgnoreCase(query);
+                            });
+            }
+            else if(auto points = results.getPoints())
+            {
+                fillMatches(*points, [&](std::optional<float> const& value)
+                            {
+                                return value.has_value() && matchValue(*value);
+                            });
+            }
+            else if(auto columns = results.getColumns())
+            {
+                fillMatches(*columns, [&](std::vector<float> const& values)
+                            {
+                                return std::any_of(values.cbegin(), values.cend(), matchValue);
+                            });
+            }
+        }
+    }
+    mSearchPreviousButton.setEnabled(!mSearchMatches.empty());
+    mSearchNextButton.setEnabled(!mSearchMatches.empty());
+    updateSearchStatus();
+}
+
+void Track::Result::Table::updateSearchStatus()
+{
+    if(mSearchField.getText().trim().isEmpty())
+    {
+        mSearchStatus.setText({}, juce::NotificationType::dontSendNotification);
+        return;
+    }
+    if(mSearchMatches.empty())
+    {
+        mSearchStatus.setText(juce::translate("No match"), juce::NotificationType::dontSendNotification);
+        return;
+    }
+    // The position is the first matching entry in the selection or 0 if the selection doesn't contain any matching entry
+    auto const selectedRange = mTable.getSelectedRows().getTotalRange();
+    auto const position = [&]() -> size_t
+    {
+        if(selectedRange.isEmpty() || selectedRange.getStart() < 0)
+        {
+            return 0_z;
+        }
+        auto const it = std::lower_bound(mSearchMatches.cbegin(), mSearchMatches.cend(), static_cast<size_t>(selectedRange.getStart()));
+        if(it == mSearchMatches.cend() || *it >= static_cast<size_t>(selectedRange.getEnd()))
+        {
+            return 0_z;
+        }
+        return static_cast<size_t>(std::distance(mSearchMatches.cbegin(), it)) + 1_z;
+    }();
+    mSearchStatus.setText(juce::String(position) + "/" + juce::String(mSearchMatches.size()), juce::NotificationType::dontSendNotification);
+}
+
+bool Track::Result::Table::selectSearchMatch(SearchDirection direction)
+{
+    if(mSearchMatches.empty())
+    {
+        return false;
+    }
+    auto const selectedRange = mTable.getSelectedRows().getTotalRange();
+    auto const hasSelection = !selectedRange.isEmpty() && selectedRange.getStart() >= 0;
+    auto const index = [&]() -> size_t
+    {
+        switch(direction)
+        {
+            case SearchDirection::first:
+                return mSearchMatches.front();
+            case SearchDirection::next:
+            {
+                auto const it = hasSelection ? std::lower_bound(mSearchMatches.cbegin(), mSearchMatches.cend(), static_cast<size_t>(selectedRange.getEnd())) : mSearchMatches.cbegin();
+                return it != mSearchMatches.cend() ? *it : mSearchMatches.front();
+            }
+            case SearchDirection::previous:
+            {
+                auto const it = hasSelection ? std::lower_bound(mSearchMatches.cbegin(), mSearchMatches.cend(), static_cast<size_t>(selectedRange.getStart())) : mSearchMatches.cend();
+                return it != mSearchMatches.cbegin() ? *std::prev(it) : mSearchMatches.back();
+            }
+        }
+        return mSearchMatches.front();
+    }();
+    if(index >= static_cast<size_t>(getNumRows()))
+    {
+        return false;
+    }
+    mTable.selectRow(static_cast<int>(index));
+    updateSearchStatus();
+    return true;
 }
 
 ANALYSE_FILE_END

@@ -19,6 +19,7 @@ namespace Track
 
             // juce::Component
             void resized() override;
+            void colourChanged() override;
             void visibilityChanged() override;
             void parentHierarchyChanged() override;
             bool keyPressed(juce::KeyPress const& key) override;
@@ -58,6 +59,27 @@ namespace Track
             void selectionUpdated();
 
             // clang-format off
+            enum class SearchDirection
+            {
+                  first
+                , next
+                , previous
+            };
+            // clang-format on
+
+            //! @brief Updates the indices of the entries of the selected channel that match the text of the search field.
+            //! @details The labels of the markers match if they contain the text (case insensitive) and the values of the points and the vectors (any component) match if their numbers displayed in the table start with the number of the text.
+            void updateSearchMatches();
+
+            //! @brief Updates the status that displays the position of the selection among the matching entries and the number of matching entries.
+            void updateSearchStatus();
+
+            //! @brief Selects an entry that matches the text of the search field.
+            //! @param direction The first entry, or the next or previous entry from the current selection (wrapping around the table).
+            //! @return True if an entry has been selected.
+            bool selectSearchMatch(SearchDirection direction);
+
+            // clang-format off
             enum class ColumnType
             {
                   index = 1
@@ -79,6 +101,13 @@ namespace Track
             juce::TabbedButtonBar mTabbedButtonBar{juce::TabbedButtonBar::Orientation::TabsAtBottom};
             ColouredPanel mSeparator;
             juce::TableListBox mTable;
+            ColouredPanel mSearchSeparator;
+            Icon mSearchIcon;
+            juce::TextEditor mSearchField;
+            juce::Label mSearchStatus;
+            Icon mSearchPreviousButton;
+            Icon mSearchNextButton;
+            std::vector<size_t> mSearchMatches;
             ChannelData mChannelData;
             std::optional<size_t> mPreviousPlayheadRow;
 
