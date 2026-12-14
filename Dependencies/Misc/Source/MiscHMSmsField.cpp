@@ -139,7 +139,7 @@ HMSmsField::HMSmsField()
         mFields[i].entry.setMinimumHorizontalScale(1.0f);
         mFields[i].suffix.setMinimumHorizontalScale(1.0f);
         mFields[i].entry.setBorderSize({0, 0, 0, -1});
-        mFields[i].suffix.setBorderSize({0, -1, 0, 0});
+        mFields[i].suffix.setBorderSize({0, 0, 0, 0});
         mFields[i].entry.setJustificationType(juce::Justification::centredRight);
         mFields[i].suffix.setJustificationType(juce::Justification::centredLeft);
     }
