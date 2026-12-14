@@ -163,6 +163,52 @@ namespace Track
                 double const mEndTime;
             };
 
+            //! @brief An undoable action that changes the label of a marker
+            //! @details The current label of the marker is retrieved when the action is created to be restored by undo().
+            class ActionSetLabel
+            : public ActionBase
+            {
+            public:
+                //! @param fn The function that returns the accessor of the track
+                //! @param channel The channel of the marker
+                //! @param index The index of the marker in the channel
+                //! @param newLabel The label of the marker after the action
+                ActionSetLabel(std::function<Accessor&()> fn, size_t const channel, size_t const index, std::string newLabel);
+                ~ActionSetLabel() override = default;
+
+                // juce::UndoableAction
+                bool perform() override;
+                bool undo() override;
+
+            private:
+                size_t const mIndex;
+                std::string const mCurrentLabel;
+                std::string const mNewLabel;
+            };
+
+            //! @brief An undoable action that changes the value of a point
+            //! @details The current value of the point is retrieved when the action is created to be restored by undo().
+            class ActionSetValue
+            : public ActionBase
+            {
+            public:
+                //! @param fn The function that returns the accessor of the track
+                //! @param channel The channel of the point
+                //! @param index The index of the point in the channel
+                //! @param newValue The value of the point after the action (no value for a break)
+                ActionSetValue(std::function<Accessor&()> fn, size_t const channel, size_t const index, std::optional<float> newValue);
+                ~ActionSetValue() override = default;
+
+                // juce::UndoableAction
+                bool perform() override;
+                bool undo() override;
+
+            private:
+                size_t const mIndex;
+                std::optional<float> const mCurrentValue;
+                std::optional<float> const mNewValue;
+            };
+
             class FocusRestorer
             : public juce::UndoableAction
             {
