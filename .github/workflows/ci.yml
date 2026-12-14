@@ -121,7 +121,7 @@ jobs:
       with:
         submodules: recursive
     - uses: mozilla-actions/sccache-action@v0.0.11
-    - uses: nuget/setup-nuget@v2
+    - uses: nuget/setup-nuget@v4
       with:
         nuget-version: 5.0.0
     - name: Check preinstalled tools
