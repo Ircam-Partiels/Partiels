@@ -165,21 +165,14 @@ void Zoom::SelectionBar::mouseDown(juce::MouseEvent const& event)
     auto const valueEpsilon = static_cast<double>(pixelEpsilon) * valueRange.getLength() / static_cast<double>(getWidth());
     if(!mRange.isEmpty() && std::abs(mRange.getStart() - value) <= valueEpsilon)
     {
+        // The range is preserved while an edge is resized (the opposite edge is used as anchor)
         setMouseCursor(juce::MouseCursor::LeftEdgeResizeCursor);
         mCickPosition = mRange.getEnd();
-        if(onMouseDown != nullptr)
-        {
-            onMouseDown(mRange.getStart());
-        }
     }
     else if(!mRange.isEmpty() && std::abs(mRange.getEnd() - value) <= valueEpsilon)
     {
         setMouseCursor(juce::MouseCursor::RightEdgeResizeCursor);
         mCickPosition = mRange.getStart();
-        if(onMouseDown != nullptr)
-        {
-            onMouseDown(mRange.getEnd());
-        }
     }
     else
     {
