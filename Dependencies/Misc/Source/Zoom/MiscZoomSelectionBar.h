@@ -15,6 +15,7 @@ namespace Zoom
         {
               backgroundColourId = 0x2010100
             , thumbCoulourId
+            , borderColourId
         };
 
         enum class Anchor : bool

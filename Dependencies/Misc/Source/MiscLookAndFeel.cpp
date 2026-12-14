@@ -125,6 +125,7 @@ void LookAndFeel::setColourChart(ColourChart const& colourChart)
     setColour(Zoom::Ruler::ColourIds::selectionColourId, colourChart.get(Type::accent));
     setColour(Zoom::SelectionBar::ColourIds::backgroundColourId, juce::Colours::transparentBlack);
     setColour(Zoom::SelectionBar::ColourIds::thumbCoulourId, colourChart.get(Type::inactive));
+    setColour(Zoom::SelectionBar::ColourIds::borderColourId, juce::Colours::transparentBlack);
 #endif
 
 #if defined(MISC_TRANSPORT_ENABLED)
@@ -132,6 +133,7 @@ void LookAndFeel::setColourChart(ColourChart const& colourChart)
     setColour(Transport::LoopBar::ColourIds::thumbCoulourId, colourChart.get(Type::inactive));
     setColour(Transport::SelectionBar::ColourIds::backgroundColourId, juce::Colours::transparentBlack);
     setColour(Transport::SelectionBar::ColourIds::thumbCoulourId, colourChart.get(Type::accent).withAlpha(0.4f));
+    setColour(Transport::SelectionBar::ColourIds::borderColourId, juce::Colours::transparentBlack);
     setColour(Transport::PlayheadBar::ColourIds::startPlayheadColourId, colourChart.get(Type::inactive));
     setColour(Transport::PlayheadBar::ColourIds::runningPlayheadColourId, colourChart.get(Type::accent));
 #endif
