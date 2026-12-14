@@ -339,6 +339,11 @@ juce::String Track::Tools::getEffectiveOscIdentifier(Accessor const& acsr)
     return customIdentifier.isEmpty() ? acsr.getAttr<AttrType::identifier>() : customIdentifier;
 }
 
+juce::String Track::Tools::getSingleLineLabel(std::string const& label)
+{
+    return juce::String(label).replace("\r\n", "\\n").replace("\n", "\\n");
+}
+
 std::optional<Zoom::Range> Track::Tools::getResultRange(Accessor const& accessor)
 {
     auto const& results = accessor.getAttr<AttrType::results>();
@@ -970,5 +975,32 @@ std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& ac
 
     return std::make_unique<RangeEditor>(acsr, getFrameType(acsr) == FrameType::vector && hasVerticalZoomInHertz(acsr));
 }
+
+class TrackToolsUnitTest
+: public juce::UnitTest
+{
+public:
+    TrackToolsUnitTest()
+    : juce::UnitTest("Track", "Tools")
+    {
+    }
+
+    ~TrackToolsUnitTest() override = default;
+
+    void runTest() override
+    {
+        using namespace Track::Tools;
+
+        beginTest("single line label");
+        {
+            expectEquals(getSingleLineLabel(""), juce::String());
+            expectEquals(getSingleLineLabel("A"), juce::String("A"));
+            expectEquals(getSingleLineLabel("A\nB"), juce::String("A\\nB"));
+            expectEquals(getSingleLineLabel("A\r\nB\n"), juce::String("A\\nB\\n"));
+        }
+    }
+};
+
+static TrackToolsUnitTest trackToolsUnitTest;
 
 ANALYSE_FILE_END

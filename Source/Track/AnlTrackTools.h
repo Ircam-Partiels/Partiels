@@ -50,6 +50,11 @@ namespace Track
         juce::String getUnit(Accessor const& acsr);
         juce::String getBinName(Accessor const& acsr, size_t index);
         juce::String getEffectiveOscIdentifier(Accessor const& acsr);
+        //! @brief Gets the text of a marker label as displayed and edited on a single line
+        //! @details The line breaks are replaced by the \\n escape sequence.
+        //! @param label The label of the marker
+        //! @return The label with the escaped line breaks
+        juce::String getSingleLineLabel(std::string const& label);
 
         std::optional<Zoom::Range> getResultRange(Accessor const& accessor);
         std::optional<Zoom::Range> getValueRange(Plugin::Description const& description);
