@@ -331,7 +331,9 @@ Track::Result::CellValue::CellValue(Director& director, Zoom::Accessor& timeZoom
             std::string const mNewLabel;
         };
 
-        auto action = std::make_unique<Action>(mDirector.getSafeAccessorFn(), mChannel, mIndex, mCurrentLabel, mLabel.getText().toStdString());
+        // The line breaks are displayed and edited as \n in the table
+        auto const newLabel = mLabel.getText().replace("\\n", "\n").toStdString();
+        auto action = std::make_unique<Action>(mDirector.getSafeAccessorFn(), mChannel, mIndex, mCurrentLabel, newLabel);
         undoManager.beginNewTransaction(juce::translate("Change Frame Label"));
         undoManager.perform(action.release());
     };
@@ -455,7 +457,7 @@ void Track::Result::CellValue::update()
         else
         {
             mLabel.onEditorShow = nullptr;
-            mLabel.setText(label, juce::NotificationType::dontSendNotification);
+            mLabel.setText(Tools::getSingleLineLabel(label), juce::NotificationType::dontSendNotification);
         }
         return;
     }
