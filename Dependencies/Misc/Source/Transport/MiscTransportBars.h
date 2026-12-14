@@ -46,6 +46,7 @@ namespace Transport
         {
               backgroundColourId = 0x2020100
             , thumbCoulourId
+            , borderColourId
         };
         // clang-format on
 

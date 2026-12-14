@@ -206,6 +206,7 @@ void Transport::SelectionBar::colourChanged()
 {
     mSelectionBar.setColour(Zoom::SelectionBar::ColourIds::backgroundColourId, findColour(ColourIds::backgroundColourId));
     mSelectionBar.setColour(Zoom::SelectionBar::ColourIds::thumbCoulourId, findColour(ColourIds::thumbCoulourId));
+    mSelectionBar.setColour(Zoom::SelectionBar::ColourIds::borderColourId, findColour(ColourIds::borderColourId));
 }
 
 void Transport::SelectionBar::setDefaultMouseCursor(juce::MouseCursor const& c)

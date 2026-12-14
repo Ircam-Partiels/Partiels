@@ -113,6 +113,14 @@ void Zoom::SelectionBar::paint(juce::Graphics& g)
     if(mActive)
     {
         g.fillRoundedRectangle(rectangle, 2.0f);
+        // The borders delimit the range on all backgrounds
+        auto const borderColour = findColour(ColourIds::borderColourId);
+        if(!borderColour.isTransparent())
+        {
+            g.setColour(borderColour);
+            g.fillRect(rectangle.withWidth(1.0f));
+            g.fillRect(rectangle.withLeft(rectangle.getRight() - 1.0f));
+        }
     }
     else
     {
