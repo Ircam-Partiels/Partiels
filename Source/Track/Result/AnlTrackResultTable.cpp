@@ -614,7 +614,7 @@ void Track::Result::Table::paintCell(juce::Graphics& g, int row, int columnId, i
             case static_cast<int>(ColumnType::value):
             {
                 auto const text = std::get<2_z>(markers->at(*channel).at(frameIndex));
-                drawText(text.empty() ? " - " : text);
+                drawText(text.empty() ? " - " : Tools::getSingleLineLabel(text));
             }
             break;
             default:
@@ -1171,7 +1171,7 @@ void Track::Result::Table::updateSearchMatches()
             {
                 fillMatches(*markers, [&](std::string const& label)
                             {
-                                return juce::String(label).containsIgnoreCase(query);
+                                return Tools::getSingleLineLabel(label).containsIgnoreCase(query);
                             });
             }
             else if(auto points = results.getPoints())
