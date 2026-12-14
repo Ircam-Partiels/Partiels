@@ -414,6 +414,15 @@ The results table displays data in three columns, the first corresponding to tim
 - Use the keyboard shortcut `⌘ Cmd + V` (Mac) or `Ctrl + V` (Linux/Windows) to paste markers or points saved in the clipboard at the start of the selected rows.
 - Use the keyboard shortcut `⌘ Cmd + D` (Mac) or `Ctrl + D` (Linux/Windows) to duplicate markers or points of the selected rows.
 
+The search field at the bottom of the table finds the entries of the displayed channel that match the text, without filtering the table. Typing selects the first matching entry. Markers match if their label contains the text (case insensitive). Points and vectors match by value: a point matches if the number of its value displayed in the table starts with the number entered (e.g. `261` and `261.6` match 261.6256 but not 2610 or -261.6256, the unit can be added after the number), and a vector matches if any of its values matches. The position of the selected entry among the matching entries and the number of matching entries are displayed next to the search field (e.g. *3/12*, the position being 0 if the selection doesn't contain any matching entry).
+
+- Use the keyboard shortcut `⌘ Cmd + F` (Mac) or `Ctrl + F` (Linux/Windows) to edit the search field.
+- Press the `Return ⏎` key in the search field, click on the down arrow button or use the keyboard shortcut `⌘ Cmd + G` (Mac) or `Ctrl + G` (Linux/Windows) to select the next matching entry.
+- Use the keyboard shortcut `⇧ Shift + Return ⏎`, click on the up arrow button or use the keyboard shortcut `⌘ Cmd + ⇧ Shift + G` (Mac) or `Ctrl + ⇧ Shift + G` (Linux/Windows) to select the previous matching entry.
+- Press the `Escape` key in the search field to clear it.
+
+The navigation wraps around: after the last matching entry, the next one is the first.
+
 <div style="page-break-after: always;"></div>
 
 ## 7. Export analyses
