@@ -1,4 +1,5 @@
 #include "AnlTrackLoader.h"
+#include "AnlTrackExporter.h"
 #include "AnlTrackTools.h"
 #include <TestResultsData.h>
 #include <regex>
@@ -1863,6 +1864,60 @@ public:
             std::atomic<float> advancement{0.0f};
             checkMarkers(loadFromFile(fd, shouldAbort, advancement));
             expect(temporaryDirectory.getFile().deleteRecursively());
+        }
+
+        beginTest("save and load markers with line breaks");
+        {
+            using namespace std::string_literals;
+            auto const labels = std::vector<std::string>{"A\nB"s, "C\r\nD\n"s, "E"s};
+            Accessor accessor;
+            accessor.setAttr<AttrType::results>(Results(std::vector<Results::Markers>{{{0.0, 0.0, labels.at(0_z), {}}, {1.0, 0.0, labels.at(1_z), {}}, {2.0, 0.0, labels.at(2_z), {}}}}), NotificationType::synchronous);
+
+            auto const checkLabels = [&](std::variant<Results, juce::String> const& vResult)
+            {
+                auto const* results = std::get_if<Results>(&vResult);
+                expect(results != nullptr, results == nullptr ? *std::get_if<juce::String>(&vResult) : juce::String());
+                if(results == nullptr)
+                {
+                    return;
+                }
+                auto const access = results->getReadAccess();
+                auto const markers = results->getMarkers();
+                expect(markers != nullptr && markers->size() == 1_z);
+                if(markers == nullptr || markers->size() != 1_z)
+                {
+                    return;
+                }
+                auto const& channel = markers->front();
+                expectEquals(channel.size(), labels.size());
+                for(auto index = 0_z; index < std::min(channel.size(), labels.size()); ++index)
+                {
+                    expectEquals(std::get<2_z>(channel.at(index)), labels.at(index));
+                }
+            };
+
+            std::atomic<bool> shouldAbort{false};
+            std::atomic<float> advancement{0.0f};
+            {
+                std::stringstream stream;
+                expect(Exporter::toCue(accessor, {}, {}, stream, false, shouldAbort).wasOk());
+                checkLabels(loadFromCue(stream, shouldAbort, advancement));
+            }
+            {
+                std::stringstream stream;
+                expect(Exporter::toCsv(accessor, {}, {}, stream, Exporter::CsvHeaderType::none, ',', false, false, "\n", false, false, shouldAbort).wasOk());
+                checkLabels(loadFromCsv(stream, ',', false, '\n', false, shouldAbort, advancement));
+            }
+            {
+                std::stringstream stream;
+                expect(Exporter::toReaper(accessor, {}, {}, stream, true, false, shouldAbort).wasOk());
+                checkLabels(loadFromReaper(stream, shouldAbort, advancement));
+            }
+            {
+                std::stringstream stream;
+                expect(Exporter::toJson(accessor, {}, {}, stream, false, false, shouldAbort).wasOk());
+                checkLabels(loadFromJson(stream, shouldAbort, advancement));
+            }
         }
     }
 };
