@@ -510,7 +510,7 @@ void Track::Renderer::paintMarkers(juce::Graphics& g, juce::Rectangle<int> const
 
     juce::RectangleList<float> ticks;
     juce::RectangleList<float> durations;
-    std::vector<std::tuple<juce::String, int, int>> labels;
+    std::vector<std::tuple<juce::StringArray, int, int>> labels;
     auto const showLabel = !colours.text.isTransparent();
     auto const showDuration = !colours.duration.isTransparent();
     auto const font = g.getCurrentFont();
@@ -531,14 +531,33 @@ void Track::Renderer::paintMarkers(juce::Graphics& g, juce::Rectangle<int> const
         return bounds.getY() + static_cast<int>(std::ceil(labelLayout.position));
     };
     auto const labelPositionY = getPositionY();
-    auto const baselineY = static_cast<float>(labelPositionY) + font.getHeight();
+    // The position of the first line of a multi-line label depends on the justification:
+    // the lines grow downward for the top justification, upward for the bottom justification
+    // and in both directions for the centred justification.
+    auto const getLabelPositionY = [&](int numLines)
+    {
+        auto const extraHeight = std::max(numLines - 1, 0) * fontHeight;
+        switch(labelLayout.justification)
+        {
+            case LabelLayout::Justification::top:
+                return labelPositionY;
+            case LabelLayout::Justification::centred:
+                return labelPositionY - extraHeight / 2;
+            case LabelLayout::Justification::bottom:
+                return labelPositionY - extraHeight;
+        }
+        return labelPositionY;
+    };
 
-    auto const [tickY, tickHeight, durationY, durationHeight] = [&]
+    // With the underline style, the tick and the duration of a marker are drawn under the last line of its label
+    auto const getMarkerGeometry = [&](int numLines)
     {
         auto const by = fbounds.getY();
         auto const bh = fbounds.getHeight();
         if(markerStyle == MarkerStyle::underline)
         {
+            auto const lastLinePositionY = getLabelPositionY(numLines) + std::max(numLines - 1, 0) * fontHeight;
+            auto const baselineY = static_cast<float>(lastLinePositionY) + font.getHeight();
             auto const bb = fbounds.getBottom();
             auto const th = std::min(std::max(6.0f, font.getHeight()), bh);
             auto const ty = std::min(std::max(baselineY - th * 0.5f, by), bb - th);
@@ -547,7 +566,7 @@ void Track::Renderer::paintMarkers(juce::Graphics& g, juce::Rectangle<int> const
             return std::make_tuple(ty, th, dy, dh);
         }
         return std::make_tuple(by, bh, by, bh);
-    }();
+    };
 
     auto it = std::prev(std::lower_bound(std::next(results.cbegin()), results.cend(), clipTimeStart, Result::lower_cmp<Results::Marker>));
     auto expectedEnd = std::upper_bound(it, results.cend(), clipTimeEnd, Result::upper_cmp<Results::Marker>);
@@ -563,11 +582,14 @@ void Track::Renderer::paintMarkers(juce::Graphics& g, juce::Rectangle<int> const
         auto const process = !ignoredTimeRange.contains(position) && Result::passThresholds(*it, thresholds);
         if(process)
         {
+            auto const& label = std::get<2>(*it);
+            auto const lines = showLabel && !label.empty() ? juce::StringArray::fromLines(juce::String(label)) : juce::StringArray{};
+            auto const [tickY, tickHeight, durationY, durationHeight] = getMarkerGeometry(lines.size());
             auto const duration = std::get<1>(*it);
             auto const x = Tools::secondsToPixel(position, timeRange, fbounds);
             auto const w = Tools::secondsToPixel(position + duration, timeRange, fbounds) - x;
 
-            if(!currentTick.isEmpty() && currentTick.getRight() >= x)
+            if(!currentTick.isEmpty() && currentTick.getRight() >= x && juce::exactlyEqual(currentTick.getY(), tickY))
             {
                 currentTick = currentTick.getUnion({x, tickY, lineWidth, tickHeight});
             }
@@ -582,7 +604,7 @@ void Track::Renderer::paintMarkers(juce::Graphics& g, juce::Rectangle<int> const
 
             if(showDuration)
             {
-                if(w >= 1.0f && !currentDuration.isEmpty() && currentDuration.getRight() >= x)
+                if(w >= 1.0f && !currentDuration.isEmpty() && currentDuration.getRight() >= x && juce::exactlyEqual(currentDuration.getY(), durationY))
                 {
                     currentDuration = currentDuration.getUnion({x, durationY, w, durationHeight});
                 }
@@ -603,14 +625,17 @@ void Track::Renderer::paintMarkers(juce::Graphics& g, juce::Rectangle<int> const
                 }
             }
 
-            if(showLabel && !std::get<2>(*it).empty())
+            if(!lines.isEmpty())
             {
-                auto const text = juce::String(std::get<2>(*it));
                 auto const textX = static_cast<int>(std::round(x + lineWidth)) + 1;
-                auto const textWidth = juce::GlyphArrangement::getStringWidthInt(font, text);
+                auto textWidth = 0;
+                for(auto const& line : lines)
+                {
+                    textWidth = std::max(textWidth, juce::GlyphArrangement::getStringWidthInt(font, line));
+                }
                 if(labels.empty())
                 {
-                    labels.push_back(std::make_tuple(text, textX, textWidth));
+                    labels.push_back(std::make_tuple(lines, textX, textWidth));
                 }
                 else
                 {
@@ -620,12 +645,12 @@ void Track::Renderer::paintMarkers(juce::Graphics& g, juce::Rectangle<int> const
                     {
                         auto const maxPreviousTextWidth = textX - previousTextX - 2;
                         std::get<2>(labels.back()) = std::min(previousTextWidth, maxPreviousTextWidth);
-                        labels.push_back(std::make_tuple(text, textX, textWidth));
+                        labels.push_back(std::make_tuple(lines, textX, textWidth));
                     }
                     else
                     {
                         // Marker is too close so we remove the previous one
-                        labels.back() = std::make_tuple(text, textX, textWidth);
+                        labels.back() = std::make_tuple(lines, textX, textWidth);
                     }
                 }
             }
@@ -669,7 +694,13 @@ void Track::Renderer::paintMarkers(juce::Graphics& g, juce::Rectangle<int> const
         g.setColour(colours.text);
         for(auto const& label : labels)
         {
-            g.drawText(std::get<0>(label), std::get<1>(label), labelPositionY, std::get<2>(label), fontHeight, juce::Justification::left, true);
+            auto const& lines = std::get<0>(label);
+            auto lineY = getLabelPositionY(lines.size());
+            for(auto const& line : lines)
+            {
+                g.drawText(line, std::get<1>(label), lineY, std::get<2>(label), fontHeight, juce::Justification::left, true);
+                lineY += fontHeight;
+            }
         }
     }
 }
