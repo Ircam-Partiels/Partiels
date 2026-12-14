@@ -282,118 +282,21 @@ Track::Result::CellValue::CellValue(Director& director, Zoom::Accessor& timeZoom
     mLabel.setEditable(true);
     mLabel.onTextChange = [this]()
     {
-        auto& undoManager = mDirector.getUndoManager();
-        class Action
-        : public Modifier::ActionBase
-        {
-        public:
-            Action(std::function<Accessor&()> fn, size_t channel, size_t index, std::string currentLabel, std::string newLabel)
-            : Modifier::ActionBase(fn, channel)
-            , mIndex(index)
-            , mCurrentLabel(currentLabel)
-            , mNewLabel(newLabel)
-            {
-            }
-
-            ~Action() override = default;
-
-            bool perform() override
-            {
-                Modifier::updateFrame<Result::Data::Type::marker>(mGetAccessorFn(), mChannel, mIndex, mNewCommit, [&](auto& frame)
-                                                                  {
-                                                                      if(std::get<2_z>(frame) != mNewLabel)
-                                                                      {
-                                                                          std::get<2_z>(frame) = mNewLabel;
-                                                                          return true;
-                                                                      }
-                                                                      return false;
-                                                                  });
-                return true;
-            }
-
-            bool undo() override
-            {
-                Modifier::updateFrame<Result::Data::Type::marker>(mGetAccessorFn(), mChannel, mIndex, mCurrentCommit, [&](auto& frame)
-                                                                  {
-                                                                      if(std::get<2_z>(frame) != mCurrentLabel)
-                                                                      {
-                                                                          std::get<2_z>(frame) = mCurrentLabel;
-                                                                          return true;
-                                                                      }
-                                                                      return false;
-                                                                  });
-                return true;
-            }
-
-        private:
-            size_t const mIndex;
-            std::string const mCurrentLabel;
-            std::string const mNewLabel;
-        };
-
         // The line breaks are displayed and edited as \n in the table
         auto const newLabel = mLabel.getText().replace("\\n", "\n").toStdString();
-        auto action = std::make_unique<Action>(mDirector.getSafeAccessorFn(), mChannel, mIndex, mCurrentLabel, newLabel);
+        auto& undoManager = mDirector.getUndoManager();
         undoManager.beginNewTransaction(juce::translate("Change Frame Label"));
-        undoManager.perform(action.release());
+        undoManager.perform(std::make_unique<Modifier::ActionSetLabel>(mDirector.getSafeAccessorFn(), mChannel, mIndex, newLabel).release());
     };
 
     addAndMakeVisible(mNumberField);
     mNumberField.setOptionalSupported(true, " - ");
     mNumberField.onValueChanged = [this](double newValue)
     {
+        auto const value = mNumberField.isOptional() ? std::optional<float>{} : std::optional<float>(static_cast<float>(newValue));
         auto& undoManager = mDirector.getUndoManager();
-        class Action
-        : public Modifier::ActionBase
-        {
-        public:
-            Action(std::function<Accessor&()> fn, size_t channel, size_t index, std::optional<float> currentValue, std::optional<float> newValue)
-            : Modifier::ActionBase(fn, channel)
-            , mIndex(index)
-            , mCurrentValue(currentValue)
-            , mNewValue(newValue)
-            {
-            }
-
-            ~Action() override = default;
-
-            bool perform() override
-            {
-                Modifier::updateFrame<Result::Data::Type::point>(mGetAccessorFn(), mChannel, mIndex, mNewCommit, [&](auto& frame)
-                                                                 {
-                                                                     if(mNewValue.has_value() != std::get<2_z>(frame).has_value() || (mNewValue.has_value() && std::abs(mNewValue.value() - std::get<2_z>(frame).value()) > std::numeric_limits<float>::epsilon()))
-                                                                     {
-                                                                         std::get<2_z>(frame) = mNewValue;
-                                                                         return true;
-                                                                     }
-                                                                     return false;
-                                                                 });
-                return true;
-            }
-
-            bool undo() override
-            {
-                Modifier::updateFrame<Result::Data::Type::point>(mGetAccessorFn(), mChannel, mIndex, mCurrentCommit, [&](auto& frame)
-                                                                 {
-                                                                     if(mCurrentValue.has_value() != std::get<2_z>(frame).has_value() || (mCurrentValue.has_value() && std::abs(mCurrentValue.value() - std::get<2_z>(frame).value()) > std::numeric_limits<float>::epsilon()))
-                                                                     {
-                                                                         std::get<2_z>(frame) = mCurrentValue;
-                                                                         return true;
-                                                                     }
-                                                                     return false;
-                                                                 });
-                return true;
-            }
-
-        private:
-            size_t const mIndex;
-            std::optional<float> const mCurrentValue;
-            std::optional<float> const mNewValue;
-        };
-
-        auto action = std::make_unique<Action>(mDirector.getSafeAccessorFn(), mChannel, mIndex, mCurrentValue, mNumberField.isOptional() ? std::optional<float>{} : std::optional<float>(static_cast<float>(newValue)));
         undoManager.beginNewTransaction(juce::translate("Change Frame Value"));
-        undoManager.perform(action.release());
+        undoManager.perform(std::make_unique<Modifier::ActionSetValue>(mDirector.getSafeAccessorFn(), mChannel, mIndex, value).release());
     };
 }
 
@@ -437,7 +340,6 @@ void Track::Result::CellValue::update()
         }
         mLabel.setEnabled(true);
         auto const label = std::get<2_z>(channel.at(mIndex));
-        mCurrentLabel = label;
         if(label.empty())
         {
             juce::WeakReference<juce::Component> weakReference(this);
@@ -492,7 +394,6 @@ void Track::Result::CellValue::update()
             mNumberField.setText("", juce::NotificationType::dontSendNotification);
             return;
         }
-        mCurrentValue = std::get<2_z>(channel.at(mIndex));
         if(!std::get<2_z>(channel.at(mIndex)).has_value())
         {
             mNumberField.setEnabled(true);

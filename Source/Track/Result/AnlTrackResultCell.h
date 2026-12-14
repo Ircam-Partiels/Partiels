@@ -83,9 +83,7 @@ namespace Track
 
         private:
             juce::Label mLabel;
-            std::string mCurrentLabel;
             NumberField mNumberField;
-            std::optional<float> mCurrentValue;
             JUCE_LEAK_DETECTOR(CellValue)
         };
 
