@@ -381,14 +381,15 @@ Following editing, you can use the keyboard shortcuts `⌘ Cmd + Z` (Mac) or `Ct
 
 ### 6.1. Plot
 
-On the graphical plot, markers are represented by vertical lines on the timeline, points by a succession of segments - which can be interrupted - and vectors by a sonogram-like matrix.  Markers and points can be created, deleted, copied, pasted, and duplicated. Markers can also be moved over time.
+On the graphical plot, markers are represented by vertical lines on the timeline, points by a succession of segments - which can be interrupted - and vectors by a sonogram-like matrix.  Markers and points can be created, deleted, copied, pasted, and duplicated. Markers can also be moved over time, and the labels of the markers and the values of the points can be edited.
 
 Interactions on a group's graphical plot modify the results of the group's reference track. The reference track can be accessed via the group's properties window or via the popup menu displayed by right-clicking on the graphical plot.
 
-Editing actions with the mouse require the edit mode, selected with the edit button (**I3**) of the interaction toolbar in the header of the main interface ([Overview](#2-overview) **I**), or with the keyboard shortcut `3` (see [Plot](#823-plot)). The edit mode offers two tools, selected by right-clicking on the edit button or via the submenu `Frame → Edit Mode` of the main menu, which also selects the edit mode (the edit button displays the icon of the active tool):
+Editing actions with the mouse require the edit mode, selected with the edit button (**I3**) of the interaction toolbar in the header of the main interface ([Overview](#2-overview) **I**), or with the keyboard shortcut `3` (see [Plot](#823-plot)). The edit mode offers three tools, selected by right-clicking on the edit button or via the submenu `Frame → Edit Mode` of the main menu, which also selects the edit mode (the edit button displays the icon of the active tool):
 
 - **Draw**: Click on a marker track to create a new marker at the corresponding time, or click and drag on a point track to create new points at the corresponding times and values. Click on an existing marker and drag it to move it to the desired time.
 - **Resize**: Click on the region of a marker or a point and drag it to change its duration. Elsewhere, the mouse selects a time range as in the select mode.
+- **Inspect**: Click on a marker or a point (or on the region of its duration) to move the playhead to it and edit its time, its duration and its label or its value in a temporary window, displayed below or above the track, that also displays the index of the result and the number of results of the channel. No field is edited when the window opens: click on a field to edit it. Changing the time moves the frame like the move tool, and changing the duration resizes it like the resize tool (the duration is limited by the next frame). The labels are edited on several lines: press `⇧ Shift + Return ↩`, or `⎇ Option + Return ↩` (Mac) or `Alt + Return ↩` (Linux/Windows), to insert a line break. Press `Return ↩` or click outside the window to validate the change, or press `Escape` to cancel it. Click on the `Apply` button at the bottom of the window to validate the change without closing the window. Click on the arrow buttons on the left and on the right of the `Apply` button, or press `⇧ Shift + Tab ⇥` or `Tab ⇥`, to validate the change and edit the previous or next visible marker or point of the channel (the window stays in place, the visible time range moves so that the frame is displayed under the window and the playhead moves to the frame). An empty value removes the value of the point to interrupt the segments. Elsewhere, the mouse selects a time range as in the select mode.
 
 Other editing actions can be performed at any time:
 
@@ -399,7 +400,7 @@ Other editing actions can be performed at any time:
 - Use the keyboard shortcut `⌘ Cmd + D` (Mac) or `Ctrl + D` (Linux/Windows) to duplicate markers or points in the selected time range and on selected tracks and channels at the end of the selected time range.
 - Use the keyboard shortcut `i` to insert markers or points at the playhead position (if the playback is running) or at the start and end of the selected time range (if the playback is not running). 
 - Use the keyboard shortcut `b` to insert a point with no value (to break the continuity of the segments) at the playhead position (if the playback is running) or at the start of the selected time range (if the playback is not running). 
-- Double-click on a marker to display the results table, focusing on the selected element.
+- Double-click on a marker to display the results table, focusing on the selected element (except with the inspect tool of the edit mode).
 
 > 💡 **Tip**: You can edit the selected tracks and groups via the main menu `Frame → Export Frame(s) to [Directory]` or `Frame → Export Frame(s) To...` to choose a custom destination, or by right-clicking on the group or track plots to display the popup menu.
 
@@ -645,7 +646,7 @@ The interactions of the mouse on the group and track plots depend on the interac
   - **Zoom to Selection**: Click and drag to draw a rectangle and zoom in on the corresponding time and value ranges.
   - **Zoom to Point**: Click to zoom in towards the position, click with `⎇ Option` (Mac) or `Alt` (Linux/Windows) to zoom out from it, or click and drag to zoom in and out continuously around the position.
   - With the move view and zoom to selection tools, double-click to zoom out to the entire time and value ranges.
-- **Edit** (**I3**, `3`): The mouse edits the markers and the points with the draw or resize tool (see [Plot](#61-plot)).
+- **Edit** (**I3**, `3`): The mouse edits the markers and the points with the draw, resize or inspect tool (see [Plot](#61-plot)).
 
 In all modes, the mouse wheel and the pinch zoom zoom and move the ranges (see above), and the right-click displays the popup menu. You can reset the time zoom to the full time range via the main menu `View → Reset Time Zoom` or with the keyboard shortcut `⌘ Cmd + 0` (Mac) or `Ctrl + 0` (Linux/Windows), and the vertical zoom of the selected tracks and groups to their full ranges via the main menu `View → Reset Vertical Zoom` or with the keyboard shortcut `⌘ Cmd + ⇧ Shift + 0` (Mac) or `Ctrl + ⇧ Shift + 0` (Linux/Windows).
 
