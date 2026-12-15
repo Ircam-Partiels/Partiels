@@ -812,7 +812,7 @@ void Track::PropertyGraphicalSection::setUnit(juce::String const& unit)
                                              settings.unit = std::optional<juce::String>();
                                          }
                                          mAccessor.setAttr<AttrType::graphicsSettings>(settings, NotificationType::synchronous);
-                                         mDirector.endAction(ActionState::newTransaction, juce::translate("Change unit of the values name"));
+                                         mDirector.endAction(ActionState::newTransaction, juce::translate("Change the unit of the values"));
                                      });
     }
     else
@@ -821,7 +821,7 @@ void Track::PropertyGraphicalSection::setUnit(juce::String const& unit)
         auto settings = mAccessor.getAttr<AttrType::graphicsSettings>();
         settings.unit = unit;
         mAccessor.setAttr<AttrType::graphicsSettings>(settings, NotificationType::synchronous);
-        mDirector.endAction(ActionState::newTransaction, juce::translate("Change unit of the values name"));
+        mDirector.endAction(ActionState::newTransaction, juce::translate("Change the unit of the values"));
     }
 }
 
