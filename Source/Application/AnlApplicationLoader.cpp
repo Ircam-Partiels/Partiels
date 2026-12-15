@@ -231,7 +231,7 @@ Application::LoaderContent::LoaderContent()
         else
         {
             mSelectRecentDocument.setText(juce::translate("Use a document as a template"), juce::NotificationType::dontSendNotification);
-            mBottomInfo.setText(juce::translate("Adapt the block size and the step size of the analyzes to the sample rate"), juce::NotificationType::dontSendNotification);
+            mBottomInfo.setText(juce::translate("Adapt the block size and the step size of the analyses to the sample rate"), juce::NotificationType::dontSendNotification);
         }
         resized();
     };
