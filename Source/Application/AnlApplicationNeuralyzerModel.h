@@ -73,6 +73,8 @@ namespace Application
             , enableThinking
             , mcpServer
             , mcpForCopilotApp
+            , mcpForClaudeCode
+            , mcpForCodex
             , mcpForLlamaCpp
             , mcpDocumentationTools
             , showAdvancedSettings
@@ -87,6 +89,8 @@ namespace Application
         , Model::Attr<AttrType::enableThinking, bool, Model::Flag::basic>
         , Model::Attr<AttrType::mcpServer, bool, Model::Flag::basic>
         , Model::Attr<AttrType::mcpForCopilotApp, bool, Model::Flag::basic>
+        , Model::Attr<AttrType::mcpForClaudeCode, bool, Model::Flag::basic>
+        , Model::Attr<AttrType::mcpForCodex, bool, Model::Flag::basic>
         , Model::Attr<AttrType::mcpForLlamaCpp, bool, Model::Flag::basic>
         , Model::Attr<AttrType::mcpDocumentationTools, bool, Model::Flag::basic>
         , Model::Attr<AttrType::showAdvancedSettings, bool, Model::Flag::basic>
@@ -108,6 +112,8 @@ namespace Application
                                         , {ModelInfo{}}
                                         , {false}
                                         , {true}
+                                        , {false}
+                                        , {false}
                                         , {false}
                                         , {false}
                                         , {true}

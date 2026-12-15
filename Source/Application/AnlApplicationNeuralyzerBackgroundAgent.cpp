@@ -226,6 +226,8 @@ Application::Neuralyzer::BackgroundAgent::BackgroundAgent(Accessor& accessor, Mc
             case AttrType::effectiveState:
             case AttrType::mcpServer:
             case AttrType::mcpForCopilotApp:
+            case AttrType::mcpForClaudeCode:
+            case AttrType::mcpForCodex:
             case AttrType::mcpForLlamaCpp:
             case AttrType::mcpDocumentationTools:
             case AttrType::showAdvancedSettings:
