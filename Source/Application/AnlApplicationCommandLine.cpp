@@ -21,7 +21,7 @@ Application::CommandLine::CommandLine()
          "--input|-i <audiofile> Defines the path to the audio file to analyze (required).\n\t"
          "--template|-t <templatefile> Defines the path to the template file (required).\n\t"
          "--output|-o <outputfile> Defines the path of the output file (required).\n\t"
-         "--adapt Defines if the block size and the step size of the analyzes are adapted following the sample rate (optional).",
+         "--adapt Defines if the block size and the step size of the analyses are adapted following the sample rate (optional).",
          "",
          [this](juce::ArgumentList const& args)
          {
@@ -62,7 +62,7 @@ Application::CommandLine::CommandLine()
          "--width <width> Defines the width of the exported image in pixels (required with the jpeg and png formats).\n\t"
          "--height <height> Defines the height of the exported image in pixels (required with the jpeg and png formats).\n\t"
          "--ppi <ppi> Defines the pixel density of the exported image in pixels per inch (optional with the jpeg and png formats - default 72).\n\t"
-         "--adapt Defines if the block size and the step size of the analyzes are adapted following the sample rate (optional if --input/template are defined).\n\t"
+         "--adapt Defines if the block size and the step size of the analyses are adapted following the sample rate (optional if --input/template are defined).\n\t"
          "--groups Exports the images of group and not the image of the tracks (optional with the jpeg and png formats).\n\t"
          "--nogrids Ignores the export of the grid tracks (optional with the csv, json or cue formats).\n\t"
          "--header Defines the CSV header format ('none', 'generic', 'specific') (optional with the csv format, default is 'none').\n\t"
