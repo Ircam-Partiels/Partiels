@@ -53,6 +53,8 @@ namespace Application
             PropertyToggle mMcpServer;
             PropertyTextButton mMcpForClaudeApp;
             PropertyToggle mMcpForCopilotApp;
+            PropertyToggle mMcpForClaudeCode;
+            PropertyToggle mMcpForCodex;
             PropertyToggle mMcpForLlamaCpp;
             PropertyToggle mMcpDocumentationTools;
             std::unique_ptr<juce::FileChooser> mFileChooser;

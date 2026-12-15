@@ -134,7 +134,7 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
                          mAccessor.setAttr<AttrType::ragModelsDownload>(DownloadChoice::accepted, NotificationType::synchronous);
                          Rag::downloadModelsIfNecessary();
                      })
-, mMcpServer(juce::translate("MCP Server"), juce::translate("Allow the external applications (Claude, GitHub Copilot, llama.cpp...) to access Partiels with the Model Context Protocol"), [&](bool state)
+, mMcpServer(juce::translate("MCP Server"), juce::translate("Allow the external applications (Claude, ChatGPT, GitHub Copilot, llama.cpp...) to access Partiels with the Model Context Protocol"), [&](bool state)
              {
                  mAccessor.setAttr<AttrType::mcpServer>(state, NotificationType::synchronous);
              })
@@ -155,6 +155,14 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
                     {
                         mAccessor.setAttr<AttrType::mcpForCopilotApp>(state, NotificationType::synchronous);
                     })
+, mMcpForClaudeCode(juce::translate("MCP for Claude Code"), juce::translate("Register Partiels in the user configuration of Claude Code (FLPATH), shared by its command line and its extensions for the IDEs").replace("FLPATH", "~/.claude.json"), [&](bool state)
+                    {
+                        mAccessor.setAttr<AttrType::mcpForClaudeCode>(state, NotificationType::synchronous);
+                    })
+, mMcpForCodex(juce::translate("MCP for ChatGPT and Codex"), juce::translate("Register Partiels in the configuration of Codex (FLPATH), shared by the ChatGPT desktop application, the command line of Codex and its extensions for the IDEs").replace("FLPATH", "~/.codex/config.toml"), [&](bool state)
+               {
+                   mAccessor.setAttr<AttrType::mcpForCodex>(state, NotificationType::synchronous);
+               })
 , mMcpForLlamaCpp(juce::translate("MCP for the Llama.cpp Server"), juce::translate("MCP for the Llama.cpp Server (run llama-server with --mcp-servers-config \"FLPATH\")").replace("FLPATH", Mcp::Server::getLlamaCppConfigFile().getFullPathName()), [&](bool state)
                   {
                       mAccessor.setAttr<AttrType::mcpForLlamaCpp>(state, NotificationType::synchronous);
@@ -207,6 +215,8 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
     addAndMakeVisible(mMcpServer);
     addAndMakeVisible(mMcpForClaudeApp);
     addAndMakeVisible(mMcpForCopilotApp);
+    addAndMakeVisible(mMcpForClaudeCode);
+    addAndMakeVisible(mMcpForCodex);
     addAndMakeVisible(mMcpForLlamaCpp);
     addAndMakeVisible(mMcpDocumentationTools);
 
@@ -258,6 +268,8 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
                 // The clients can only access Partiels when the server is enabled
                 mMcpForClaudeApp.setEnabled(state);
                 mMcpForCopilotApp.setEnabled(state);
+                mMcpForClaudeCode.setEnabled(state);
+                mMcpForCodex.setEnabled(state);
                 mMcpForLlamaCpp.setEnabled(state);
                 mMcpDocumentationTools.setEnabled(state);
                 break;
@@ -265,6 +277,16 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
             case AttrType::mcpForCopilotApp:
             {
                 mMcpForCopilotApp.entry.setToggleState(acsr.getAttr<AttrType::mcpForCopilotApp>(), juce::NotificationType::dontSendNotification);
+                break;
+            }
+            case AttrType::mcpForClaudeCode:
+            {
+                mMcpForClaudeCode.entry.setToggleState(acsr.getAttr<AttrType::mcpForClaudeCode>(), juce::NotificationType::dontSendNotification);
+                break;
+            }
+            case AttrType::mcpForCodex:
+            {
+                mMcpForCodex.entry.setToggleState(acsr.getAttr<AttrType::mcpForCodex>(), juce::NotificationType::dontSendNotification);
                 break;
             }
             case AttrType::mcpForLlamaCpp:
@@ -464,6 +486,8 @@ void Application::Neuralyzer::SettingsContent::resized()
     setBounds(mMcpServer);
     setBounds(mMcpForClaudeApp);
     setBounds(mMcpForCopilotApp);
+    setBounds(mMcpForClaudeCode);
+    setBounds(mMcpForCodex);
     setBounds(mMcpForLlamaCpp);
     setBounds(mMcpDocumentationTools);
     setSize(bounds.getWidth(), bounds.getY() + 2);
