@@ -131,8 +131,8 @@ void Application::FileManager::openAudioFiles(std::vector<juce::File> const& fil
     {
         auto const options = juce::MessageBoxOptions()
                                  .withIconType(juce::AlertWindow::WarningIcon)
-                                 .withTitle(juce::translate("File(s) cannot be open!"))
-                                 .withMessage(juce::translate("The file(s) cannot be open by the application:\n FILEPATHS\nEnsure the file(s) exist(s) and you have read access.").replace("FILEPATHS", remainingFiles.joinIntoString("\n")))
+                                 .withTitle(juce::translate("File(s) cannot be opened!"))
+                                 .withMessage(juce::translate("The file(s) cannot be opened by the application:\n FILEPATHS\nEnsure the file(s) exist(s) and you have read access.").replace("FILEPATHS", remainingFiles.joinIntoString("\n")))
                                  .withButton(juce::translate("Ok"), 0);
         juce::AlertWindow::showAsync(options, nullptr);
     }
