@@ -3,20 +3,20 @@
 
 ANALYSE_FILE_BEGIN
 
-Document::InteractionBar::ModeButton::ModeButton(ScalableImage image, int command, std::vector<int> tools)
-: Icon(image)
-, modeCommand(command)
-, toolCommands(std::move(tools))
+Document::InteractionBar::CommandButton::CommandButton(std::optional<int> cmd, std::vector<std::vector<int>> commands)
+: Icon(getToolImage(cmd.value_or(CommandIDs::frameModeSelect)))
+, command(cmd)
+, menuCommands(std::move(commands))
 {
     setWantsKeyboardFocus(false);
     setClickingTogglesState(false);
     setPadding(5);
 }
 
-void Document::InteractionBar::ModeButton::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
+void Document::InteractionBar::CommandButton::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
 {
     Icon::paintButton(g, shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
-    if(toolCommands.empty())
+    if(menuCommands.empty())
     {
         return;
     }
@@ -73,54 +73,88 @@ void Document::InteractionBar::ToolItem::resized()
 
 Document::InteractionBar::InteractionBar(juce::ApplicationCommandManager& commandManager)
 : mApplicationCommandManager(commandManager)
-, mSelectButton(ScalableImage::fromSvg(AnlIconsData::ModeSelect_svg, AnlIconsData::ModeSelect_svgSize), CommandIDs::frameModeSelect, {})
-, mNavigateButton(ScalableImage::fromSvg(AnlIconsData::ToolMoveView_svg, AnlIconsData::ToolMoveView_svgSize), CommandIDs::frameModeNavigate, {CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint})
-, mEditButton(ScalableImage::fromSvg(AnlIconsData::Edit_svg, AnlIconsData::Edit_svgSize), CommandIDs::frameModeEdit, {CommandIDs::frameToolDraw, CommandIDs::frameToolResize, CommandIDs::frameToolInspect})
+, mCompactButton(std::nullopt, [&]()
+                 {
+                     std::vector<std::vector<int>> groups;
+                     for(auto const& [modeCommand, toolCommands] : getModes())
+                     {
+                         groups.push_back(toolCommands.empty() ? std::vector<int>{modeCommand} : toolCommands);
+                     }
+                     return groups;
+                 }())
 {
-    for(auto& button : {std::ref(mSelectButton), std::ref(mNavigateButton), std::ref(mEditButton)})
+    for(auto const& [modeCommand, toolCommands] : getModes())
     {
-        addAndMakeVisible(button);
-        button.get().onClick = [this, button]()
+        mModeButtons.push_back(std::make_unique<CommandButton>(modeCommand, toolCommands.empty() ? std::vector<std::vector<int>>{} : std::vector<std::vector<int>>{toolCommands}));
+        for(auto const toolCommand : toolCommands.empty() ? std::vector<int>{modeCommand} : toolCommands)
         {
-            if(button.get().getModifierKeys().isPopupMenu() && !button.get().toolCommands.empty())
+            mToolButtons.push_back(std::make_unique<CommandButton>(toolCommand, std::vector<std::vector<int>>{}));
+        }
+    }
+
+    auto const setupButton = [this](CommandButton& button)
+    {
+        addChildComponent(button);
+        button.onClick = [this, &button]()
+        {
+            if(button.command.has_value() && (!button.getModifierKeys().isPopupMenu() || button.menuCommands.empty()))
             {
-                juce::PopupMenu menu;
-                for(auto const toolCommand : button.get().toolCommands)
+                mApplicationCommandManager.invokeDirectly(button.command.value(), true);
+                return;
+            }
+            juce::PopupMenu menu;
+            for(auto const& group : button.menuCommands)
+            {
+                if(menu.getNumItems() > 0)
                 {
-                    auto const* commandInfo = mApplicationCommandManager.getCommandForID(toolCommand);
+                    menu.addSeparator();
+                }
+                for(auto const menuCommand : group)
+                {
+                    auto const* commandInfo = mApplicationCommandManager.getCommandForID(menuCommand);
                     auto const name = commandInfo != nullptr ? commandInfo->shortName : juce::String{};
-                    auto const tooltip = name + ": " + Utils::getCommandDescriptionWithKey(mApplicationCommandManager, toolCommand);
-                    auto const isActive = Utils::isCommandTicked(mApplicationCommandManager, toolCommand);
+                    auto const tooltip = name + ": " + Utils::getCommandDescriptionWithKey(mApplicationCommandManager, menuCommand);
+                    auto const isActive = button.activeCommand == menuCommand;
                     juce::PopupMenu::Item item(name);
-                    item.setID(toolCommand);
+                    item.setID(menuCommand);
                     item.setTicked(isActive);
-                    item.setCustomComponent(new ToolItem(getToolImage(toolCommand), isActive, tooltip, button.get().getWidth(), button.get().getHeight()));
+                    item.setCustomComponent(new ToolItem(getToolImage(menuCommand), isActive, tooltip, button.getWidth(), button.getHeight()));
                     menu.addItem(std::move(item));
                 }
-                juce::Component::SafePointer<InteractionBar> safePointer(this);
-                menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(button.get()), [=](int result)
+            }
+            juce::Component::SafePointer<InteractionBar> safePointer(this);
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(button), [=](int result)
+                               {
+                                   if(safePointer.getComponent() != nullptr && result != 0)
                                    {
-                                       if(safePointer.getComponent() != nullptr && result != 0)
-                                       {
-                                           safePointer->mApplicationCommandManager.invokeDirectly(result, true);
-                                       }
-                                   });
-            }
-            else
-            {
-                mApplicationCommandManager.invokeDirectly(button.get().modeCommand, true);
-            }
+                                       safePointer->mApplicationCommandManager.invokeDirectly(result, true);
+                                   }
+                               });
         };
+    };
+    for(auto const& button : mToolButtons)
+    {
+        setupButton(*button);
     }
+    for(auto const& button : mModeButtons)
+    {
+        setupButton(*button);
+    }
+    setupButton(mCompactButton);
 
     mApplicationCommandManager.addListener(this);
     applicationCommandListChanged();
-    setSize(getRequiredWidth(30), 30);
+    setSize(getRequiredWidth(Layout::modes, 30), 30);
 }
 
 Document::InteractionBar::~InteractionBar()
 {
     mApplicationCommandManager.removeListener(this);
+}
+
+std::vector<std::pair<int, std::vector<int>>> Document::InteractionBar::getModes()
+{
+    return {{CommandIDs::frameModeSelect, {}}, {CommandIDs::frameModeNavigate, {CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint}}, {CommandIDs::frameModeEdit, {CommandIDs::frameToolDraw, CommandIDs::frameToolResize, CommandIDs::frameToolInspect}}};
 }
 
 int Document::InteractionBar::getButtonWidth(int height)
@@ -129,20 +163,103 @@ int Document::InteractionBar::getButtonWidth(int height)
     return height + menuIndicatorWidth;
 }
 
-int Document::InteractionBar::getRequiredWidth(int height)
+int Document::InteractionBar::getRequiredWidth(Layout layout, int height)
 {
-    static auto constexpr numModes = 3;
-    return numModes * getButtonWidth(height) + (numModes - 1) * buttonSpace;
+    auto const modes = getModes();
+    auto const numModes = static_cast<int>(modes.size());
+    switch(layout)
+    {
+        case Layout::tools:
+        {
+            // The buttons of the tools don't have popup menus, and the modes are separated
+            auto const numButtons = std::accumulate(modes.cbegin(), modes.cend(), 0, [](int count, auto const& mode)
+                                                    {
+                                                        return count + std::max(static_cast<int>(mode.second.size()), 1);
+                                                    });
+            return numButtons * height + (numButtons - numModes) * buttonSpace + (numModes - 1) * separatorWidth;
+        }
+        case Layout::modes:
+            return numModes * getButtonWidth(height) + (numModes - 1) * buttonSpace;
+        case Layout::compact:
+            return getButtonWidth(height);
+    }
+    return 0;
 }
 
 void Document::InteractionBar::resized()
 {
+    // The largest layout that fits in the width is used
     auto bounds = getLocalBounds();
-    auto const buttonWidth = getButtonWidth(bounds.getHeight());
-    for(auto& button : {std::ref(mSelectButton), std::ref(mNavigateButton), std::ref(mEditButton)})
+    auto const height = bounds.getHeight();
+    auto const layout = [&]()
     {
-        button.get().setBounds(bounds.removeFromLeft(buttonWidth));
-        bounds.removeFromLeft(buttonSpace);
+        for(auto const candidate : {Layout::tools, Layout::modes})
+        {
+            if(bounds.getWidth() >= getRequiredWidth(candidate, height))
+            {
+                return candidate;
+            }
+        }
+        return Layout::compact;
+    }();
+
+    mSeparators.clear();
+    for(auto const& button : mToolButtons)
+    {
+        button->setVisible(layout == Layout::tools);
+    }
+    for(auto const& button : mModeButtons)
+    {
+        button->setVisible(layout == Layout::modes);
+    }
+    mCompactButton.setVisible(layout == Layout::compact);
+    switch(layout)
+    {
+        case Layout::tools:
+        {
+            auto buttonIt = mToolButtons.begin();
+            for(auto const& [modeCommand, toolCommands] : getModes())
+            {
+                if(buttonIt != mToolButtons.begin())
+                {
+                    mSeparators.push_back(bounds.getX() + buttonSpace);
+                    bounds.removeFromLeft(separatorWidth);
+                }
+                for(auto index = 0_z; index < std::max(toolCommands.size(), 1_z) && buttonIt != mToolButtons.end(); ++index, ++buttonIt)
+                {
+                    if(index > 0_z)
+                    {
+                        bounds.removeFromLeft(buttonSpace);
+                    }
+                    (*buttonIt)->setBounds(bounds.removeFromLeft(height));
+                }
+            }
+        }
+        break;
+        case Layout::modes:
+        {
+            auto const buttonWidth = getButtonWidth(height);
+            for(auto const& button : mModeButtons)
+            {
+                button->setBounds(bounds.removeFromLeft(buttonWidth));
+                bounds.removeFromLeft(buttonSpace);
+            }
+        }
+        break;
+        case Layout::compact:
+            mCompactButton.setBounds(bounds.removeFromLeft(getButtonWidth(height)));
+            break;
+    }
+    repaint();
+}
+
+void Document::InteractionBar::paint(juce::Graphics& g)
+{
+    // The separators between the modes of the tools layout are vertical lines shorter than the buttons
+    g.setColour(findColour(Icon::ColourIds::normalColourId).withMultipliedAlpha(0.5f));
+    for(auto const x : mSeparators)
+    {
+        g.fillRect(juce::Rectangle<int>(x, 0, 1, getHeight()).reduced(0, getHeight() / 5));
     }
 }
 
@@ -176,34 +293,67 @@ void Document::InteractionBar::applicationCommandInvoked([[maybe_unused]] juce::
 
 void Document::InteractionBar::applicationCommandListChanged()
 {
+    auto const isTicked = [this](int command)
+    {
+        return Utils::isCommandTicked(mApplicationCommandManager, command);
+    };
     auto const getShortName = [this](int command)
     {
         auto const* commandInfo = mApplicationCommandManager.getCommandForID(command);
         return commandInfo != nullptr ? commandInfo->shortName : juce::String{};
     };
-
-    for(auto& button : {std::ref(mSelectButton), std::ref(mNavigateButton), std::ref(mEditButton)})
+    auto const getTooltip = [&](int command)
     {
-        auto const isTicked = Utils::isCommandTicked(mApplicationCommandManager, button.get().modeCommand);
-        auto const description = Utils::getCommandDescriptionWithKey(mApplicationCommandManager, button.get().modeCommand);
-        button.get().setToggleState(isTicked, juce::NotificationType::dontSendNotification);
-        auto tooltip = getShortName(button.get().modeCommand) + ": " + description;
-        if(!button.get().toolCommands.empty())
+        return getShortName(command) + ": " + Utils::getCommandDescriptionWithKey(mApplicationCommandManager, command);
+    };
+    auto const setActiveCommand = [&](CommandButton& button, int command)
+    {
+        if(std::exchange(button.activeCommand, command) != command)
         {
-            // The button displays the icon of the active tool of the mode
-            auto const it = std::find_if(button.get().toolCommands.cbegin(), button.get().toolCommands.cend(), [this](int toolCommand)
-                                         {
-                                             return Utils::isCommandTicked(mApplicationCommandManager, toolCommand);
-                                         });
-            auto const toolCommand = it != button.get().toolCommands.cend() ? *it : button.get().toolCommands.front();
-            if(std::exchange(button.get().activeToolCommand, toolCommand) != toolCommand)
-            {
-                button.get().setImages(getToolImage(toolCommand));
-            }
-            tooltip << "\n"
-                    << juce::translate("TLNAME (right-click to select the tool)").replace("TLNAME", getShortName(toolCommand));
+            button.setImages(getToolImage(command));
         }
-        button.get().setTooltip(tooltip);
+    };
+
+    // The active tool of a mode is the last tool selected of the mode (the select mode has no tool)
+    auto modeButtonIt = mModeButtons.begin();
+    auto toolButtonIt = mToolButtons.begin();
+    for(auto const& [modeCommand, toolCommands] : getModes())
+    {
+        auto const isModeActive = isTicked(modeCommand);
+        auto const toolIt = std::find_if(toolCommands.cbegin(), toolCommands.cend(), isTicked);
+        auto const activeTool = toolCommands.empty() ? modeCommand : (toolIt != toolCommands.cend() ? *toolIt : toolCommands.front());
+
+        if(modeButtonIt != mModeButtons.end())
+        {
+            auto& button = **modeButtonIt++;
+            button.setToggleState(isModeActive, juce::NotificationType::dontSendNotification);
+            setActiveCommand(button, activeTool);
+            auto tooltip = getTooltip(modeCommand);
+            if(!toolCommands.empty())
+            {
+                tooltip << "\n"
+                        << juce::translate("TLNAME (right-click to select the tool)").replace("TLNAME", getShortName(activeTool));
+            }
+            button.setTooltip(tooltip);
+        }
+
+        for(auto const toolCommand : toolCommands.empty() ? std::vector<int>{modeCommand} : toolCommands)
+        {
+            if(toolButtonIt != mToolButtons.end())
+            {
+                auto& button = **toolButtonIt++;
+                button.setToggleState(isModeActive && toolCommand == activeTool, juce::NotificationType::dontSendNotification);
+                button.setTooltip(getTooltip(toolCommand));
+            }
+        }
+
+        if(isModeActive)
+        {
+            // The compact button displays the active tool of the active mode
+            mCompactButton.setToggleState(true, juce::NotificationType::dontSendNotification);
+            setActiveCommand(mCompactButton, activeTool);
+            mCompactButton.setTooltip(getTooltip(activeTool) + "\n" + juce::translate("Click to select another tool"));
+        }
     }
 }
 
@@ -238,32 +388,49 @@ public:
                 {
                     expect(commandManager.invokeDirectly(commandId, false));
                 }
-                Document::InteractionBar bar(commandManager);
+                using Layout = Document::InteractionBar::Layout;
                 auto const height = 30;
-                bar.setSize(Document::InteractionBar::getRequiredWidth(height), height);
-                auto const buttons = getButtons(bar);
-                auto const modes = std::vector<int>{CommandIDs::frameModeSelect, CommandIDs::frameModeNavigate, CommandIDs::frameModeEdit};
-                expectEquals(static_cast<int>(buttons.size()), static_cast<int>(modes.size()));
-                auto lastRight = 0;
-                for(auto index = 0_z; index < buttons.size() && index < modes.size(); ++index)
+                auto const expectedTool = expectedMode == CommandIDs::frameModeNavigate ? expectedNavigationTool : (expectedMode == CommandIDs::frameModeEdit ? expectedEditionTool : CommandIDs::frameModeSelect);
+                Document::InteractionBar bar(commandManager);
+                for(auto const layout : {Layout::tools, Layout::modes, Layout::compact})
                 {
-                    auto const& button = *buttons[index];
-                    expect(button.isVisible());
-                    expect(button.getToggleState() == (modes[index] == expectedMode), "Toggle state of mode " + juce::String(modes[index]));
-                    // The buttons are ordered from left to right and fit in the toolbar
-                    expect(button.getX() >= lastRight);
-                    expect(button.getRight() <= bar.getWidth());
-                    expectEquals(button.getHeight(), height);
-                    expect(button.getWidth() > height);
-                    lastRight = button.getRight();
+                    auto const layoutName = juce::String(std::string(magic_enum::enum_name(layout)));
+                    bar.setSize(Document::InteractionBar::getRequiredWidth(layout, height), height);
+                    auto const buttons = getVisibleButtons(bar);
+                    auto const expectedCommands = layout == Layout::tools ? std::vector<int>{CommandIDs::frameModeSelect, CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint, CommandIDs::frameToolDraw, CommandIDs::frameToolResize, CommandIDs::frameToolInspect} : (layout == Layout::modes ? std::vector<int>{CommandIDs::frameModeSelect, CommandIDs::frameModeNavigate, CommandIDs::frameModeEdit} : std::vector<int>{expectedTool});
+                    expectEquals(static_cast<int>(buttons.size()), static_cast<int>(expectedCommands.size()), layoutName);
+                    auto lastRight = 0;
+                    for(auto index = 0_z; index < buttons.size() && index < expectedCommands.size(); ++index)
+                    {
+                        auto const& button = *buttons[index];
+                        // The tools layout highlights the active tool of the active mode, the modes layout the active mode
+                        auto const isActive = layout == Layout::compact || expectedCommands[index] == (layout == Layout::tools ? expectedTool : expectedMode);
+                        expect(button.getToggleState() == isActive, layoutName + ": toggle state of command " + juce::String(expectedCommands[index]));
+                        // The buttons are ordered from left to right and fit in the toolbar
+                        expect(button.getX() >= lastRight);
+                        expect(button.getRight() <= bar.getWidth());
+                        expectEquals(button.getHeight(), height);
+                        lastRight = button.getRight();
+                    }
+                    if(layout == Layout::modes && buttons.size() == 3_z)
+                    {
+                        // The tooltips of the modes with tools display the name of the active tool
+                        expect(buttons[1_z]->getTooltip().contains(juce::String(expectedNavigationTool)));
+                        expect(buttons[2_z]->getTooltip().contains(juce::String(expectedEditionTool)));
+                    }
+                    if(layout == Layout::compact && buttons.size() == 1_z)
+                    {
+                        // The tooltip of the compact button displays the name of the active tool
+                        expect(buttons[0_z]->getTooltip().startsWith(juce::String(expectedTool) + ":"));
+                    }
+                    expect(TestSnapshot::save(bar, "InteractionBar " + name + " " + layoutName).wasOk());
                 }
-                if(buttons.size() == modes.size())
-                {
-                    // The tooltips of the modes with tools display the name of the active tool
-                    expect(buttons[1_z]->getTooltip().contains(juce::String(expectedNavigationTool)));
-                    expect(buttons[2_z]->getTooltip().contains(juce::String(expectedEditionTool)));
-                }
-                expect(TestSnapshot::save(bar, "InteractionBar " + name).wasOk());
+
+                // The largest layout that fits in the width is used
+                bar.setSize(Document::InteractionBar::getRequiredWidth(Layout::tools, height) - 1, height);
+                expectEquals(static_cast<int>(getVisibleButtons(bar).size()), 3);
+                bar.setSize(Document::InteractionBar::getRequiredWidth(Layout::modes, height) - 1, height);
+                expectEquals(static_cast<int>(getVisibleButtons(bar).size()), 1);
             };
 
             checkState("Select", {}, CommandIDs::frameModeSelect, CommandIDs::frameToolMoveView, CommandIDs::frameToolDraw);
@@ -368,12 +535,12 @@ private:
         int mEditionTool{ApplicationCommandIDs::frameToolDraw};
     };
 
-    static std::vector<juce::Button*> getButtons(juce::Component& component)
+    static std::vector<juce::Button*> getVisibleButtons(juce::Component& component)
     {
         std::vector<juce::Button*> buttons;
         for(auto* child : component.getChildren())
         {
-            if(auto* button = dynamic_cast<juce::Button*>(child))
+            if(auto* button = dynamic_cast<juce::Button*>(child); button != nullptr && button->isVisible())
             {
                 buttons.push_back(button);
             }
