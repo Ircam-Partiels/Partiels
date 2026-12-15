@@ -621,11 +621,11 @@ void AudioFileLayoutTable::updateLayout()
     mAlertLabel.setVisible(hasInvalidReader || hasInvalidSampleRate);
     if(hasInvalidReader && hasInvalidSampleRate)
     {
-        mAlertLabel.setText(juce::translate("One or more audio file cannot be allocated and the sample rates of the audio files are not consistent."), juce::NotificationType::dontSendNotification);
+        mAlertLabel.setText(juce::translate("One or more audio files cannot be allocated and the sample rates of the audio files are not consistent."), juce::NotificationType::dontSendNotification);
     }
     else if(hasInvalidReader)
     {
-        mAlertLabel.setText(juce::translate("One or more audio file cannot be allocated."), juce::NotificationType::dontSendNotification);
+        mAlertLabel.setText(juce::translate("One or more audio files cannot be allocated."), juce::NotificationType::dontSendNotification);
     }
     else if(hasInvalidSampleRate)
     {
