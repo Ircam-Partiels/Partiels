@@ -125,7 +125,8 @@ void Document::Header::resized()
     static auto constexpr textButtonWidth = 40;
     static auto constexpr textButtonHeight = 16;
     static auto constexpr textButtonSpace = 6;
-    auto const interactionBarWidth = InteractionBar::getRequiredWidth(buttonHeight);
+    // The interaction bar is reserved with its compact layout and enlarged at the end if the width is large enough
+    auto interactionBarWidth = InteractionBar::getRequiredWidth(InteractionBar::Layout::compact, buttonHeight);
     auto const rightButtonColumnWidth = 24 + getLookAndFeel().getDefaultScrollbarWidth();
 
     // The components are displayed by order of priority if the width is not large enough (with a minimum space between them)
@@ -150,6 +151,23 @@ void Document::Header::resized()
     auto const hasTextButtonColumn = remainingWidth >= textButtonColumnWidth + minimumSpace;
     mOscButton.setVisible(hasTextButtonColumn);
     mChannelsPlaybackButton.setVisible(hasTextButtonColumn);
+    if(hasTextButtonColumn)
+    {
+        remainingWidth -= textButtonColumnWidth + minimumSpace;
+    }
+    if(mInteractionBar.isVisible())
+    {
+        for(auto const layout : {InteractionBar::Layout::tools, InteractionBar::Layout::modes})
+        {
+            auto const layoutWidth = InteractionBar::getRequiredWidth(layout, buttonHeight);
+            if(remainingWidth >= layoutWidth - interactionBarWidth)
+            {
+                remainingWidth -= layoutWidth - interactionBarWidth;
+                interactionBarWidth = layoutWidth;
+                break;
+            }
+        }
+    }
 
     auto bounds = getLocalBounds();
 
