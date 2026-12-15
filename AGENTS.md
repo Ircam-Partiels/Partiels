@@ -38,6 +38,7 @@ All commands below use `build-agent` as the build directory. Do not reuse or del
 - Write enumerators with leading commas and wrap the enum in `// clang-format off` / `// clang-format on`, which clang-format cannot produce (see `AgentBackend` in [AnlApplicationNeuralyzerModel.h](Source/Application/AnlApplicationNeuralyzerModel.h)).
 - Document public declarations with Doxygen comments (`//! @brief`, `//! @param`, `//! @return`).
 - Match the style of the surrounding code rather than introducing new idioms.
+- Do not include the headers that are already available: the module headers (e.g. [AnlMisc.h](Source/Misc/AnlMisc.h)) bring `JuceHeader.h`, the standard headers of JUCE and of [MiscBasics.h](Dependencies/Misc/Source/MiscBasics.h), nlohmann::json and magic_enum. Only include what they don't provide, such as `<regex>` or a system header (`<sys/stat.h>`).
 - Avoid global variables (including static variables shared at namespace or class scope) as much as possible: pass the state through the models (accessors and their attributes) or the directors instead (e.g. an application setting that affects the tracks is propagated by `Document::Director` to a non-saved attribute of the tracks).
 - Code must compile without warnings. Strict warning flags are enabled for `Partiels` and `partiels-vamp-plugins` (`juce::juce_recommended_warning_flags`, plus [XcodeSetupWarnings.cmake](BinaryData/Resource/XcodeSetupWarnings.cmake) with Xcode); do not silence warnings with pragmas or flags.
 
