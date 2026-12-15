@@ -23,7 +23,7 @@ private:
     PropertyLabel mFileFormat{juce::translate("Format"), juce::translate("The format of the audio file")};
     PropertyLabel mSampleRate{juce::translate("Sample Rate"), juce::translate("The sample rate of the audio file")};
 
-    PropertyLabel mBitPerSample{juce::translate("Bits"), juce::translate("The number of bits per samples of the audio file")};
+    PropertyLabel mBitPerSample{juce::translate("Bits"), juce::translate("The number of bits per sample of the audio file")};
     PropertyLabel mLengthInSamples{juce::translate("Length"), juce::translate("The length of the audio file in samples")};
     PropertyLabel mDurationInSeconds{juce::translate("Duration"), juce::translate("The duration of the audio file in seconds")};
     PropertyLabel mNumChannels{juce::translate("Channels"), juce::translate("The number of channels of the audio file")};
