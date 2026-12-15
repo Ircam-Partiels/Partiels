@@ -132,7 +132,7 @@ PluginList::SearchPath::SearchPath(Accessor& accessor)
                                       });
         };
         addModeItem(juce::translate("Keep the default system mechanism"), QuarantineMode::system);
-        addModeItem(juce::translate("Attemp to open quarantined libraries"), QuarantineMode::force);
+        addModeItem(juce::translate("Attempt to open quarantined libraries"), QuarantineMode::force);
         addModeItem(juce::translate("Ignore quarantined libraries"), QuarantineMode::ignore);
         menu.addSubMenu(juce::translate("Quarantine management"), quarantineSubmenu);
 #endif
