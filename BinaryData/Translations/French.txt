@@ -224,6 +224,7 @@ countries: fr be
 "Inspect Tool" = "Outil d'inspection"
 "Click on a marker or a point to edit its time, its duration and its label or its value" = "Cliquer sur un marqueur ou un point pour modifier son temps, sa durée et son étiquette ou sa valeur"
 "TLNAME (right-click to select the tool)" = "TLNAME (clic droit pour sélectionner l'outil)"
+"Click to select another tool" = "Cliquer pour sélectionner un autre outil"
 "Toggle Playback" = "Lancer/Arrêter la lecture"
 "Starts the audio playback, or stops or pauses it according to the playback toggle behaviour of the global settings" = "Démarre la lecture audio, ou l'arrête ou la met en pause selon le comportement de la bascule de lecture des paramètres globaux"
 "Start Playback" = "Démarrer la lecture"

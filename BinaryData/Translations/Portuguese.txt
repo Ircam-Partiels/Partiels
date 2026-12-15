@@ -224,6 +224,7 @@ countries: pt br
 "Inspect Tool" = "Ferramenta de Inspeção"
 "Click on a marker or a point to edit its time, its duration and its label or its value" = "Clique em um marcador ou em um ponto para editar seu tempo, sua duração e seu rótulo ou seu valor"
 "TLNAME (right-click to select the tool)" = "TLNAME (clique com o botão direito para selecionar a ferramenta)"
+"Click to select another tool" = "Clique para selecionar outra ferramenta"
 "Toggle Playback" = "Alternar Reprodução"
 "Starts the audio playback, or stops or pauses it according to the playback toggle behaviour of the global settings" = "Inicia a reprodução de áudio, ou a para ou pausa de acordo com o comportamento de alternância da reprodução das configurações globais"
 "Start Playback" = "Iniciar Reprodução"
