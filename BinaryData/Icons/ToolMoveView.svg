@@ -1,5 +1,4 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-  <path style="fill:none;stroke:#000000;stroke-width:3.78;stroke-linecap:round;stroke-linejoin:round" d="M 24,4 V 44 M 4,24 H 44" />
-  <path style="fill:none;stroke:#000000;stroke-width:3.78;stroke-linecap:round;stroke-linejoin:round" d="M 18,10 24,4 30,10 M 18,38 24,44 30,38 M 10,18 4,24 10,30 M 38,18 44,24 38,30" />
+  <path style="fill:none;stroke:#000000;stroke-width:3.78;stroke-linecap:round;stroke-linejoin:round" d="M 23.5,3.5 V 43.5 M 3.5,23.5 H 43.5 M 17.5,9.5 23.5,3.5 29.5,9.5 M 17.5,37.5 23.5,43.5 29.5,37.5 M 9.5,17.5 3.5,23.5 9.5,29.5 M 37.5,17.5 43.5,23.5 37.5,29.5" />
 </svg>
