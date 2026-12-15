@@ -55,7 +55,7 @@ juce::Result Group::Exporter::toImage(Accessor const& accessor, Zoom::Accessor c
 
     if(width <= 0 || height <= 0)
     {
-        return juce::Result::fail(juce::translate("The group ANLNAME can not be exported as image because image size is not valid.").replace("ANLNAME", name));
+        return juce::Result::fail(juce::translate("The group ANLNAME cannot be exported as image because image size is not valid.").replace("ANLNAME", name));
     }
     juce::TemporaryFile temp(file);
 
@@ -72,7 +72,7 @@ juce::Result Group::Exporter::toImage(Accessor const& accessor, Zoom::Accessor c
     }
     else
     {
-        return juce::Result::fail(juce::translate("The group ANLNAME can not be exported as image because the format of the file FLNAME is not supported.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
+        return juce::Result::fail(juce::translate("The group ANLNAME cannot be exported as image because the format of the file FLNAME is not supported.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
     }
 
     if(shouldAbort)
@@ -97,17 +97,17 @@ juce::Result Group::Exporter::toImage(Accessor const& accessor, Zoom::Accessor c
         juce::FileOutputStream stream(temp.getFile());
         if(!stream.openedOk())
         {
-            return juce::Result::fail(juce::translate("The group ANLNAME can not be exported as image because the output stream of the file FLNAME cannot be opened.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
+            return juce::Result::fail(juce::translate("The group ANLNAME cannot be exported as image because the output stream of the file FLNAME cannot be opened.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
         }
 
         if(!imageFormat->writeImageToStream(image, stream))
         {
-            return juce::Result::fail(juce::translate("The group ANLNAME can not be exported as image because the output stream of the file FLNAME cannot be written.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
+            return juce::Result::fail(juce::translate("The group ANLNAME cannot be exported as image because the output stream of the file FLNAME cannot be written.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
         }
     }
     else
     {
-        return juce::Result::fail(juce::translate("The group ANLNAME can not be exported as image because the image cannot be created.").replace("ANLNAME", name));
+        return juce::Result::fail(juce::translate("The group ANLNAME cannot be exported as image because the image cannot be created.").replace("ANLNAME", name));
     }
 
     if(shouldAbort)
@@ -117,7 +117,7 @@ juce::Result Group::Exporter::toImage(Accessor const& accessor, Zoom::Accessor c
 
     if(!temp.overwriteTargetFileWithTemporary())
     {
-        return juce::Result::fail(juce::translate("The group ANLNAME can not be written to the file FLNAME. Ensure you have the right access to this file.").replace("ANLNAME", accessor.getAttr<AttrType::name>()).replace("FLNAME", file.getFullPathName()));
+        return juce::Result::fail(juce::translate("The group ANLNAME cannot be written to the file FLNAME. Ensure you have the right access to this file.").replace("ANLNAME", accessor.getAttr<AttrType::name>()).replace("FLNAME", file.getFullPathName()));
     }
     return juce::Result::ok();
 }
