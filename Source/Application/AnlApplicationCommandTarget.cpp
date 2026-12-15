@@ -530,7 +530,7 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         }
         case CommandIDs::frameModeEdit:
         {
-            result.setInfo(juce::translate("Edit Mode"), juce::translate("Uses the mouse to edit the markers and the points with the edition tool"), "Edit", 0);
+            result.setInfo(juce::translate("Edit Mode"), juce::translate("Uses the mouse to edit the markers and the points with the editing tool"), "Edit", 0);
             result.defaultKeypresses.add(juce::KeyPress('3', juce::ModifierKeys::noModifiers, 0));
             result.setTicked(interactionMode == Document::InteractionMode::edit);
             result.setActive(true);
@@ -1121,7 +1121,7 @@ bool Application::CommandTarget::perform(juce::ApplicationCommandTarget::Invocat
                 auto const options = juce::MessageBoxOptions()
                                          .withIconType(juce::AlertWindow::QuestionIcon)
                                          .withTitle(juce::translate("Remove Group(s) and Track(s)?"))
-                                         .withMessage(juce::translate("Are you sure you want to remove the group(s) \"GROUPNAMES\" and the from the project and the track(s) \"TRACKNAMES\"?").replace("GROUPNAMES", groupNames.joinIntoString(", ")).replace("TRACKNAMES", trackNames.joinIntoString(", ")))
+                                         .withMessage(juce::translate("Are you sure you want to remove the group(s) \"GROUPNAMES\" and the track(s) \"TRACKNAMES\" from the project?").replace("GROUPNAMES", groupNames.joinIntoString(", ")).replace("TRACKNAMES", trackNames.joinIntoString(", ")))
                                          .withButton(juce::translate("Remove"), 1)
                                          .withButton(juce::translate("Cancel"), 0);
                 juce::AlertWindow::showAsync(options, [=, &documentDir](int windowResult)
