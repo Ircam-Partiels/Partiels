@@ -80,7 +80,7 @@ juce::Result Track::Exporter::toProcessorPreset(Accessor const& accessor, juce::
 
     if(!xml->writeTo(file))
     {
-        return juce::Result::fail(juce::translate("The track ANLNAME can not be exported as a processor preset because the file FLNAME cannot be written.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
+        return juce::Result::fail(juce::translate("The track ANLNAME cannot be exported as a processor preset because the file FLNAME cannot be written.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
     }
     return juce::Result::ok();
 }
@@ -120,7 +120,7 @@ juce::Result Track::Exporter::toGraphicPreset(Accessor const& accessor, juce::Fi
 
     if(!xml->writeTo(file))
     {
-        return juce::Result::fail(juce::translate("The track ANLNAME can not be exported as a graphic preset because the file FLNAME cannot be written.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
+        return juce::Result::fail(juce::translate("The track ANLNAME cannot be exported as a graphic preset because the file FLNAME cannot be written.").replace("ANLNAME", name).replace("FLNAME", file.getFullPathName()));
     }
     return juce::Result::ok();
 }
