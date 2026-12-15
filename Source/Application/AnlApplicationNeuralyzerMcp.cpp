@@ -1,5 +1,6 @@
 #include "AnlApplicationNeuralyzerMcp.h"
 #include "AnlApplicationInstance.h"
+#include "AnlApplicationNeuralyzerMcpConfig.h"
 #include <AnlNeuralyzerData.h>
 #include <AnlResourceData.h>
 
@@ -102,6 +103,19 @@ Application::Neuralyzer::Mcp::Server::Server(Accessor& accessor, Dispatcher& dis
 {
     mListener.onAttrChanged = [this]([[maybe_unused]] Accessor const& acsr, AttrType attr)
     {
+        // The configuration file of a client may not be valid or writable
+        auto const showError = [](juce::Result const& result)
+        {
+            if(result.failed())
+            {
+                auto const options = juce::MessageBoxOptions()
+                                         .withIconType(juce::AlertWindow::WarningIcon)
+                                         .withTitle(juce::translate("Failed to update the MCP configuration of the client"))
+                                         .withMessage(result.getErrorMessage())
+                                         .withButton(juce::translate("Ok"), 0);
+                juce::AlertWindow::showAsync(options, nullptr);
+            }
+        };
         switch(attr)
         {
             case AttrType::modelInfo:
@@ -119,12 +133,22 @@ Application::Neuralyzer::Mcp::Server::Server(Accessor& accessor, Dispatcher& dis
             }
             case AttrType::mcpForCopilotApp:
             {
-                setCopilotApplicationEnabled(acsr.getAttr<AttrType::mcpForCopilotApp>());
+                showError(setCopilotApplicationEnabled(acsr.getAttr<AttrType::mcpForCopilotApp>()));
+                break;
+            }
+            case AttrType::mcpForClaudeCode:
+            {
+                showError(setClaudeCodeEnabled(acsr.getAttr<AttrType::mcpForClaudeCode>()));
+                break;
+            }
+            case AttrType::mcpForCodex:
+            {
+                showError(setCodexEnabled(acsr.getAttr<AttrType::mcpForCodex>()));
                 break;
             }
             case AttrType::mcpForLlamaCpp:
             {
-                setLlamaCppEnabled(acsr.getAttr<AttrType::mcpForLlamaCpp>());
+                showError(setLlamaCppEnabled(acsr.getAttr<AttrType::mcpForLlamaCpp>()));
                 break;
             }
             case AttrType::mcpDocumentationTools:
@@ -135,21 +159,22 @@ Application::Neuralyzer::Mcp::Server::Server(Accessor& accessor, Dispatcher& dis
         }
     };
     mAccessor.addListener(mListener, NotificationType::synchronous);
-    // Partiels is now installed in Claude as an extension (see openClaudeExtension())
-    removeLegacyClaudeApplicationConfig();
+
+    // Partiels is now installed in Claude as an extension (see openClaudeExtension()): the entry of Partiels written
+    // directly in the configuration file of Claude by the previous versions is removed
+#ifdef JUCE_MAC
+    auto const claudeDirectory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support").getChildFile("Claude");
+#else
+    auto const claudeDirectory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Claude");
+#endif
+    [[maybe_unused]] auto const result = Config::setEntry(claudeDirectory.getChildFile("claude_desktop_config.json"), "mcpServers", nullptr);
 }
 
 Application::Neuralyzer::Mcp::Server::~Server()
 {
     mAccessor.removeListener(mListener);
-    if(mAccessor.getAttr<AttrType::mcpForCopilotApp>())
-    {
-        setCopilotApplicationEnabled(false);
-    }
-    if(mAccessor.getAttr<AttrType::mcpForLlamaCpp>())
-    {
-        setLlamaCppEnabled(false);
-    }
+    // The entries of the clients are kept so that the clients can get the list of the tools and launch Partiels (on
+    // macOS) when it is not running
     stop();
     mConnections.clear();
 }
@@ -192,57 +217,6 @@ juce::InterprocessConnection* Application::Neuralyzer::Mcp::Server::createConnec
 juce::String Application::Neuralyzer::Mcp::Server::getPartielsExecutablePath()
 {
     return juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile).getFullPathName();
-}
-
-bool Application::Neuralyzer::Mcp::Server::updateClientConfigFile(juce::File const& file, std::string const& section, nlohmann::json const& entry)
-{
-    static auto constexpr serverName = "Partiels";
-    try
-    {
-        auto json = file.existsAsFile() ? nlohmann::json::parse(file.loadFileAsString().toStdString()) : nlohmann::json::object();
-        if(entry.is_null() && json.contains(section))
-        {
-            json[section].erase(serverName);
-        }
-        else if(!entry.is_null())
-        {
-            json[section][serverName] = entry;
-        }
-        return file.getParentDirectory().createDirectory().wasOk() && file.replaceWithText(juce::String(json.dump(2)), false, false, nullptr);
-    }
-    catch(...)
-    {
-        return false;
-    }
-}
-
-bool Application::Neuralyzer::Mcp::Server::removeLegacyClaudeApplicationConfig()
-{
-    // The previous versions registered Partiels directly in the configuration file of Claude,
-    // the file is only modified if it still contains the entry of Partiels
-#ifdef JUCE_MAC
-    auto const directory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support").getChildFile("Claude");
-#else
-    auto const directory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Claude");
-#endif
-    auto const file = directory.getChildFile("claude_desktop_config.json");
-    if(!file.existsAsFile())
-    {
-        return true;
-    }
-    try
-    {
-        auto const json = nlohmann::json::parse(file.loadFileAsString().toStdString());
-        if(!json.contains("mcpServers") || !json.at("mcpServers").contains("Partiels"))
-        {
-            return true;
-        }
-    }
-    catch(...)
-    {
-        return false;
-    }
-    return updateClientConfigFile(file, "mcpServers", nlohmann::json{});
 }
 
 juce::Result Application::Neuralyzer::Mcp::Server::createClaudeExtension(juce::File const& file)
@@ -333,7 +307,7 @@ juce::Result Application::Neuralyzer::Mcp::Server::openClaudeExtension()
     return juce::Result::ok();
 }
 
-bool Application::Neuralyzer::Mcp::Server::setCopilotApplicationEnabled(bool enabled)
+juce::Result Application::Neuralyzer::Mcp::Server::setCopilotApplicationEnabled(bool enabled)
 {
 #ifdef JUCE_MAC
     auto const directory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
@@ -347,7 +321,24 @@ bool Application::Neuralyzer::Mcp::Server::setCopilotApplicationEnabled(bool ena
 #endif
     auto const file = directory.getChildFile("mcp.json");
     auto const entry = enabled ? nlohmann::json{{"type", "stdio"}, {"command", getPartielsExecutablePath().toStdString()}, {"args", nlohmann::json::array({Neuralyzer::Mcp::Host::defaultArg})}} : nlohmann::json{};
-    return updateClientConfigFile(file, "servers", entry);
+    return Config::setEntry(file, "servers", entry);
+}
+
+juce::Result Application::Neuralyzer::Mcp::Server::setClaudeCodeEnabled(bool enabled)
+{
+    // The entry of claude mcp add --scope user Partiels -- <executable> --mcp-host
+    auto const file = juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".claude.json");
+    auto const entry = enabled ? nlohmann::json{{"type", "stdio"}, {"command", getPartielsExecutablePath().toStdString()}, {"args", nlohmann::json::array({Neuralyzer::Mcp::Host::defaultArg})}, {"env", nlohmann::json::object()}} : nlohmann::json{};
+    return Config::setEntry(file, "mcpServers", entry);
+}
+
+juce::Result Application::Neuralyzer::Mcp::Server::setCodexEnabled(bool enabled)
+{
+    // Codex stops the start of a server after 10 seconds and a call of a tool after 60 seconds by default, which the
+    // first launch of the executable and the launch of Partiels by the host followed by an analysis can exceed
+    auto const file = juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".codex").getChildFile("config.toml");
+    auto const entry = enabled ? nlohmann::json{{"command", getPartielsExecutablePath().toStdString()}, {"args", nlohmann::json::array({Neuralyzer::Mcp::Host::defaultArg})}, {"startup_timeout_sec", 30}, {"tool_timeout_sec", 300}} : nlohmann::json{};
+    return Config::setEntry(file, "mcp_servers", entry);
 }
 
 juce::File Application::Neuralyzer::Mcp::Server::getLlamaCppConfigFile()
@@ -357,10 +348,10 @@ juce::File Application::Neuralyzer::Mcp::Server::getLlamaCppConfigFile()
     return resolveDirectory(root).getChildFile("llama_mcp_config.json");
 }
 
-bool Application::Neuralyzer::Mcp::Server::setLlamaCppEnabled(bool enabled)
+juce::Result Application::Neuralyzer::Mcp::Server::setLlamaCppEnabled(bool enabled)
 {
     auto const entry = enabled ? nlohmann::json{{"command", getPartielsExecutablePath().toStdString()}, {"args", nlohmann::json::array({Neuralyzer::Mcp::Host::defaultArg})}, {"timeout_ms", 300000}} : nlohmann::json{};
-    return updateClientConfigFile(getLlamaCppConfigFile(), "mcpServers", entry);
+    return Config::setEntry(getLlamaCppConfigFile(), "mcpServers", entry);
 }
 
 nlohmann::json Application::Neuralyzer::Mcp::Host::createOfflineResponses()
