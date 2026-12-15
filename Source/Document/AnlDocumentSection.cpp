@@ -103,7 +103,7 @@ Document::Section::Section(Director& director, juce::ApplicationCommandManager& 
     mExpandLayoutButton.setClickingTogglesState(false);
     mExpandLayoutButton.setPadding(3);
     mExpandLayoutButton.setToggleable(true);
-    mExpandLayoutButton.setTooltip(juce::translate("Shrink of expand the tracks of all the groups"));
+    mExpandLayoutButton.setTooltip(juce::translate("Shrink or expand the tracks of all the groups"));
     mExpandLayoutButton.onClick = [this]()
     {
         auto groupAcsrs = mAccessor.getAcsrs<AcsrType::groups>();
