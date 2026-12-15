@@ -151,7 +151,7 @@ void Application::Neuralyzer::Rag::downloadModelsIfNecessary()
         {
             return;
         }
-        Instance::get().getNeuralyzerAgent().reloadRagModels();
+        Instance::get().getNeuralyzerAgent().updateRagModels();
 
         auto const options = juce::MessageBoxOptions()
                                  .withIconType(juce::AlertWindow::AlertIconType::InfoIcon)
