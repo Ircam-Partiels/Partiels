@@ -533,7 +533,7 @@ void Group::PropertyGraphicalsSection::setUnit(juce::String const& unit)
                                              }
                                          }
                                          updateUnit();
-                                         mDirector.endAction(true, ActionState::newTransaction, juce::translate("Change unit of the values name"));
+                                         mDirector.endAction(true, ActionState::newTransaction, juce::translate("Change the unit of the values"));
                                      });
     }
     else
@@ -548,7 +548,7 @@ void Group::PropertyGraphicalsSection::setUnit(juce::String const& unit)
             trackAcsr.get().setAttr<Track::AttrType::graphicsSettings>(settings, NotificationType::synchronous);
         }
         updateUnit();
-        mDirector.endAction(true, ActionState::newTransaction, juce::translate("Change unit of the values name"));
+        mDirector.endAction(true, ActionState::newTransaction, juce::translate("Change the unit of the values"));
     }
 }
 
@@ -645,7 +645,7 @@ void Group::PropertyGraphicalsSection::showChannelLayout()
                        {
                            if(menuResult == 0 && std::exchange(mChannelLayoutActionStarted, false))
                            {
-                               mDirector.endAction(true, ActionState::newTransaction, juce::translate("Change The visibility of the channels of the group"));
+                               mDirector.endAction(true, ActionState::newTransaction, juce::translate("Change the visibility of the channels of the group"));
                            }
                        });
 }
