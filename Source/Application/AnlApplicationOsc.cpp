@@ -245,11 +245,11 @@ void Application::Osc::Sender::sendTrack(Track::Accessor const& trackAcsr, doubl
 Application::Osc::SettingsContent::SettingsContent(Sender& sender)
 : mSender(sender)
 , mAccessor(sender.getAccessor())
-, mPropertyName(juce::translate("Name"), juce::translate("The name of the remote host to which messages will be send."), [this](auto const& name)
+, mPropertyName(juce::translate("Name"), juce::translate("The name of the remote host to which messages will be sent."), [this](auto const& name)
                 {
                     mAccessor.setAttr<AttrType::name>(name, NotificationType::synchronous);
                 })
-, mPropertyPort(juce::translate("Port"), juce::translate("The port of the remote host to which messages will be send."), "", {0.0, static_cast<double>(std::numeric_limits<int>::max())}, 1.0, [this](auto const& port)
+, mPropertyPort(juce::translate("Port"), juce::translate("The port of the remote host to which messages will be sent."), "", {0.0, static_cast<double>(std::numeric_limits<int>::max())}, 1.0, [this](auto const& port)
                 {
                     mAccessor.setAttr<AttrType::port>(static_cast<int>(port), NotificationType::synchronous);
                 })
