@@ -385,7 +385,7 @@ On the graphical plot, markers are represented by vertical lines on the timeline
 
 Interactions on a group's graphical plot modify the results of the group's reference track. The reference track can be accessed via the group's properties window or via the popup menu displayed by right-clicking on the graphical plot.
 
-Editing actions with the mouse require the edit mode, selected with the edit button (**I3**) of the interaction toolbar in the header of the main interface ([Overview](#2-overview) **I**), or with the keyboard shortcut of one of its tools (see [Plot](#823-plot)). The edit mode offers three tools, selected by right-clicking on the edit button, via the submenu `Frame → Interaction Mode` of the main menu or with their keyboard shortcuts, which also select the edit mode (the edit button displays the icon of the active tool):
+Editing actions with the mouse require the edit mode, selected with the interaction toolbar in the header of the main interface ([Overview](#2-overview) **I**), or with the keyboard shortcut of one of its tools (see [Plot](#823-plot)). The edit mode offers three tools, selected with the interaction toolbar, via the submenu `Frame → Interaction Mode` of the main menu or with their keyboard shortcuts, which also select the edit mode:
 
 - **Draw** (`5`): Click on a marker track to create a new marker at the corresponding time, or click and drag on a point track to create new points at the corresponding times and values. Click on an existing marker and drag it to move it to the desired time.
 - **Resize** (`6`): Click on the region of a marker or a point and drag it to change its duration. Elsewhere, the mouse selects a time range as in the select mode.
@@ -400,7 +400,6 @@ Other editing actions can be performed at any time:
 - Use the keyboard shortcut `⌘ Cmd + D` (Mac) or `Ctrl + D` (Linux/Windows) to duplicate markers or points in the selected time range and on selected tracks and channels at the end of the selected time range.
 - Use the keyboard shortcut `i` to insert markers or points at the playhead position (if the playback is running) or at the start and end of the selected time range (if the playback is not running). 
 - Use the keyboard shortcut `b` to insert a point with no value (to break the continuity of the segments) at the playhead position (if the playback is running) or at the start of the selected time range (if the playback is not running). 
-- Double-click on a marker to display the results table, focusing on the selected element (except with the inspect tool of the edit mode).
 
 > 💡 **Tip**: You can edit the selected tracks and groups via the main menu `Frame → Export Frame(s) to [Directory]` or `Frame → Export Frame(s) To...` to choose a custom destination, or by right-clicking on the group or track plots to display the popup menu.
 
@@ -631,7 +630,13 @@ For matrix tracks whose bins correspond to frequencies (e.g. a spectrogram), the
 
 #### 8.2.3 Plot
 
-The interactions of the mouse on the group and track plots depend on the interaction mode. The select, navigate and edit modes are displayed as mutually exclusive buttons in the interaction toolbar of the header of the main interface ([Overview](#2-overview) **I**). The buttons of the navigate and edit modes display the icon of the active tool of the mode: right-click on them to select another tool in a popup menu. You can also select the select mode and each tool of the navigate and edit modes with the keyboard shortcuts `1` to `7`, or via the submenu `Frame → Interaction Mode` of the main menu (selecting a tool also selects its mode). Clicking on the button of a mode selects the last tool selected of the mode. The select mode is active when Partiels starts.
+The interactions of the mouse on the group and track plots depend on the interaction mode and on its tool, selected with the interaction toolbar of the header of the main interface ([Overview](#2-overview) **I**). The toolbar adapts to the width of the window:
+
+- When the width is large enough, the toolbar displays a button for the select mode and for each tool of the navigate and edit modes, with a separator between the modes.
+- Otherwise, the toolbar displays the select, navigate and edit modes as mutually exclusive buttons (see the image below). The buttons of the navigate and edit modes display the icon of the active tool of the mode: click on them to select the mode with its last selected tool, or right-click on them to select another tool in a popup menu.
+- When the width is narrower, the toolbar displays a single button with the icon of the active tool: click on it to select the select mode or another tool in a popup menu.
+
+You can also select the select mode and each tool of the navigate and edit modes with the keyboard shortcuts `1` to `7`, or via the submenu `Frame → Interaction Mode` of the main menu (selecting a tool also selects its mode). The select mode is active when Partiels starts.
 
 <p align="center">
 <img src="Images/section-navigation-zoom-and-transport.3-v3.0.0.png" alt="Interaction Toolbar" width="126"/>
