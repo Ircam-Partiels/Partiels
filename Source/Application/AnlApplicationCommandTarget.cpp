@@ -516,7 +516,6 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         case CommandIDs::frameModeNavigate:
         {
             result.setInfo(juce::translate("Navigate Mode"), juce::translate("Uses the mouse to navigate in the analyses with the navigation tool"), "Edit", 0);
-            result.defaultKeypresses.add(juce::KeyPress('2', juce::ModifierKeys::noModifiers, 0));
             result.setTicked(interactionMode == Document::InteractionMode::navigate);
             result.setActive(true);
             break;
@@ -532,7 +531,6 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         case CommandIDs::frameModeEdit:
         {
             result.setInfo(juce::translate("Edit Mode"), juce::translate("Uses the mouse to edit the markers and the points with the editing tool"), "Edit", 0);
-            result.defaultKeypresses.add(juce::KeyPress('3', juce::ModifierKeys::noModifiers, 0));
             result.setTicked(interactionMode == Document::InteractionMode::edit);
             result.setActive(true);
             break;
@@ -540,6 +538,7 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         case CommandIDs::frameToolMoveView:
         {
             result.setInfo(juce::translate("Move View Tool"), juce::translate("Click and drag to shift the visible ranges"), "Edit", 0);
+            result.defaultKeypresses.add(juce::KeyPress('2', juce::ModifierKeys::noModifiers, 0));
             result.setTicked(documentAcsr.getAttr<Document::AttrType::navigationTool>() == Document::NavigationTool::moveView);
             result.setActive(true);
             break;
@@ -547,6 +546,7 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         case CommandIDs::frameToolZoomToSelection:
         {
             result.setInfo(juce::translate("Zoom to Selection Tool"), juce::translate("Click and drag to draw a rectangle and zoom into it"), "Edit", 0);
+            result.defaultKeypresses.add(juce::KeyPress('3', juce::ModifierKeys::noModifiers, 0));
             result.setTicked(documentAcsr.getAttr<Document::AttrType::navigationTool>() == Document::NavigationTool::zoomToSelection);
             result.setActive(true);
             break;
@@ -554,6 +554,7 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         case CommandIDs::frameToolZoomToPoint:
         {
             result.setInfo(juce::translate("Zoom to Point Tool"), juce::translate("Click to zoom in towards the position (with Alt to zoom out) or drag to zoom continuously"), "Edit", 0);
+            result.defaultKeypresses.add(juce::KeyPress('4', juce::ModifierKeys::noModifiers, 0));
             result.setTicked(documentAcsr.getAttr<Document::AttrType::navigationTool>() == Document::NavigationTool::zoomToPoint);
             result.setActive(true);
             break;
@@ -561,6 +562,7 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         case CommandIDs::frameToolDraw:
         {
             result.setInfo(juce::translate("Draw Tool"), juce::translate("Click to add markers or points, or drag a marker to move it"), "Edit", 0);
+            result.defaultKeypresses.add(juce::KeyPress('5', juce::ModifierKeys::noModifiers, 0));
             result.setTicked(documentAcsr.getAttr<Document::AttrType::editionTool>() == Document::EditionTool::draw);
             result.setActive(true);
             break;
@@ -568,6 +570,7 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         case CommandIDs::frameToolResize:
         {
             result.setInfo(juce::translate("Resize Tool"), juce::translate("Click and drag a marker or a point to change its duration"), "Edit", 0);
+            result.defaultKeypresses.add(juce::KeyPress('6', juce::ModifierKeys::noModifiers, 0));
             result.setTicked(documentAcsr.getAttr<Document::AttrType::editionTool>() == Document::EditionTool::resize);
             result.setActive(true);
             break;
@@ -575,6 +578,7 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         case CommandIDs::frameToolInspect:
         {
             result.setInfo(juce::translate("Inspect Tool"), juce::translate("Click on a marker or a point to edit its time, its duration and its label or its value"), "Edit", 0);
+            result.defaultKeypresses.add(juce::KeyPress('7', juce::ModifierKeys::noModifiers, 0));
             result.setTicked(documentAcsr.getAttr<Document::AttrType::editionTool>() == Document::EditionTool::inspect);
             result.setActive(true);
             break;
