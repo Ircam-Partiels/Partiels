@@ -356,7 +356,7 @@ juce::String Track::Tools::getStateTootip(Accessor const& acsr, bool includeAnal
     }
     if(includeAnalysisState && includeRenderingState)
     {
-        return isLoading ? juce::translate("Loading and rendering completed successfully!") : juce::translate("Analysis and rendering are completed successfully!");
+        return isLoading ? juce::translate("Loading and rendering completed successfully!") : juce::translate("Analysis and rendering completed successfully!");
     }
     else if(includeAnalysisState)
     {
