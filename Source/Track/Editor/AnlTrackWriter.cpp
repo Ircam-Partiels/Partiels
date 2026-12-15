@@ -519,48 +519,6 @@ void Track::Writer::mouseUp(juce::MouseEvent const& originalEvent)
     mAccessor.setAttr<AttrType::edit>(Edition{}, NotificationType::synchronous);
 }
 
-void Track::Writer::mouseDoubleClick(juce::MouseEvent const& originalEvent)
-{
-    auto const event = originalEvent.getEventRelativeTo(this);
-    // The inspect tool edits the frames in its own window instead of the table
-    if(event.mods.isPopupMenu() || mTool == Tool::inspect)
-    {
-        return;
-    }
-    auto const frameType = Tools::getFrameType(mAccessor);
-    if(frameType.has_value())
-    {
-        switch(frameType.value())
-        {
-            case FrameType::label:
-            {
-                auto const channel = Tools::getChannelVerticalRange(mAccessor, getLocalBounds(), event.y, false);
-                if(!channel.has_value())
-                {
-                    return;
-                }
-                auto const time = Zoom::Tools::getScaledValueFromWidth(mTimeZoomAccessor, *this, event.x);
-                mTransportAccessor.setAttr<Transport::AttrType::startPlayhead>(time, NotificationType::synchronous);
-                auto const epsilon = getTimeEpsilon();
-                if(!Result::Modifier::matchFrame(mAccessor, std::get<0>(channel.value()), time, false, epsilon))
-                {
-                    return;
-                }
-
-                auto var = std::make_unique<juce::DynamicObject>();
-                var->setProperty("x", event.getScreenX());
-                var->setProperty("y", event.getScreenY() - 40);
-                mAccessor.sendSignal(SignalType::showTable, var.release(), NotificationType::synchronous);
-            }
-            break;
-            case FrameType::value:
-                // Could be implemented for points
-            case FrameType::vector:
-                break;
-        }
-    }
-}
-
 void Track::Writer::showValueEditor(size_t channel, size_t index)
 {
     auto const time = Result::Modifier::getTime(mAccessor, channel, index);
