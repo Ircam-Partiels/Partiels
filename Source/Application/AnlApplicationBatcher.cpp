@@ -8,7 +8,7 @@ Application::BatcherContent::BatcherContent()
 : mDocumentDirector(mDocumentAccessor, Instance::get().getAudioFormatManager(), mUndoManager)
 , mAudioFileLayoutTable(Instance::get().getAudioFormatManager(), AudioFileLayoutTable::SupportMode::channelLayoutAll | AudioFileLayoutTable::SupportMode::channelLayoutMono | AudioFileLayoutTable::SupportMode::multipleSampleRates, AudioFileLayout::ChannelLayout::all)
 , mExporterPanel(Instance::get().getDocumentAccessor(), false, true)
-, mPropertyAdaptationToSampleRate(juce::translate("Adapt to Sample Rate"), juce::translate("Adapt the block size and the step size of the analyzes to the sample rate"), [](bool state)
+, mPropertyAdaptationToSampleRate(juce::translate("Adapt to Sample Rate"), juce::translate("Adapt the block size and the step size of the analyses to the sample rate"), [](bool state)
                                   {
                                       auto& acsr = Instance::get().getApplicationAccessor();
                                       acsr.setAttr<AttrType::adaptationToSampleRate>(state, NotificationType::synchronous);
