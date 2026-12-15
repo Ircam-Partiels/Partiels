@@ -98,7 +98,7 @@ PluginList::Table::Table(Accessor& accessor, Scanner& scanner, juce::Application
                     }
                     catch(...)
                     {
-                        showWarning(juce::translate("Unknwon reason"));
+                        showWarning(juce::translate("Unknown reason"));
                     }
                     return {};
                 };
@@ -109,7 +109,7 @@ PluginList::Table::Table(Accessor& accessor, Scanner& scanner, juce::Application
                     auto const options = juce::MessageBoxOptions()
                                              .withIconType(juce::AlertWindow::WarningIcon)
                                              .withTitle(juce::translate("Plugins scan has encountered errors!"))
-                                             .withMessage(juce::translate("The following plugins failed to be scanned:\n.") + std::get<1>(results).joinIntoString("\n"))
+                                             .withMessage(juce::translate("The following plugins failed to be scanned:\n") + std::get<1>(results).joinIntoString("\n"))
                                              .withButton(juce::translate("Ok"), 0);
                     juce::AlertWindow::showAsync(options, nullptr);
                 }
