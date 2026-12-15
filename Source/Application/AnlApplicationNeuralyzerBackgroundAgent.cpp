@@ -21,12 +21,22 @@ namespace
     {
         return action == Application::Neuralyzer::BackgroundAgent::Action::loadSession || action == Application::Neuralyzer::BackgroundAgent::Action::startSession;
     }
+
+    //! @brief Checks whether the documentation can be searched by the agent or by the external MCP clients
+    bool isRagRequired(Application::Neuralyzer::Accessor const& accessor)
+    {
+        using AttrType = Application::Neuralyzer::AttrType;
+        auto const hasAgent = accessor.getAttr<AttrType::agentBackend>() != Application::Neuralyzer::AgentBackend::none;
+        auto const hasMcpDocumentationTools = accessor.getAttr<AttrType::mcpServer>() && accessor.getAttr<AttrType::mcpDocumentationTools>();
+        return hasAgent || hasMcpDocumentationTools;
+    }
 } // namespace
 
 Application::Neuralyzer::BackgroundAgent::BackgroundAgent(Accessor& accessor, Mcp::Dispatcher& mcpDispatcher, PluginList::Accessor& pluginListAccessor)
 : mAccessor(accessor)
 , mPluginListAccessor(pluginListAccessor)
 , mMcpDispatcher(mcpDispatcher)
+, mRagRequired(isRagRequired(accessor))
 , mBackend(accessor.getAttr<AttrType::agentBackend>())
 , mAgentLocal(mMcpDispatcher, mRagEngine)
 , mAgentRemote(mMcpDispatcher, mRagEngine)
@@ -179,6 +189,12 @@ Application::Neuralyzer::BackgroundAgent::BackgroundAgent(Accessor& accessor, Mc
 
     mListener.onAttrChanged = [this](Accessor const& acsr, AttrType attr)
     {
+        // The RAG models are loaded or released when the documentation search is enabled or disabled
+        auto const ragRequired = isRagRequired(acsr);
+        if(mRagRequired.exchange(ragRequired) != ragRequired)
+        {
+            updateRagModels();
+        }
         switch(attr)
         {
             case AttrType::agentBackend:
@@ -327,7 +343,7 @@ Application::Neuralyzer::ModelInfo Application::Neuralyzer::BackgroundAgent::get
 
 juce::Result Application::Neuralyzer::BackgroundAgent::performAction(PendingAction const& pendingAction)
 {
-    // The RAG engine is independent of the agent backend
+    // The RAG actions are performed without agent (the documentation can also be searched by the MCP clients)
     if(pendingAction.action == Action::initializeRag)
     {
         return initializeRagEngine();
@@ -540,9 +556,9 @@ void Application::Neuralyzer::BackgroundAgent::cancelQuery()
                           mPendingActions.end());
 }
 
-void Application::Neuralyzer::BackgroundAgent::reloadRagModels()
+void Application::Neuralyzer::BackgroundAgent::updateRagModels()
 {
-    // The RAG engine is independent of the agent backend: the action is performed by performAction() without agent.
+    // The action is performed by performAction() without agent (the documentation can also be searched by the MCP clients).
     PendingAction pending{Action::initializeRag, nullptr};
     std::unique_lock<std::mutex> lock(mPendingMutex);
     if(std::none_of(mPendingActions.cbegin(), mPendingActions.cend(), [](auto const& pa)
@@ -558,7 +574,7 @@ void Application::Neuralyzer::BackgroundAgent::reloadRagModels()
 
 void Application::Neuralyzer::BackgroundAgent::updateRagIndex()
 {
-    // The RAG engine is independent of the agent backend: the action is performed by performAction() without agent.
+    // The action is performed by performAction() without agent (the documentation can also be searched by the MCP clients).
     // A pending initialization or reindexation of the RAG already indexes the current resources.
     PendingAction pending{Action::updateRagIndex, nullptr};
     std::unique_lock<std::mutex> lock(mPendingMutex);
@@ -638,6 +654,18 @@ std::optional<std::string> Application::Neuralyzer::BackgroundAgent::elicit(Agen
 
 juce::Result Application::Neuralyzer::BackgroundAgent::initializeRagEngine()
 {
+    // Without backend and without the documentation tools of the MCP server, the documentation is never searched:
+    // the models and the index are released to free the memory
+    if(!mRagRequired.load())
+    {
+        mRagEngine.releaseModels();
+        mRagModelsInitialized = false;
+        return juce::Result::ok();
+    }
+    if(mRagModelsInitialized)
+    {
+        return juce::Result::ok();
+    }
     auto const result = mRagEngine.initializeModels(Neuralyzer::Rag::getEmbeddingModelFile(), Neuralyzer::Rag::getRerankerModelFile());
     mRagModelsInitialized = result.wasOk();
     if(result.failed())

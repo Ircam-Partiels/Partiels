@@ -15,7 +15,9 @@ namespace Application
         //! @brief Runs the agent of the selected backend on a background thread
         //! @details The actions are queued and performed one after the other by the agent of the backend selected
         //! when they are performed. The model is initialized when the backend or the model information of the
-        //! accessor changes. The documentation is reindexed when the plugins available on internet change.
+        //! accessor changes. The documentation is reindexed when the plugins available on internet change. The RAG
+        //! models are only loaded when the documentation can be searched, by the agent (with a backend) or by the
+        //! external MCP clients (with the MCP server and its documentation tools), and released otherwise.
         //! A change message is sent when the state changes (from any thread).
         class BackgroundAgent
         : public juce::ChangeBroadcaster
@@ -103,8 +105,9 @@ namespace Application
             void saveSession(juce::File const& sessionFile);
             //! @brief Aborts the running query and removes the pending ones
             void cancelQuery();
-            //! @brief Reloads the RAG models and the documentation index (for instance after downloading the models)
-            void reloadRagModels();
+            //! @brief Loads the RAG models and indexes the documentation if they are required and not loaded yet, or
+            //! releases them if they are not required (for instance after downloading the models)
+            void updateRagModels();
             //! @brief Reindexes the documentation without reloading the RAG models (for instance when the MCP resources change)
             //! @details The action is ignored if the RAG models are not initialized or if the RAG initialization is pending.
             void updateRagIndex();
@@ -133,7 +136,8 @@ namespace Application
             //! @brief Queues the initialization of the model (it aborts the running initialization and replaces the pending one)
             //! @details The current session is restored in the new model unless a session action is pending.
             void initializeModel(ModelInfo const& info);
-            //! @brief Loads the RAG models and indexes the documentation (called on the background thread)
+            //! @brief Loads the RAG models and indexes the documentation if they are required and not loaded yet, or
+            //! releases them if they are not required (called on the background thread)
             juce::Result initializeRagEngine();
             //! @brief Indexes the MCP resources and the context documents (called on the background thread)
             juce::Result indexRagResources();
@@ -160,6 +164,7 @@ namespace Application
             Mcp::Dispatcher& mMcpDispatcher;
             Rag::Engine mRagEngine;
             bool mRagModelsInitialized{false}; //!< Only accessed on the background thread
+            std::atomic<bool> mRagRequired;    //!< Whether the documentation can be searched by the agent or the MCP clients
             std::atomic<AgentBackend> mBackend;
             AgentLocal mAgentLocal;
             AgentRemote mAgentRemote;
