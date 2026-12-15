@@ -457,7 +457,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromJson(FileDescr
     auto stream = std::ifstream(Utils::toFileSystemPath(fd.file));
     if(!stream || !stream.is_open() || !stream.good())
     {
-        return {juce::translate("The input stream of cannot be opened")};
+        return {juce::translate("The input stream cannot be opened")};
     }
     return loadFromJson(stream, shouldAbort, advancement);
 }
@@ -641,7 +641,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromBinary(FileDes
     auto stream = std::ifstream(Utils::toFileSystemPath(fd.file), std::ios::in | std::ios::binary);
     if(!stream || !stream.is_open() || !stream.good())
     {
-        return {juce::translate("The input stream of cannot be opened")};
+        return {juce::translate("The input stream cannot be opened")};
     }
     return loadFromBinary(stream, shouldAbort, advancement);
 }
@@ -856,7 +856,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromCue(FileDescri
     auto stream = std::ifstream(Utils::toFileSystemPath(fd.file));
     if(!stream || !stream.is_open() || !stream.good())
     {
-        return {juce::translate("The input stream of cannot be opened")};
+        return {juce::translate("The input stream cannot be opened")};
     }
     return loadFromCue(stream, shouldAbort, advancement);
 }
@@ -978,7 +978,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromCsv(FileDescri
     auto stream = std::ifstream(Utils::toFileSystemPath(fd.file));
     if(!stream || !stream.is_open() || !stream.good())
     {
-        return {juce::translate("The input stream of cannot be opened")};
+        return {juce::translate("The input stream cannot be opened")};
     }
     auto const separator = FileDescription::toChar(fd.columnSeparator);
     auto const useEndTime = fd.format == FileDescription::Format::lab;
@@ -1165,7 +1165,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromReaper(FileDes
     auto stream = std::ifstream(Utils::toFileSystemPath(fd.file));
     if(!stream || !stream.is_open() || !stream.good())
     {
-        return {juce::translate("The input stream of cannot be opened")};
+        return {juce::translate("The input stream cannot be opened")};
     }
     return loadFromReaper(stream, shouldAbort, advancement);
 }
@@ -1257,7 +1257,7 @@ std::variant<Track::Results, juce::String> Track::Loader::loadFromSdif(FileDescr
 {
     if(!fd.file.existsAsFile())
     {
-        return {juce::translate("The input stream of cannot be opened")};
+        return {juce::translate("The input stream cannot be opened")};
     }
     auto const frame = SdifConverter::getSignature(fd.sdifFrameSignature);
     auto const matrix = SdifConverter::getSignature(fd.sdifMatrixSignature);
