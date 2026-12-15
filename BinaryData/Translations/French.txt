@@ -425,6 +425,7 @@ countries: fr be
 "View" = "Vue"
 "Help" = "Aide"
 "Open Recent" = "Ouvrir un document récent"
+"Interaction Mode" = "Mode d'interaction"
 "Scale" = "Échelle"
 "Failed to download the model MDLNAME" = "Échec du téléchargement du modèle MDLNAME"
 "Some files of the model cannot be downloaded:\nERRSTR\n\nWould you like to retry the download? The download can also be restarted later from the model menu of the agent settings." = "Certains fichiers du modèle n’ont pas pu être téléchargés :\nERRSTR\n\nVoulez-vous relancer le téléchargement ? Le téléchargement peut aussi être relancé plus tard depuis le menu des modèles des paramètres de l’agent."
