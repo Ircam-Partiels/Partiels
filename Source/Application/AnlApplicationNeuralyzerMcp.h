@@ -56,8 +56,29 @@ namespace Application
                 //! @return The result of the operation
                 static juce::Result openClaudeExtension();
 
-                static bool setCopilotApplicationEnabled(bool enabled);
-                static bool setLlamaCppEnabled(bool enabled);
+                //! @brief Registers or unregisters Partiels in the user MCP configuration file of Visual Studio Code (GitHub Copilot)
+                //! @param enabled Whether Partiels is registered
+                //! @return The result of the operation
+                static juce::Result setCopilotApplicationEnabled(bool enabled);
+
+                //! @brief Registers or unregisters Partiels in the user configuration file of Claude Code (~/.claude.json)
+                //! @details The MCP servers of the user scope are shared by the command line of Claude Code and its extensions for the IDEs.
+                //! @param enabled Whether Partiels is registered
+                //! @return The result of the operation
+                static juce::Result setClaudeCodeEnabled(bool enabled);
+
+                //! @brief Registers or unregisters Partiels in the configuration file of Codex (~/.codex/config.toml)
+                //! @details The MCP servers of Codex are shared by the ChatGPT desktop application, the command line of Codex and its extensions for the IDEs.
+                //! @param enabled Whether Partiels is registered
+                //! @return The result of the operation
+                static juce::Result setCodexEnabled(bool enabled);
+
+                //! @brief Creates or removes the MCP configuration file of the llama.cpp server
+                //! @param enabled Whether Partiels is registered
+                //! @return The result of the operation
+                static juce::Result setLlamaCppEnabled(bool enabled);
+
+                //! @brief Gets the MCP configuration file of the llama.cpp server (given to llama-server with --mcp-servers-config)
                 static juce::File getLlamaCppConfigFile();
 
             protected:
@@ -67,8 +88,6 @@ namespace Application
             private:
                 void updateListeningState();
                 static juce::String getPartielsExecutablePath();
-                static bool removeLegacyClaudeApplicationConfig();
-                static bool updateClientConfigFile(juce::File const& file, std::string const& section, nlohmann::json const& entry);
 
                 Accessor& mAccessor;
                 Dispatcher& mDispatcher;
