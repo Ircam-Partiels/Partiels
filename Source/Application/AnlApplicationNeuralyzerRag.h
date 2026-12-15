@@ -89,6 +89,10 @@ namespace Application
                 //! @return The result of the initialization (the models are released on failure)
                 juce::Result initializeModels(juce::File embeddingModelFile, juce::File rerankerModelFile);
 
+                //! @brief Releases the embedding and reranker models and the indexed resources
+                //! @details The documentation cannot be searched until the models are initialized again.
+                void releaseModels();
+
                 //! @brief Retrieves the resources relevant to a prompt
                 //! @param userPrompt The prompt
                 //! @param maxResources The maximum number of resources
@@ -141,6 +145,8 @@ namespace Application
                 //! @brief Checks whether the documentation can be searched (the models are loaded and the resources indexed)
                 //! @return The result with the reason if the documentation cannot be searched
                 juce::Result checkAvailability() const;
+                //! @brief Releases the models and the indexed resources (the caller must lock mMutex)
+                void releaseModelsUnlocked();
                 //! @brief Computes the embedding of a text (the caller must lock mMutex)
                 std::vector<float> computeEmbeddingUnlocked(juce::String const& text);
                 //! @brief Computes the relevance score of a resource for a query (the caller must lock mMutex)

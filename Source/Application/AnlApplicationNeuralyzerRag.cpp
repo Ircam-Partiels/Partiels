@@ -376,21 +376,7 @@ std::vector<Application::Neuralyzer::Rag::Resource> Application::Neuralyzer::Rag
 juce::Result Application::Neuralyzer::Rag::Engine::initializeModels(juce::File embeddingModelFile, juce::File rerankerModelFile)
 {
     std::lock_guard<std::mutex> lock(mMutex);
-
-    // The index is computed with the embedding model, and the contexts must be released before the models they reference
-    auto const releaseModels = [this]()
-    {
-        mIndex.reset();
-        mIndexedEntries.clear();
-        mRerankerContext.reset();
-        mRerankerModel.reset();
-        mEmbeddingContext.reset();
-        mEmbeddingModel.reset();
-        mEmbeddingUsesEncoder = false;
-        mRerankerUsesEncoder = false;
-    };
-
-    releaseModels();
+    releaseModelsUnlocked();
     if(!embeddingModelFile.existsAsFile())
     {
         MiscDebug("Application::Neuralyzer::Rag::Engine", juce::String("RAG embedding model file does not exist: FLNAME").replace("FLNAME", embeddingModelFile.getFullPathName()));
@@ -418,7 +404,7 @@ juce::Result Application::Neuralyzer::Rag::Engine::initializeModels(juce::File e
 
     if(llama_model_has_encoder(mEmbeddingModel.get()) && llama_model_has_decoder(mEmbeddingModel.get()))
     {
-        releaseModels();
+        releaseModelsUnlocked();
         MiscDebug("Application::Neuralyzer::Rag::Engine", "RAG embedding model with an encoder and a decoder is not supported.");
         return juce::Result::fail(juce::translate("RAG embedding model with an encoder and a decoder is not supported."));
     }
@@ -436,14 +422,14 @@ juce::Result Application::Neuralyzer::Rag::Engine::initializeModels(juce::File e
     mEmbeddingContext.reset(llama_init_from_model(mEmbeddingModel.get(), contextParams));
     if(mEmbeddingContext == nullptr)
     {
-        releaseModels();
+        releaseModelsUnlocked();
         MiscDebug("Application::Neuralyzer::Rag::Engine", "Failed to initialize RAG embedding model context.");
         return juce::Result::fail(juce::translate("Failed to initialize RAG embedding model context."));
     }
 
     if(llama_model_n_embd_out(mEmbeddingModel.get()) <= 0)
     {
-        releaseModels();
+        releaseModelsUnlocked();
         MiscDebug("Application::Neuralyzer::Rag::Engine", "RAG embedding model embedding size is invalid.");
         return juce::Result::fail(juce::translate("RAG embedding model embedding size is invalid."));
     }
@@ -461,14 +447,14 @@ juce::Result Application::Neuralyzer::Rag::Engine::initializeModels(juce::File e
     mRerankerModel.reset(llama_model_load_from_file(rerankerModelFile.getFullPathName().toRawUTF8(), modelParams));
     if(mRerankerModel == nullptr)
     {
-        releaseModels();
+        releaseModelsUnlocked();
         MiscDebug("Application::Neuralyzer::Rag::Engine", juce::String("Failed to load RAG reranker model: FLNAME").replace("FLNAME", rerankerModelFile.getFullPathName()));
         return juce::Result::fail(juce::translate("Failed to load RAG reranker model: FLNAME").replace("FLNAME", rerankerModelFile.getFullPathName()));
     }
 
     if(llama_model_has_encoder(mRerankerModel.get()) && llama_model_has_decoder(mRerankerModel.get()))
     {
-        releaseModels();
+        releaseModelsUnlocked();
         MiscDebug("Application::Neuralyzer::Rag::Engine", "RAG reranker model with an encoder and a decoder is not supported.");
         return juce::Result::fail(juce::translate("RAG reranker model with an encoder and a decoder is not supported."));
     }
@@ -476,7 +462,7 @@ juce::Result Application::Neuralyzer::Rag::Engine::initializeModels(juce::File e
     mRerankerContext.reset(llama_init_from_model(mRerankerModel.get(), contextParams));
     if(mRerankerContext == nullptr)
     {
-        releaseModels();
+        releaseModelsUnlocked();
         MiscDebug("Application::Neuralyzer::Rag::Engine", "Failed to initialize RAG reranker model context.");
         return juce::Result::fail(juce::translate("Failed to initialize RAG reranker model context."));
     }
@@ -484,13 +470,33 @@ juce::Result Application::Neuralyzer::Rag::Engine::initializeModels(juce::File e
 
     if(llama_pooling_type(mRerankerContext.get()) != LLAMA_POOLING_TYPE_RANK)
     {
-        releaseModels();
+        releaseModelsUnlocked();
         MiscDebug("Application::Neuralyzer::Rag::Engine", "The context does not use RANK pooling. Verify that the GGUF actually contains cls.output.weight.");
         return juce::Result::fail(juce::translate("The context does not use RANK pooling."));
     }
     llama_set_embeddings(mRerankerContext.get(), true);
 
     return juce::Result::ok();
+}
+
+void Application::Neuralyzer::Rag::Engine::releaseModels()
+{
+    std::lock_guard<std::mutex> lock(mMutex);
+    releaseModelsUnlocked();
+}
+
+void Application::Neuralyzer::Rag::Engine::releaseModelsUnlocked()
+{
+    // The index is computed with the embedding model, and the contexts must be released before the models they reference
+    mIndex.reset();
+    mSpace.reset();
+    mIndexedEntries.clear();
+    mRerankerContext.reset();
+    mRerankerModel.reset();
+    mEmbeddingContext.reset();
+    mEmbeddingModel.reset();
+    mEmbeddingUsesEncoder = false;
+    mRerankerUsesEncoder = false;
 }
 
 std::vector<float> Application::Neuralyzer::Rag::Engine::computeEmbedding(juce::String const& text)
