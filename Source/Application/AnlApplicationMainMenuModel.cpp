@@ -99,28 +99,29 @@ juce::PopupMenu Application::MainMenuModel::getMenuForIndex(int topLevelMenuInde
         menu.addCommandItem(&commandManager, CommandIDs::frameOverwriteOriginal);
         menu.addCommandItem(&commandManager, CommandIDs::frameSystemCopy);
         menu.addSeparator();
-        menu.addCommandItem(&commandManager, CommandIDs::frameModeSelect);
-        // The tools of the navigate and edit modes are displayed in submenus of the modes (selecting a tool selects the mode).
-        // As a submenu entry cannot be triggered, the active tool of a mode is displayed with the command of the mode (its shortcut and its ticked state).
+        // The submenu displays the select mode and all the tools of the navigate and edit modes (selecting a tool selects its mode)
+        juce::PopupMenu interactionMenu;
+        interactionMenu.addCommandItem(&commandManager, CommandIDs::frameModeSelect);
         for(auto const& [modeCommand, toolCommands] : {std::make_pair(CommandIDs::frameModeNavigate, std::vector<int>{CommandIDs::frameToolMoveView, CommandIDs::frameToolZoomToSelection, CommandIDs::frameToolZoomToPoint}), std::make_pair(CommandIDs::frameModeEdit, std::vector<int>{CommandIDs::frameToolDraw, CommandIDs::frameToolResize, CommandIDs::frameToolInspect})})
         {
-            juce::PopupMenu toolsMenu;
+            interactionMenu.addSeparator();
+            // The commands of the tools are ticked when they are the last tools selected of their modes,
+            // so only the tool of the active mode is ticked
+            auto const isModeTicked = Utils::isCommandTicked(commandManager, modeCommand);
             for(auto const toolCommand : toolCommands)
             {
-                auto const* toolInfo = commandManager.getCommandForID(toolCommand);
-                if(toolInfo != nullptr && Utils::isCommandTicked(commandManager, toolCommand))
+                if(auto const* toolInfo = commandManager.getCommandForID(toolCommand))
                 {
-                    toolsMenu.addCommandItem(&commandManager, modeCommand, toolInfo->shortName);
-                }
-                else
-                {
-                    toolsMenu.addCommandItem(&commandManager, toolCommand);
+                    juce::PopupMenu::Item item(toolInfo->shortName);
+                    item.setID(toolCommand);
+                    item.setTicked(isModeTicked && Utils::isCommandTicked(commandManager, toolCommand));
+                    // The command manager displays the keyboard shortcut of the command
+                    item.commandManager = &commandManager;
+                    interactionMenu.addItem(std::move(item));
                 }
             }
-            auto const* commandInfo = commandManager.getCommandForID(modeCommand);
-            auto const name = commandInfo != nullptr ? commandInfo->shortName : juce::String{};
-            menu.addSubMenu(name, toolsMenu, true, nullptr, Utils::isCommandTicked(commandManager, modeCommand));
         }
+        menu.addSubMenu(juce::translate("Interaction Mode"), interactionMenu);
     }
     else if(menuName == juce::translate("Transport"))
     {
