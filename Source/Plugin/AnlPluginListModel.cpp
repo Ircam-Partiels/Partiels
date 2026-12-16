@@ -80,10 +80,7 @@ juce::File PluginList::getPackagePluginDirectory()
 {
     auto const exeFile = juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile);
 #if JUCE_MAC
-    auto const pluginPackage = exeFile.getParentDirectory().getSiblingFile("PlugIns");
-    auto const files = pluginPackage.findChildFiles(juce::File::TypesOfFileToFind::findFiles, false, "*.dylib");
-    PluginList::removeLibrariesFromQuarantine({files.begin(), files.end()});
-    return pluginPackage;
+    return exeFile.getParentDirectory().getSiblingFile("PlugIns");
 #else
     return exeFile.getSiblingFile("PlugIns");
 #endif
@@ -94,6 +91,9 @@ void PluginList::setEnvironment(Accessor const& accessor, bool usePluginPackageD
 #if JUCE_MAC
     auto const quarantineMode = accessor.getAttr<AttrType::quarantineMode>();
     Vamp::HostExt::PluginLoader::setIgnoreQuanrantineLibs(quarantineMode == QuarantineMode::force || quarantineMode == QuarantineMode::ignore);
+    // The libraries of the package are signed and notarized with the application, but macOS prevents
+    // removing them from quarantine when the application is launched from a terminal
+    Vamp::HostExt::PluginLoader::setQuarantineExemptDirectories({getPackagePluginDirectory().getFullPathName().toStdString()});
 #endif
 
     std::set<juce::File> files;
