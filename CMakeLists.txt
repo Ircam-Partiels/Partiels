@@ -385,17 +385,50 @@ endif()
 add_dependencies(Partiels partiels-vamp-plugins)
 
 ### Packaging ###
+# The files distributed with Partiels are installed by the CPack components (each package selects its components in
+# CPackProjectConfig.cmake):
+# - partiels: the application and its resources
+# - documentation: the description, the change log and the licenses
+# - archive: the installation script of the Linux archive
+# - system: the command and the desktop entry of the Linux package
 include(${PARTIELS_BINARYDATA_DIRECTORY}/Resource/ThirdPartyLicenses.cmake)
 set(PARTIELS_LICENSES_DIR ${CMAKE_CURRENT_BINARY_DIR}/Licenses)
 file(MAKE_DIRECTORY ${PARTIELS_LICENSES_DIR})
 file(COPY_FILE ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE ${PARTIELS_LICENSES_DIR}/LICENSE.txt ONLY_IF_DIFFERENT)
 partiels_generate_third_party_licenses(${PARTIELS_LICENSES_DIR}/ThirdPartyLicenses.txt)
 
+# Adds resources to the application in the directory DESTINATION: the resources are copied next to the executable
+# after each build (in the resources of the bundle on macOS) so that the application and the tests use them from the
+# build directory, and they are installed with the application
+function(partiels_add_resources DESTINATION)
+    foreach(RESOURCE IN LISTS ARGN)
+        if(APPLE)
+            target_sources(Partiels PRIVATE ${RESOURCE})
+            set_source_files_properties(${RESOURCE} PROPERTIES HEADER_FILE_ONLY TRUE MACOSX_PACKAGE_LOCATION "Resources/${DESTINATION}")
+        else()
+            add_custom_command(TARGET Partiels POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Partiels>/${DESTINATION}"
+                COMMAND ${CMAKE_COMMAND} -E copy "${RESOURCE}" "$<TARGET_FILE_DIR:Partiels>/${DESTINATION}")
+            if(RESOURCE MATCHES "\\.sh$")
+                install(PROGRAMS ${RESOURCE} DESTINATION ${DESTINATION} COMPONENT partiels)
+            else()
+                install(FILES ${RESOURCE} DESTINATION ${DESTINATION} COMPONENT partiels)
+            endif()
+        endif()
+    endforeach()
+endfunction()
+
+set(TRANSLATION_KEYS_FILE "${CMAKE_CURRENT_BINARY_DIR}/Scripts/TranslationKeys.txt")
+file(GLOB PartielsTranslationFiles ${PARTIELS_BINARYDATA_DIRECTORY}/Translations/*.txt)
 if(WIN32)
-    file(COPY ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/generate-translation-file.ps1 DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/Scripts/)
+    set(PARTIELS_TRANSLATION_SCRIPT ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/generate-translation-file.ps1)
 else()
-    file(COPY ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/generate-translation-file.sh DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/Scripts/)
+    set(PARTIELS_TRANSLATION_SCRIPT ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/generate-translation-file.sh)
 endif()
+partiels_add_resources(Preset ${PARTIELS_BINARYDATA_DIRECTORY}/Preset/Partiels.trackpresets.settings)
+partiels_add_resources(Templates ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/FactoryTemplate.ptldoc)
+partiels_add_resources(Translations ${PartielsTranslationFiles})
+partiels_add_resources(Scripts ${PARTIELS_TRANSLATION_SCRIPT} ${TRANSLATION_KEYS_FILE})
 
 if(APPLE)
     set_target_properties(Partiels PROPERTIES XCODE_EMBED_PLUGINS partiels-vamp-plugins XCODE_EMBED_PLUGINS_CODE_SIGN_ON_COPY ON)
@@ -405,65 +438,112 @@ if(APPLE)
             COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:partiels-vamp-plugins>" "$<TARGET_BUNDLE_CONTENT_DIR:Partiels>/PlugIns"
         )
     endif()
-    file(COPY ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/FactoryTemplate.ptldoc DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/Templates/)
-    file(COPY ${PARTIELS_BINARYDATA_DIRECTORY}/Preset/ DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/Preset/)
-    file(COPY ${PARTIELS_BINARYDATA_DIRECTORY}/Translations/ DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/Translations/)
-    juce_add_bundle_resources_directory(Partiels ${CMAKE_CURRENT_BINARY_DIR}/Templates/)
-    juce_add_bundle_resources_directory(Partiels ${CMAKE_CURRENT_BINARY_DIR}/Preset/)
-    juce_add_bundle_resources_directory(Partiels ${CMAKE_CURRENT_BINARY_DIR}/Translations/)
-    juce_add_bundle_resources_directory(Partiels ${CMAKE_CURRENT_BINARY_DIR}/Scripts/)
-    juce_add_bundle_resources_directory(Partiels ${PARTIELS_LICENSES_DIR})
+    partiels_add_resources(Licenses ${PARTIELS_LICENSES_DIR}/LICENSE.txt ${PARTIELS_LICENSES_DIR}/ThirdPartyLicenses.txt)
+    # The bundle is copied as is to preserve its signature
+    install(DIRECTORY "$<TARGET_BUNDLE_DIR:Partiels>" DESTINATION . USE_SOURCE_PERMISSIONS COMPONENT partiels)
+    install(FILES ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/About.txt ${CMAKE_CURRENT_BINARY_DIR}/ChangeLog.txt DESTINATION . COMPONENT documentation)
 else()
-    add_custom_command(TARGET Partiels POST_BUILD 
+    add_custom_command(TARGET Partiels POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Partiels>/PlugIns"
         COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:partiels-vamp-plugins>" "$<TARGET_FILE_DIR:Partiels>/PlugIns"
         COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE_DIR:partiels-vamp-plugins>/partiels-vamp-plugins.cat" "$<TARGET_FILE_DIR:Partiels>/PlugIns"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Partiels>/Preset"
-        COMMAND ${CMAKE_COMMAND} -E copy ${PARTIELS_BINARYDATA_DIRECTORY}/Preset/Partiels.trackpresets.settings "$<TARGET_FILE_DIR:Partiels>/Preset"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Partiels>/Templates"
-        COMMAND ${CMAKE_COMMAND} -E copy ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/FactoryTemplate.ptldoc "$<TARGET_FILE_DIR:Partiels>/Templates"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory ${PARTIELS_BINARYDATA_DIRECTORY}/Translations/ "$<TARGET_FILE_DIR:Partiels>/Translations/"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/Scripts/ "$<TARGET_FILE_DIR:Partiels>/Scripts/"
     )
+    install(PROGRAMS $<TARGET_FILE:Partiels> DESTINATION . COMPONENT partiels)
+    install(FILES $<TARGET_FILE:partiels-vamp-plugins> $<TARGET_FILE_DIR:partiels-vamp-plugins>/partiels-vamp-plugins.cat DESTINATION PlugIns COMPONENT partiels)
+    install(FILES ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/About.txt ${CMAKE_CURRENT_BINARY_DIR}/ChangeLog.txt ${PARTIELS_LICENSES_DIR}/LICENSE.txt ${PARTIELS_LICENSES_DIR}/ThirdPartyLicenses.txt DESTINATION . COMPONENT documentation)
 endif()
 
-if(WIN32)
-    set(PARTIELS_PACKAGE_OUTDIR "${CMAKE_CURRENT_BINARY_DIR}")
-    file(MAKE_DIRECTORY ${PARTIELS_PACKAGE_OUTDIR})
-    cmake_path(NATIVE_PATH PARTIELS_PACKAGE_OUTDIR PARTIELS_PACKAGE_DIR_NAT)
-    set(PARTIELS_PACKAGE_OUTEXE "${PARTIELS_PACKAGE_OUTDIR}/Partiels-Windows.exe")
-    cmake_path(NATIVE_PATH PARTIELS_PACKAGE_OUTEXE PARTIELS_PACKAGE_OUTEXE_NAT)
-    set(PARTIELS_PACKAGE_TEMPDIR "${CMAKE_CURRENT_BINARY_DIR}/Package")
-    cmake_path(NATIVE_PATH PARTIELS_PACKAGE_TEMPDIR PARTIELS_PACKAGE_TEMPDIR_NAT)
-    set(PARTIELS_ISS_FILE  "${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/windows-package.iss")
-    cmake_path(NATIVE_PATH PARTIELS_ISS_FILE PARTIELS_ISS_FILE_NAT)  
-    set(PARTIELS_PACKAGE_SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/PartielsPackage.bat")
+if(UNIX AND NOT APPLE)
+    install(FILES ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/icon.png DESTINATION . COMPONENT partiels)
+    install(FILES ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/Partiels.desktop DESTINATION . COMPONENT archive)
+    install(PROGRAMS ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/linux-install.sh DESTINATION . RENAME Partiels-install.sh COMPONENT archive)
+    # The Linux package installs the application in /opt/Partiels (see CPackProjectConfig.cmake)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/Link)
+    file(CREATE_LINK /opt/Partiels/Partiels ${CMAKE_CURRENT_BINARY_DIR}/Link/Partiels SYMBOLIC)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/Link/Partiels DESTINATION /usr/bin COMPONENT system)
+    install(FILES ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/Partiels.desktop DESTINATION /usr/share/applications COMPONENT system)
+endif()
 
-    file(MAKE_DIRECTORY ${PARTIELS_PACKAGE_TEMPDIR})
-    file(MAKE_DIRECTORY ${PARTIELS_PACKAGE_TEMPDIR}/PlugIns)
-    file(MAKE_DIRECTORY ${PARTIELS_PACKAGE_TEMPDIR}/Preset)
-    file(MAKE_DIRECTORY ${PARTIELS_PACKAGE_TEMPDIR}/Templates)
-    file(MAKE_DIRECTORY ${PARTIELS_PACKAGE_TEMPDIR}/Translations)
-    file(COPY ${CMAKE_CURRENT_BINARY_DIR}/Install.txt DESTINATION ${PARTIELS_PACKAGE_TEMPDIR})
-    file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/Ircam-logo-noir-RS.bmp DESTINATION ${PARTIELS_PACKAGE_TEMPDIR})
-    file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/About.txt DESTINATION ${PARTIELS_PACKAGE_TEMPDIR})
-    file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/ChangeLog.txt DESTINATION ${PARTIELS_PACKAGE_TEMPDIR})
-    file(COPY ${PARTIELS_LICENSES_DIR}/LICENSE.txt ${PARTIELS_LICENSES_DIR}/ThirdPartyLicenses.txt DESTINATION ${PARTIELS_PACKAGE_TEMPDIR})
-    file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Translations/ DESTINATION ${PARTIELS_PACKAGE_TEMPDIR}/Translations/)
+set(CPACK_PACKAGE_VENDOR "Ircam")
+set(CPACK_PACKAGE_VERSION ${PARTIELS_VERSION_STRING})
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Analysis of digital audio files")
+file(STRINGS ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/About.txt CPACK_PACKAGE_DESCRIPTION LIMIT_COUNT 1)
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://ircam-partiels.github.io/Partiels/")
+set(CPACK_PACKAGE_CONTACT "Ircam <partiels-dev@ircam.fr>")
+set(CPACK_RESOURCE_FILE_WELCOME ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/About.txt)
+set(CPACK_RESOURCE_FILE_README ${CMAKE_CURRENT_BINARY_DIR}/ChangeLog.txt)
+set(CPACK_RESOURCE_FILE_LICENSE ${PARTIELS_LICENSES_DIR}/LICENSE.txt)
+set(CPACK_COMPONENTS_GROUPING ALL_COMPONENTS_IN_ONE)
+set(CPACK_COMPONENT_PARTIELS_DISPLAY_NAME "Partiels")
+set(CPACK_COMPONENT_PARTIELS_REQUIRED ON)
+set(CPACK_PROJECT_CONFIG_FILE ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/CPackProjectConfig.cmake)
+set(CPACK_POST_BUILD_SCRIPTS ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/CPackPostBuild.cmake)
+set(CPACK_VERBATIM_VARIABLES ON)
 
-    find_program(ISCC_EXE "iscc" HINTS "C:/Program Files (x86)/Inno Setup 6" REQUIRED)
-    cmake_path(NATIVE_PATH ISCC_EXE ISCC_EXE_NAT)
-    
-    add_custom_command(TARGET Partiels POST_BUILD 
-        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:Partiels>" "${PARTIELS_PACKAGE_TEMPDIR}"
-        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:partiels-vamp-plugins>" "${PARTIELS_PACKAGE_TEMPDIR}/PlugIns"
-        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE_DIR:partiels-vamp-plugins>/partiels-vamp-plugins.cat" "${PARTIELS_PACKAGE_TEMPDIR}/PlugIns"
-        COMMAND ${CMAKE_COMMAND} -E copy "${PARTIELS_BINARYDATA_DIRECTORY}/Preset/Partiels.trackpresets.settings" "${PARTIELS_PACKAGE_TEMPDIR}/Preset"
-        COMMAND ${CMAKE_COMMAND} -E copy "${PARTIELS_BINARYDATA_DIRECTORY}/Resource/FactoryTemplate.ptldoc" "${PARTIELS_PACKAGE_TEMPDIR}/Templates"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_BINARY_DIR}/Scripts/" "${PARTIELS_PACKAGE_TEMPDIR}/Scripts/"
-    )
-    file(WRITE ${PARTIELS_PACKAGE_SCRIPT} "\"${ISCC_EXE_NAT}\" /DMyAppVerName=\"${PARTIELS_BUILD_TAG}\" /DMyBinaryDir=\"${PARTIELS_PACKAGE_TEMPDIR_NAT}\" /O\"${PARTIELS_PACKAGE_DIR_NAT}\" \"${PARTIELS_ISS_FILE_NAT}\"\n")
-
+if(APPLE)
+    set(PARTIELS_MACOS_ARCHITECTURE ${CMAKE_OSX_ARCHITECTURES})
+    if(NOT PARTIELS_MACOS_ARCHITECTURE)
+        set(PARTIELS_MACOS_ARCHITECTURE ${CMAKE_HOST_SYSTEM_PROCESSOR})
+    endif()
+    if(PARTIELS_MACOS_ARCHITECTURE STREQUAL "x86_64")
+        set(CPACK_PACKAGE_FILE_NAME "Partiels-MacOS-Intel")
+    elseif(PARTIELS_MACOS_ARCHITECTURE STREQUAL "arm64")
+        set(CPACK_PACKAGE_FILE_NAME "Partiels-MacOS-ARM")
+    else()
+        set(CPACK_PACKAGE_FILE_NAME "Partiels-MacOS-Universal")
+    endif()
+    set(CPACK_GENERATOR "DragNDrop;productbuild")
+    set(CPACK_DMG_VOLUME_NAME "Partiels")
+    set(CPACK_DMG_SLA_USE_RESOURCE_FILE_LICENSE OFF)
+    set(CPACK_DMG_BACKGROUND_IMAGE ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/macos-dmg-background.tiff)
+    set(CPACK_DMG_DS_STORE_SETUP_SCRIPT ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/macos-dmg-setup.applescript)
+    set(CPACK_PACKAGE_ICON ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/macos-dmg-icon.icns)
+    set(CPACK_PARTIELS_DMG_ICON_RESOURCE ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/macos-dmg-icon.rsrc)
+    # productbuild appends the name of the component to the identifier, so the package of the application keeps the
+    # identifier of the bundle
+    set(CPACK_PRODUCTBUILD_IDENTIFIER "fr.ircam.dev")
+    # The installer shows the logo of Ircam like the installers of the Partiels Vamp Plugins
+    file(COPY ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/Ircam-logo-noir-RS.png ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/Ircam-logo-blanc-RS.png DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/ProductBuildResources)
+    set(CPACK_PRODUCTBUILD_RESOURCES_DIR ${CMAKE_CURRENT_BINARY_DIR}/ProductBuildResources)
+    set(CPACK_PRODUCTBUILD_BACKGROUND "Ircam-logo-noir-RS.png")
+    set(CPACK_PRODUCTBUILD_BACKGROUND_ALIGNMENT "bottomleft")
+    set(CPACK_PRODUCTBUILD_BACKGROUND_DARKAQUA "Ircam-logo-blanc-RS.png")
+    set(CPACK_PRODUCTBUILD_BACKGROUND_DARKAQUA_ALIGNMENT "bottomleft")
+    # The packages are signed when the application is signed
+    get_target_property(PARTIELS_DEVELOPMENT_TEAM_ATTRIBUTE Partiels XCODE_ATTRIBUTE_DEVELOPMENT_TEAM)
+    if(PARTIELS_DEVELOPMENT_TEAM_ATTRIBUTE)
+        set(CPACK_PRODUCTBUILD_IDENTITY_NAME "Developer ID Installer")
+        set(CPACK_PARTIELS_CODESIGN_IDENTITY "Developer ID Application")
+    endif()
+elseif(WIN32)
+    set(CPACK_PACKAGE_FILE_NAME "Partiels-Windows")
+    set(CPACK_GENERATOR "INNOSETUP;WIX")
+    set(CPACK_PACKAGE_INSTALL_DIRECTORY "Partiels")
+    set(CPACK_PACKAGE_EXECUTABLES "Partiels" "Partiels")
+    get_target_property(PARTIELS_GENERATED_SOURCES_DIRECTORY Partiels JUCE_GENERATED_SOURCES_DIRECTORY)
+    # The Inno Setup installer keeps the identifier and the 32-bit mode of the previous installers (that install in the
+    # 64-bit program files) to update the existing installations
+    set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY "{{2BE88D38-04D3-44AE-B6F6-2D78BD410D58}}")
+    set(CPACK_INNOSETUP_ARCHITECTURE "x86")
+    set(CPACK_INNOSETUP_INSTALL_ROOT "{autopf64}")
+    set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER ".")
+    set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
+    set(CPACK_INNOSETUP_IGNORE_LICENSE_PAGE ON)
+    set(CPACK_INNOSETUP_RUN_EXECUTABLES "Partiels")
+    set(CPACK_INNOSETUP_ICON_FILE ${PARTIELS_GENERATED_SOURCES_DIRECTORY}/icon.ico)
+    set(CPACK_INNOSETUP_SETUP_DisableDirPage OFF)
+    cmake_path(NATIVE_PATH CMAKE_CURRENT_BINARY_DIR PARTIELS_BINARY_DIR_NAT)
+    cmake_path(NATIVE_PATH PARTIELS_BINARYDATA_DIRECTORY PARTIELS_BINARYDATA_DIRECTORY_NAT)
+    set(CPACK_INNOSETUP_SETUP_InfoBeforeFile "${PARTIELS_BINARY_DIR_NAT}\\Install.txt")
+    set(CPACK_INNOSETUP_SETUP_WizardImageFile "${PARTIELS_BINARYDATA_DIRECTORY_NAT}\\Resource\\Ircam-logo-noir-RS.bmp")
+    set(CPACK_INNOSETUP_SETUP_WizardSmallImageFile "${PARTIELS_BINARYDATA_DIRECTORY_NAT}\\Resource\\windows-inno-small.bmp")
+    set(CPACK_WIX_UPGRADE_GUID "CBFAAA43-076D-4736-BC91-F465413590DC")
+    set(CPACK_WIX_PRODUCT_ICON ${PARTIELS_GENERATED_SOURCES_DIRECTORY}/icon.ico)
+    set(CPACK_WIX_PROGRAM_MENU_FOLDER ".")
+    set(CPACK_WIX_UI_DIALOG ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/windows-wix-dialog.bmp)
+    set(CPACK_WIX_UI_BANNER ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/windows-wix-banner.bmp)
+    set(CPACK_WIX_INSTALL_SCOPE "perMachine")
+    set(CPACK_WIX_PROPERTY_ARPURLINFOABOUT ${CPACK_PACKAGE_HOMEPAGE_URL})
     if(PARTIELS_NOTARIZE)
         file(GLOB_RECURSE SIGNTOOL_CANDIDATES
         "$ENV{ProgramFiles}/Windows Kits/10/bin/*/x64/signtool.exe"
@@ -474,41 +554,27 @@ if(WIN32)
             list(APPEND SIGNTOOL_CANDIDATE_DIRS ${SIGNTOOL_CANDIDATE_DIR})
         endforeach()
         find_program(SIGNTOOL_EXE "signtool" HINTS ${SIGNTOOL_CANDIDATE_DIRS} REQUIRED)
-        cmake_path(NATIVE_PATH SIGNTOOL_EXE SIGNTOOL_EXE_NAT)
-        cmake_path(NATIVE_PATH PARTIELS_CODESIGN_WINDOWS_KEYFILE PARTIELS_CODESIGN_WINDOWS_KEYFILE_NAT)
-        file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "\"${SIGNTOOL_EXE_NAT}\" sign /f \"${PARTIELS_CODESIGN_WINDOWS_KEYFILE_NAT}\" /p \"${PARTIELS_CODESIGN_WINDOWS_KEYPASSWORD}\" /fd SHA256 /td SHA256 /tr http://timestamp.sectigo.com \"${PARTIELS_PACKAGE_OUTEXE_NAT}\"\n")
-        file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "\"${SIGNTOOL_EXE_NAT}\" verify /pa \"${PARTIELS_PACKAGE_OUTEXE_NAT}\"\n")
+        set(CPACK_PARTIELS_SIGNTOOL ${SIGNTOOL_EXE})
+        set(CPACK_PARTIELS_CODESIGN_WINDOWS_KEYFILE ${PARTIELS_CODESIGN_WINDOWS_KEYFILE})
+        set(CPACK_PARTIELS_CODESIGN_WINDOWS_KEYPASSWORD ${PARTIELS_CODESIGN_WINDOWS_KEYPASSWORD})
+        set(CPACK_PARTIELS_TIMESTAMP_SERVER_URL ${TIMESTAMP_SERVER_URL})
     endif()
-
-    add_custom_target(PartielsPackage ALL COMMAND ${PARTIELS_PACKAGE_SCRIPT})
-    add_dependencies(PartielsPackage Partiels)
-elseif(UNIX AND NOT APPLE)
-    set(PARTIELS_PACKAGE_DIR ${CMAKE_CURRENT_BINARY_DIR}/Partiels)
-    set(PARTIELS_PACKAGE_SCRIPT ${CMAKE_CURRENT_BINARY_DIR}/PartielsPackage.sh)
-    file(WRITE ${PARTIELS_PACKAGE_SCRIPT} "#!/bin/sh\n\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "PARTIELS_BINARY_PATH=$1\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "rm -rf ${PARTIELS_PACKAGE_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "mkdir -p ${PARTIELS_PACKAGE_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp $PARTIELS_BINARY_PATH/Partiels ${PARTIELS_PACKAGE_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp -r $PARTIELS_BINARY_PATH/PlugIns ${PARTIELS_PACKAGE_DIR}/PlugIns\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp -r $PARTIELS_BINARY_PATH/Preset ${PARTIELS_PACKAGE_DIR}/Preset\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp -r $PARTIELS_BINARY_PATH/Templates ${PARTIELS_PACKAGE_DIR}/Templates\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp -r $PARTIELS_BINARY_PATH/Translations ${PARTIELS_PACKAGE_DIR}/Translations\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp -r $PARTIELS_BINARY_PATH/Scripts ${PARTIELS_PACKAGE_DIR}/Scripts\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/icon.png ${PARTIELS_PACKAGE_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/Partiels.desktop ${PARTIELS_PACKAGE_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/About.txt ${PARTIELS_PACKAGE_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/ChangeLog.txt ${PARTIELS_PACKAGE_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp ${PARTIELS_LICENSES_DIR}/LICENSE.txt ${PARTIELS_PACKAGE_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp ${PARTIELS_LICENSES_DIR}/ThirdPartyLicenses.txt ${PARTIELS_PACKAGE_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cp ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/linux-install.sh ${PARTIELS_PACKAGE_DIR}/Partiels-install.sh\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "cd ${CMAKE_CURRENT_BINARY_DIR}\n")
-    file(APPEND ${PARTIELS_PACKAGE_SCRIPT} "tar zcvf Partiels-Linux.tar.gz Partiels\n")
-    file(CHMOD ${PARTIELS_PACKAGE_SCRIPT} PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
-
-    add_custom_target(PartielsPackage ALL COMMAND ${PARTIELS_PACKAGE_SCRIPT} $<TARGET_FILE_DIR:Partiels>)
-    add_dependencies(PartielsPackage Partiels)
+else()
+    set(CPACK_PACKAGE_FILE_NAME "Partiels-Linux")
+    set(CPACK_GENERATOR "TGZ;DEB")
+    set(CPACK_ARCHIVE_COMPONENT_INSTALL ON)
+    set(CPACK_DEB_COMPONENT_INSTALL ON)
+    set(CPACK_DEBIAN_PACKAGE_NAME "partiels")
+    # The suffix of a pre-release tag is written with a tilde so that Debian sorts the pre-release before the release
+    # (3.1.0~dev3 < 3.1.0)
+    string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+.*" CPACK_DEBIAN_PACKAGE_VERSION ${PARTIELS_BUILD_TAG})
+    string(REPLACE "-" "~" CPACK_DEBIAN_PACKAGE_VERSION ${CPACK_DEBIAN_PACKAGE_VERSION})
+    set(CPACK_DEBIAN_PACKAGE_SECTION "sound")
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    # The web browser component loads WebKitGTK when it is available
+    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37")
 endif()
+include(CPack)
 
 # The extension of Partiels for the Claude desktop application (independent of the platform)
 add_custom_target(PartielsClaudeExtension
@@ -539,9 +605,7 @@ else()
 endif()
 
 ### Translation Key Extraction ###
-set(TRANSLATION_KEYS_FILE "${CMAKE_CURRENT_BINARY_DIR}/Scripts/TranslationKeys.txt")
-
-add_custom_target(PartielsExtractTranslationKeys COMMAND ${CMAKE_COMMAND} -DKEYS_FILE="${TRANSLATION_KEYS_FILE}" -DQUOTED_KEY_LIST=ON -P ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/TranslationKeysExtractor.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+add_custom_target(PartielsExtractTranslationKeys COMMAND ${CMAKE_COMMAND} -DKEYS_FILE="${TRANSLATION_KEYS_FILE}" -DQUOTED_KEY_LIST=ON -P ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/TranslationKeysExtractor.cmake BYPRODUCTS ${TRANSLATION_KEYS_FILE} WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 add_dependencies(Partiels PartielsExtractTranslationKeys)
 
 add_custom_target(PartielsUpdateTranslationFrench COMMAND ${CMAKE_COMMAND} -DKEYS_FILE="${TRANSLATION_KEYS_FILE}" -DTRANS_FILE="${PARTIELS_BINARYDATA_DIRECTORY}/Translations/French.txt" -DOUT_FILE="${CMAKE_CURRENT_BINARY_DIR}/Translations/French.txt" -P ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/TranslationKeysUpdater.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
