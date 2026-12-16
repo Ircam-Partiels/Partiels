@@ -207,7 +207,7 @@ void Application::Properties::loadFromFile(PropertyType type)
 #if JUCE_MAC
                     return exeFile.getParentDirectory().getSiblingFile("Resources");
 #else
-                    return exeFile;
+                    return exeFile.getParentDirectory();
 #endif
                 }()
                                                     .getChildFile("Preset")
