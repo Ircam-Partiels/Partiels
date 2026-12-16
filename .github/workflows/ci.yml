@@ -97,11 +97,37 @@ jobs:
       run: cmake --build ${{ github.workspace }}/build
     - name: Test
       run: ctest -C ${{ env.build_type }} -VV --test-dir ${{ github.workspace }}/build --output-on-failure
+    - name: Package
+      run: cmake --build ${{ github.workspace }}/build --target package
+    - name: Test Packages
+      run: |
+        sudo apt install -y desktop-file-utils ${{ github.workspace }}/build/Partiels-Linux.deb
+        test -f /opt/Partiels/Preset/Partiels.trackpresets.settings
+        test -z "$(desktop-file-validate /usr/share/applications/Partiels.desktop)"
+        Partiels --version
+        Partiels --plugin-list --format=json | grep -q "partiels-vamp-plugins:partielsspectrogram"
+        sudo apt remove -y partiels
+        test ! -e /opt/Partiels && test ! -e /usr/bin/Partiels
+        mkdir -p ${{ runner.temp }}/Archive
+        tar -xzf ${{ github.workspace }}/build/Partiels-Linux.tar.gz -C ${{ runner.temp }}/Archive
+        ${{ runner.temp }}/Archive/Partiels/Partiels-install.sh
+        test -f /opt/Partiels/Preset/Partiels.trackpresets.settings
+        Partiels --plugin-list --format=json | grep -q "partiels-vamp-plugins:partielsspectrogram"
+        ${{ runner.temp }}/Archive/Partiels/Partiels-install.sh --uninstall
+        test ! -e /opt/Partiels && test ! -e /usr/bin/Partiels
+        ${{ runner.temp }}/Archive/Partiels/Partiels-install.sh --home
+        test -f $HOME/opt/Partiels/Preset/Partiels.trackpresets.settings
+        test -z "$(desktop-file-validate $HOME/.local/share/applications/Partiels.desktop)"
+        PATH=$HOME/.local/bin:$PATH Partiels --plugin-list --format=json | grep -q "partiels-vamp-plugins:partielsspectrogram"
+        ${{ runner.temp }}/Archive/Partiels/Partiels-install.sh --uninstall --home
+        test ! -e $HOME/opt/Partiels && test ! -e $HOME/.local/bin/Partiels
     - name: Artifact
       uses: actions/upload-artifact@v7.0.2
       with:
         name: Partiels-Linux
-        path: ${{ github.workspace }}/build/Partiels-Linux.tar.gz
+        path: |
+          ${{ github.workspace }}/build/Partiels-Linux.tar.gz
+          ${{ github.workspace }}/build/Partiels-Linux.deb
     - name: Release
       uses: softprops/action-gh-release@v3
       if: ${{ env.is_release == 'true' }}
@@ -111,7 +137,9 @@ jobs:
         fail_on_unmatched_files: true
         generate_release_notes: true
         body_path: ${{ github.workspace }}/build/Partiels-Release.md
-        files: ${{ github.workspace }}/build/Partiels-Linux.tar.gz
+        files: |
+          ${{ github.workspace }}/build/Partiels-Linux.tar.gz
+          ${{ github.workspace }}/build/Partiels-Linux.deb
   # Compiles, tests and packages the plugin for Windows.
   Windows:
     runs-on: windows-2022
@@ -128,6 +156,7 @@ jobs:
       run: |
         magick --version
         Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+        Test-Path "$env:WIX\bin\candle.exe"
     - run: nuget install Microsoft.Web.WebView2 -OutputDirectory "$env:GITHUB_WORKSPACE/packages"
     - name: Configure
       run: cmake -B ${{ github.workspace }}/build -G "Visual Studio 17 2022" -A x64 -DPARTIELS_BUILD_TAG="${{ env.version_name }}" "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$($env:GITHUB_WORKSPACE -replace '\\','/')/packages"
@@ -135,11 +164,16 @@ jobs:
       run: cmake --build ${{ github.workspace }}/build --config ${{ env.build_type }}
     - name: Test
       run: ctest -C ${{ env.build_type }} -VV --test-dir ${{ github.workspace }}/build --output-on-failure
+    # The package target is used rather than the cpack command that conflicts with the one of Chocolatey
+    - name: Package
+      run: cmake --build ${{ github.workspace }}/build --config ${{ env.build_type }} --target package
     - name: Artifact
       uses: actions/upload-artifact@v7.0.2
       with:
         name: Partiels-Windows
-        path: ${{ github.workspace }}/build/Partiels-Windows.exe
+        path: |
+          ${{ github.workspace }}/build/Partiels-Windows.exe
+          ${{ github.workspace }}/build/Partiels-Windows.msi
     - name: Release
       uses: softprops/action-gh-release@v3
       if: ${{ env.is_release == 'true' }}
@@ -149,7 +183,9 @@ jobs:
         fail_on_unmatched_files: true
         generate_release_notes: true
         body_path: ${{ github.workspace }}/build/Partiels-Release.md
-        files: ${{ github.workspace }}/build/Partiels-Windows.exe
+        files: |
+          ${{ github.workspace }}/build/Partiels-Windows.exe
+          ${{ github.workspace }}/build/Partiels-Windows.msi
   # Compiles, tests and packages the plugin for MacOS.
   MacOS:
     name: ${{ matrix.name }}
@@ -174,7 +210,6 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: 20
-    - run: npm install -g appdmg
     - run: brew install imagemagick
     - name: Prepare
       if: ${{ env.is_notarized == 'true' }}
@@ -229,28 +264,12 @@ jobs:
       run: |
         ditto -c -k --keepParent "${{ github.workspace }}/build/Partiels.app" "${{ github.workspace }}/build/Partiels.zip"
         sh "${{ github.workspace }}/BinaryData/Resource/macos-notarize.sh" "${{ github.workspace }}/build/Partiels.zip" "${{ github.workspace }}/build/Partiels.app"
-    - name: Build Disk Image (no signing)
-      if: ${{ env.is_notarized == 'false' }}
+    # The packages are created from the exported (and notarized) application, signed if the application is signed
+    - name: Package
       run: |
-        appdmg "${{ github.workspace }}/BinaryData/Resource/macos-dmg-config-no-signing.json" "${{ github.workspace }}/build/Partiels-${{ matrix.name }}.dmg"
-        xcrun rez -append "${{ github.workspace }}/BinaryData/Resource/macos-dmg-icon.rsrc" -o "${{ github.workspace }}/build/Partiels-${{ matrix.name }}.dmg"
-        xcrun setFile -a C "${{ github.workspace }}/build/Partiels-${{ matrix.name }}.dmg"
-    - name: Build Disk Image
-      if: ${{ env.is_notarized == 'true' }}
-      run: |
-        appdmg "${{ github.workspace }}/BinaryData/Resource/macos-dmg-config.json" "${{ github.workspace }}/build/Partiels-${{ matrix.name }}.dmg"
-        xcrun rez -append "${{ github.workspace }}/BinaryData/Resource/macos-dmg-icon.rsrc" -o "${{ github.workspace }}/build/Partiels-${{ matrix.name }}.dmg"
-        xcrun setFile -a C "${{ github.workspace }}/build/Partiels-${{ matrix.name }}.dmg"
-    - name: Build Installer Package (no signing)
-      if: ${{ env.is_notarized == 'false' }}
-      run: |
-        version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${{ github.workspace }}/build/Partiels.app/Contents/Info.plist")
-        pkgbuild --component "${{ github.workspace }}/build/Partiels.app" --version "$version" --identifier fr.ircam.dev.partiels --install-location /Applications "${{ github.workspace }}/build/Partiels-${{ matrix.name }}.pkg"
-    - name: Build Installer Package
-      if: ${{ env.is_notarized == 'true' }}
-      run: |
-        version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${{ github.workspace }}/build/Partiels.app/Contents/Info.plist")
-        pkgbuild --component "${{ github.workspace }}/build/Partiels.app" --version "$version" --identifier fr.ircam.dev.partiels --install-location /Applications --sign "Developer ID Installer: INST RECHER COORD ACOUST MUSICALE (${{ secrets.DEV_TEAM_APPLE_ID }})" "${{ github.workspace }}/build/Partiels-${{ matrix.name }}.pkg"
+        rm -rf "${{ github.workspace }}/build/Partiels_artefacts/${{ env.build_type }}/Partiels.app"
+        ditto "${{ github.workspace }}/build/Partiels.app" "${{ github.workspace }}/build/Partiels_artefacts/${{ env.build_type }}/Partiels.app"
+        cd "${{ github.workspace }}/build" && cpack -C ${{ env.build_type }}
     - name: Notarize Installer Package
       if: ${{ env.is_notarized == 'true' }}
       run: sh "${{ github.workspace }}/BinaryData/Resource/macos-notarize.sh" "${{ github.workspace }}/build/Partiels-${{ matrix.name }}.pkg"
