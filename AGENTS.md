@@ -20,6 +20,9 @@ All commands below use `build-agent` as the build directory. Do not reuse or del
   - `UnitTests` runs `Partiels --unit-tests`; the other tests run CLI exports and compare their output with the expected files in [BinaryData/Tests](BinaryData/Tests).
   - New tests are declared with `add_test` in [CMakeLists.txt](CMakeLists.txt).
   - To check a user interface change visually, set `PARTIELS_TEST_SNAPSHOT_DIRECTORY` to a directory before running `Partiels --unit-tests`: the unit tests then save PNG snapshots of the components they test in it. Use the helpers of [AnlTestSnapshot.h](Source/Misc/AnlTestSnapshot.h) in the unit tests of new components (see `AboutTest` in [AnlApplicationAbout.cpp](Source/Application/AnlApplicationAbout.cpp)).
+- Package: `cmake --build build-agent --target package` creates the packages with CPack (DMG and installer package on macOS, Inno Setup and MSI installers on Windows, archive and Debian package on Linux; the Windows installers require Inno Setup and the WiX Toolset v3).
+  - Declare the files distributed with the application with `partiels_add_resources` in [CMakeLists.txt](CMakeLists.txt): they are copied next to the binary after each build (in the bundle resources on macOS), so that the tests use them, and installed by the packages.
+  - The components installed by each package are selected in [CPackProjectConfig.cmake](BinaryData/Resource/CPackProjectConfig.cmake); the packages are signed by [CPackPostBuild.cmake](BinaryData/Resource/CPackPostBuild.cmake).
 
 ## Running the CLI
 - Binary location under `build-agent/Partiels_artefacts/Debug/`:
