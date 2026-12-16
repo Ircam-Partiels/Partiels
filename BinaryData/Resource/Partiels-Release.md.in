@@ -1,9 +1,9 @@
 ## Downloads
 ### Partiels
-- MacOS (ARM): [Partiels-MacOS-ARM.dmg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-ARM.dmg)
-- MacOS (Intel): [Partiels-MacOS-Intel.dmg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-Intel.dmg)
-- Windows: [Partiels-Windows.exe](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Windows.exe)
-- Linux: [Partiels-Linux.tar.gz](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Linux.tar.gz)
+- MacOS (ARM): [Partiels-MacOS-ARM.dmg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-ARM.dmg), [Partiels-MacOS-ARM.pkg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-ARM.pkg)
+- MacOS (Intel): [Partiels-MacOS-Intel.dmg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-Intel.dmg), [Partiels-MacOS-Intel.pkg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-Intel.pkg)
+- Windows: [Partiels-Windows.exe](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Windows.exe), [Partiels-Windows.msi](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Windows.msi)
+- Linux: [Partiels-Linux.deb](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Linux.deb), [Partiels-Linux.tar.gz](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Linux.tar.gz)
 - Manual: [Partiels-Manual.pdf](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Manual.pdf)
 - Patchs: [Partiels-Patchs.zip](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Patchs.zip)
 - Claude Extension: [Partiels.mcpb](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels.mcpb)
