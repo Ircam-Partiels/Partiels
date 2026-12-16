@@ -31,12 +31,20 @@ Partiels is free software, available for macOS, Windows and Linux.
 
 		<LinkButton href="https://github.com/Ircam-Partiels/Partiels/releases/latest/download/Partiels-Windows.exe" icon="download">Windows installer (.exe)</LinkButton>
 
-		Run the installer and follow the instructions.
+		Run the installer and follow the instructions. A [Windows Installer package (.msi)](https://github.com/Ircam-Partiels/Partiels/releases/latest/download/Partiels-Windows.msi) is also available, for example for deployments managed by an administrator.
 	</TabItem>
 	<TabItem label="Linux" icon="linux">
-		<LinkButton href="https://github.com/Ircam-Partiels/Partiels/releases/latest/download/Partiels-Linux.tar.gz" icon="download">Linux archive (.tar.gz)</LinkButton>
+		<LinkButton href="https://github.com/Ircam-Partiels/Partiels/releases/latest/download/Partiels-Linux.deb" icon="download">Debian package (.deb)</LinkButton>
+		<LinkButton href="https://github.com/Ircam-Partiels/Partiels/releases/latest/download/Partiels-Linux.tar.gz" icon="download" variant="secondary">Linux archive (.tar.gz)</LinkButton>
 
-		Extract the archive and run the installation script. Without option, Partiels is installed in `/opt/Partiels` with the desktop integration and the `Partiels` command (root or `sudo` access required). The `--home` option installs Partiels in `$HOME/opt/Partiels` instead.
+		On Debian, Ubuntu and derived distributions, install the package with the package manager. Partiels is installed in `/opt/Partiels` with the desktop integration and the `Partiels` command.
+
+		```sh
+		sudo apt install ./Partiels-Linux.deb
+		sudo apt remove partiels                # to uninstall
+		```
+
+		On other distributions, extract the archive and run the installation script. Without option, Partiels is installed in `/opt/Partiels` with the desktop integration and the `Partiels` command (root or `sudo` access required). The `--home` option installs Partiels in `$HOME/opt/Partiels` instead.
 
 		```sh
 		tar -xzf Partiels-Linux.tar.gz
