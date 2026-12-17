@@ -44,12 +44,12 @@ Partiels is free software, available for macOS, Windows and Linux.
 		sudo apt remove partiels                # to uninstall
 		```
 
-		On other distributions, extract the archive and run the installation script. Without option, Partiels is installed in `/opt/Partiels` with the desktop integration and the `Partiels` command (root or `sudo` access required). The `--home` option installs Partiels in `$HOME/opt/Partiels` instead.
+		On other distributions, extract the archive and run the installation script. Without option, Partiels is installed in `/opt/Partiels` with the desktop integration and the `Partiels` command (root or `sudo` access required). The `--home` option installs Partiels for the current user only, without root access: in `$HOME/opt/Partiels`, with the desktop integration and the `Partiels` command in `$HOME/.local/bin` (to add to the `PATH` if needed).
 
 		```sh
 		tar -xzf Partiels-Linux.tar.gz
 		./Partiels/Partiels-install.sh          # or ./Partiels/Partiels-install.sh --home
-		./Partiels/Partiels-install.sh --uninstall
+		./Partiels/Partiels-install.sh --uninstall   # with --home for a user installation
 		```
 	</TabItem>
 </Tabs>
