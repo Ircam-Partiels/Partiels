@@ -203,11 +203,10 @@ void Application::Properties::loadFromFile(PropertyType type)
             {
                 auto const embeddedPresetFile = []()
                 {
-                    auto const exeFile = juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile);
 #if JUCE_MAC
-                    return exeFile.getParentDirectory().getSiblingFile("Resources");
+                    return juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile).getParentDirectory().getSiblingFile("Resources");
 #else
-                    return exeFile.getParentDirectory();
+                    return juce::File::getSpecialLocation(juce::File::SpecialLocationType::hostApplicationPath).getParentDirectory();
 #endif
                 }()
                                                     .getChildFile("Preset")

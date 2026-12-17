@@ -218,11 +218,10 @@ void Application::MainMenuModel::updateAppleMenuItems()
 
 juce::File Application::MainMenuModel::getEmbeddedTranslationsDirectory()
 {
-    auto const exeFile = juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile);
 #if JUCE_MAC
-    return exeFile.getParentDirectory().getSiblingFile("Resources").getChildFile("Translations");
+    return juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile).getParentDirectory().getSiblingFile("Resources").getChildFile("Translations");
 #else
-    return exeFile.getSiblingFile("Translations");
+    return juce::File::getSpecialLocation(juce::File::SpecialLocationType::hostApplicationPath).getSiblingFile("Translations");
 #endif
 }
 

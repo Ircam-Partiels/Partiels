@@ -4,11 +4,10 @@ ANALYSE_FILE_BEGIN
 
 juce::File Application::Accessor::getFactoryTemplateFile()
 {
-    auto const exeFile = juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile);
 #if JUCE_MAC
-    return exeFile.getParentDirectory().getSiblingFile("Resources").getChildFile("Templates").getChildFile("FactoryTemplate.ptldoc");
+    return juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile).getParentDirectory().getSiblingFile("Resources").getChildFile("Templates").getChildFile("FactoryTemplate.ptldoc");
 #else
-    return exeFile.getSiblingFile("Templates").getChildFile("FactoryTemplate.ptldoc");
+    return juce::File::getSpecialLocation(juce::File::SpecialLocationType::hostApplicationPath).getSiblingFile("Templates").getChildFile("FactoryTemplate.ptldoc");
 #endif
 }
 
