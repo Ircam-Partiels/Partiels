@@ -216,7 +216,11 @@ juce::InterprocessConnection* Application::Neuralyzer::Mcp::Server::createConnec
 
 juce::String Application::Neuralyzer::Mcp::Server::getPartielsExecutablePath()
 {
+#if JUCE_MAC
     return juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile).getFullPathName();
+#else
+    return juce::File::getSpecialLocation(juce::File::SpecialLocationType::hostApplicationPath).getFullPathName();
+#endif
 }
 
 juce::Result Application::Neuralyzer::Mcp::Server::createClaudeExtension(juce::File const& file)

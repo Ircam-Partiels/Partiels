@@ -78,11 +78,10 @@ std::vector<juce::File> PluginList::getPluginDirectories(Accessor const& accesso
 
 juce::File PluginList::getPackagePluginDirectory()
 {
-    auto const exeFile = juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile);
 #if JUCE_MAC
-    return exeFile.getParentDirectory().getSiblingFile("PlugIns");
+    return juce::File::getSpecialLocation(juce::File::SpecialLocationType::currentExecutableFile).getParentDirectory().getSiblingFile("PlugIns");
 #else
-    return exeFile.getSiblingFile("PlugIns");
+    return juce::File::getSpecialLocation(juce::File::SpecialLocationType::hostApplicationPath).getSiblingFile("PlugIns");
 #endif
 }
 
