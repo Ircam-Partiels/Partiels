@@ -1,12 +1,22 @@
-## Downloads
-### Partiels
-- MacOS (ARM): [Partiels-MacOS-ARM.dmg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-ARM.dmg), [Partiels-MacOS-ARM.pkg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-ARM.pkg)
-- MacOS (Intel): [Partiels-MacOS-Intel.dmg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-Intel.dmg), [Partiels-MacOS-Intel.pkg](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-MacOS-Intel.pkg)
-- Windows: [Partiels-Windows.exe](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Windows.exe), [Partiels-Windows.msi](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Windows.msi)
-- Linux: [Partiels-Linux.deb](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Linux.deb), [Partiels-Linux.tar.gz](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Linux.tar.gz)
-- Manual: [Partiels-Manual.pdf](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Manual.pdf)
-- Patchs: [Partiels-Patchs.zip](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels-Patchs.zip)
-- Claude Extension: [Partiels.mcpb](https://github.com/Ircam-Partiels/Partiels/releases/download/@PARTIELS_BUILD_TAG@/Partiels.mcpb)
-### Partiels Vamp Plugin Bundles @PARTIELS_VAMP_PLUGINS_TAG@
+## Partiels @PARTIELS_BUILD_TAG@
+
+| System | Recommended | Other format |
+| --- | --- | --- |
+| macOS (Apple Silicon) | [Disk image (.dmg)](@PARTIELS_DOWNLOAD_URL@/Partiels-MacOS-ARM.dmg) | [Installer (.pkg)](@PARTIELS_DOWNLOAD_URL@/Partiels-MacOS-ARM.pkg) |
+| macOS (Intel) | [Disk image (.dmg)](@PARTIELS_DOWNLOAD_URL@/Partiels-MacOS-Intel.dmg) | [Installer (.pkg)](@PARTIELS_DOWNLOAD_URL@/Partiels-MacOS-Intel.pkg) |
+| Windows | [Installer (.exe)](@PARTIELS_DOWNLOAD_URL@/Partiels-Windows.exe) | [Windows Installer package (.msi)](@PARTIELS_DOWNLOAD_URL@/Partiels-Windows.msi) |
+| Linux | [Debian and Ubuntu package (.deb)](@PARTIELS_DOWNLOAD_URL@/Partiels-Linux.deb) | [Archive for other distributions (.tar.gz)](@PARTIELS_DOWNLOAD_URL@/Partiels-Linux.tar.gz) |
+
+The `.pkg` and `.msi` suit the deployment on several computers.
+
+| Resource | Download |
+| --- | --- |
+| Manual | [Partiels-Manual.pdf](@PARTIELS_DOWNLOAD_URL@/Partiels-Manual.pdf) |
+| Max and Pure Data patches | [Partiels-Patchs.zip](@PARTIELS_DOWNLOAD_URL@/Partiels-Patchs.zip) |
+| Claude extension | [Partiels.mcpb](@PARTIELS_DOWNLOAD_URL@/Partiels.mcpb) |
+
+## Partiels Vamp Plugins @PARTIELS_VAMP_PLUGINS_TAG@
+
 @PARTIELS_VAMP_PLUGINS_BUNDLES@
-- Manuals: [Partiels-Vamp-Plugins-Manuals.zip](https://github.com/Ircam-Partiels/Partiels-Vamp-Plugins/releases/download/@PARTIELS_VAMP_PLUGINS_TAG@/Partiels-Vamp-Plugins-Manuals.zip)
+
+Manuals: [Partiels-Vamp-Plugins-Manuals.zip](@PARTIELS_VAMP_PLUGINS_DOWNLOAD_URL@/Partiels-Vamp-Plugins-Manuals.zip)
