@@ -2,9 +2,7 @@
 
 ThisPath="$( cd -- "$(dirname "$0")" >/dev/null 2>&1 ; pwd -P )"
 Uninstall=0
-Help=0
 UseHome=0
-HasRootAccess=0 # 0 for no, 1 for root, 2 for sudo-available
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -14,78 +12,59 @@ while [ $# -gt 0 ]; do
         --uninstall)
             Uninstall=1
         ;;
-         --help)
+        --help)
             echo "Usage: $0 with optional arguments"
-            echo "  --uninstall (uninstall the Partiels application, its desktop integration and the usr local bin symlink)"
-            echo "  --home (use "$HOME/opt/Partiels" instead of "opt/Partiels")"
+            echo "  --uninstall (uninstall the Partiels application, its desktop integration and the Partiels command)"
+            echo "  --home (install for the current user in \"\$HOME/opt/Partiels\" with the Partiels command in \"\$HOME/.local/bin\", without root access)"
             exit 0
         ;;
         *)
-        break
+            printf '\033[0;31m%s\033[0m\n' "Unknown option $1 (see --help)"
+            exit 1
         ;;
     esac
     shift
 done
 
-if [ "$UID" = "0" ] || [ "$(id -ur)" = "0" ]; then
-    HasRootAccess=1
-else
-    which sudo 2>&1 1> /dev/null
-    if [ "$?" = "0" ]; then 
-        HasRootAccess=2; 
-    fi
-fi
-
 if [ "$UseHome" = "1" ]; then
-    if [ "$HasRootAccess" = "1" ]; then
-        echo '\033[0;31m' "Running as root, if you wish to do a user-local install, please run this installer as a regular user."
-        echo '\033[0m'
-        exit -1
+    if [ "$(id -u)" = "0" ]; then
+        printf '\033[0;31m%s\033[0m\n' "Running as root, if you wish to do a user-local install, please run this installer as a regular user."
+        exit 1
     fi
+    Sudo=""
     InstallPath="$HOME/opt/Partiels"
+    BinPath="$HOME/.local/bin"
+    DesktopPath="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 else
-    if [ "$HasRootAccess" = "0" ]; then
-        echo '\033[0;31m' "Running as a regular user, if you wish to do a global install, please run this installer as a root (or install sudo)."
-        echo '\033[0m'
-        exit -1
+    if [ "$(id -u)" = "0" ]; then
+        Sudo=""
+    elif command -v sudo >/dev/null 2>&1; then
+        Sudo="sudo"
+    else
+        printf '\033[0;31m%s\033[0m\n' "Running as a regular user, if you wish to do a global install, please run this installer as root (or install sudo), or use the --home option."
+        exit 1
     fi
     InstallPath="/opt/Partiels"
+    BinPath="/usr/bin"
+    DesktopPath="/usr/share/applications"
 fi
 
 if [ "$Uninstall" = "1" ]; then
-    if [ "$HasRootAccess" = "0" ]; then
-        echo '\033[0;34m'"Uninstalling Partiels from $InstallPath without desktop integration nor the usr local bin symlink"
-        echo '\033[0m'
-    else
-        echo '\033[0;34m'"Uninstalling Partiels from $InstallPath, its desktop integration and the usr local bin symlink"
-        echo '\033[0m'
-    fi
-    if [ "$HasRootAccess" = "1" ]; then
-    	rm -rf $InstallPath
-        rm -f /usr/bin/Partiels
-        rm -f /usr/share/applications/Partiels.desktop
-    elif [ "$HasRootAccess" = "2" ]; then
-    	sudo rm -rf $InstallPath
-        sudo rm -f /usr/bin/Partiels
-        sudo rm -f /usr/share/applications/Partiels.desktop
-    fi
+    printf '\033[0;34m%s\033[0m\n' "Uninstalling Partiels from $InstallPath, its desktop integration and the Partiels command"
+    $Sudo rm -rf "$InstallPath" || exit 1
+    $Sudo rm -f "$BinPath/Partiels" "$DesktopPath/Partiels.desktop" || exit 1
 else
-    if [ "$HasRootAccess" = "0" ]; then
-        echo '\033[0;34m'"Installing Partiels to $InstallPath without desktop integration nor usr local bin symlink"
-        echo '\033[0m'
-    else
-        echo '\033[0;34m'"Installing Partiels to $InstallPath with desktop integration and usr local bin symlink"
-        echo '\033[0m'
-    fi
-    if [ "$HasRootAccess" = "1" ]; then
-    	mkdir -p $InstallPath
-    	cp -rf $ThisPath/. $InstallPath/
-        ln -sf $InstallPath/Partiels /usr/bin/Partiels
-        cp -f $ThisPath/Partiels.desktop /usr/share/applications
-    elif [ "$HasRootAccess" = "2" ]; then
-    	sudo mkdir -p $InstallPath
-    	sudo cp -rf $ThisPath/. $InstallPath/
-        sudo ln -sf $InstallPath/Partiels /usr/bin/Partiels
-        sudo cp -f $ThisPath/Partiels.desktop /usr/share/applications
-    fi
+    printf '\033[0;34m%s\033[0m\n' "Installing Partiels to $InstallPath with its desktop integration and the Partiels command in $BinPath"
+    $Sudo mkdir -p "$InstallPath" "$BinPath" "$DesktopPath" || exit 1
+    $Sudo cp -rf "$ThisPath/." "$InstallPath/" || exit 1
+    $Sudo ln -sf "$InstallPath/Partiels" "$BinPath/Partiels" || exit 1
+    # The desktop entry refers to the Partiels command and to the icon of the installation directory
+    sed -e "s|/usr/bin/Partiels|$BinPath/Partiels|" -e "s|/opt/Partiels/|$InstallPath/|" "$ThisPath/Partiels.desktop" | $Sudo tee "$DesktopPath/Partiels.desktop" > /dev/null || exit 1
+    case ":$PATH:" in
+        *":$BinPath:"*)
+        ;;
+        *)
+            printf '\033[0;33m%s\033[0m\n' "Add $BinPath to the PATH to run the Partiels command from a terminal."
+        ;;
+    esac
 fi
