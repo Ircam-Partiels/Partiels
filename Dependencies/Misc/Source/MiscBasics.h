@@ -33,7 +33,7 @@
 #elif JUCE_GCC
 #pragma GCC diagnostic pop
 #endif
-#include "../Dependencies/magic_enum/magic_enum.hpp"
+#include <magic_enum/magic_enum.hpp>
 
 constexpr std::size_t operator""_z(unsigned long long n)
 {
