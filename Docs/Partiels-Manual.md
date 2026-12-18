@@ -210,6 +210,8 @@ Partiels allows you to control many elements of a document by adding tracks, org
 
 With each action, Partiels temporarily saves the current state of the document and if for some (unlikely) reason the application crashes. Upon reopening, Partiels will allow you to restore the document you were working on just before the crash.  
 
+When the application crashes, the operating system saves a crash report (Partiels saves it on Linux). Upon reopening, Partiels offers to send this report to the developers: an email is prepared in your email application and the report is shown in the file browser so that you can attach it to the email, and describe what you were doing when the application crashed, before sending it.  
+
 <div style="page-break-after: always;"></div>
 
 ## 4. Create new tracks
