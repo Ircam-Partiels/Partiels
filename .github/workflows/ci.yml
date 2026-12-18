@@ -167,6 +167,8 @@ jobs:
     # The package target is used rather than the cpack command that conflicts with the one of Chocolatey
     - name: Package
       run: cmake --build ${{ github.workspace }}/build --config ${{ env.build_type }} --target package
+    - name: Package PDB Archive
+      run: Compress-Archive -Path "${{ github.workspace }}/build/Partiels_artefacts/${{ env.build_type }}/Partiels.pdb" -DestinationPath "${{ github.workspace }}/build/Partiels-Windows.pdb.zip"
     - name: Artifact
       uses: actions/upload-artifact@v7.0.2
       with:
@@ -174,6 +176,7 @@ jobs:
         path: |
           ${{ github.workspace }}/build/Partiels-Windows.exe
           ${{ github.workspace }}/build/Partiels-Windows.msi
+          ${{ github.workspace }}/build/Partiels-Windows.pdb.zip
     - name: Release
       uses: softprops/action-gh-release@v3
       if: ${{ env.is_release == 'true' }}
@@ -186,6 +189,7 @@ jobs:
         files: |
           ${{ github.workspace }}/build/Partiels-Windows.exe
           ${{ github.workspace }}/build/Partiels-Windows.msi
+          ${{ github.workspace }}/build/Partiels-Windows.pdb.zip
   # Compiles, tests and packages the plugin for MacOS.
   MacOS:
     name: ${{ matrix.name }}
