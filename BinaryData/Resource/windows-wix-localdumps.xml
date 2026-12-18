@@ -1,0 +1,16 @@
+<!-- Windows Error Reporting saves a dump in %LOCALAPPDATA%\CrashDumps when Partiels crashes so that the user can send it
+     to the developers -->
+<CPackWiXPatch>
+    <CPackWiXFragment Id="#PRODUCT">
+        <DirectoryRef Id="TARGETDIR">
+            <Component Id="CM_PartielsLocalDumps" Guid="4DB65B80-1ECC-4AE1-97BF-03F44E905F73" Win64="yes">
+                <RegistryKey Root="HKLM" Key="SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Partiels.exe" ForceDeleteOnUninstall="yes">
+                    <RegistryValue Type="integer" Name="DumpType" Value="1" KeyPath="yes"/>
+                </RegistryKey>
+            </Component>
+        </DirectoryRef>
+    </CPackWiXFragment>
+    <CPackWiXFragment Id="#PRODUCTFEATURE">
+        <ComponentRef Id="CM_PartielsLocalDumps"/>
+    </CPackWiXFragment>
+</CPackWiXPatch>

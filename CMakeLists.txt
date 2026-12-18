@@ -557,6 +557,10 @@ elseif(WIN32)
     set(CPACK_INNOSETUP_SETUP_InfoBeforeFile "${PARTIELS_BINARY_DIR_NAT}\\Install.txt")
     set(CPACK_INNOSETUP_SETUP_WizardImageFile "${PARTIELS_BINARYDATA_DIRECTORY_NAT}\\Resource\\Ircam-logo-noir-RS.bmp")
     set(CPACK_INNOSETUP_SETUP_WizardSmallImageFile "${PARTIELS_BINARYDATA_DIRECTORY_NAT}\\Resource\\windows-inno-small.bmp")
+    # The installers define the LocalDumps key of the application so that Windows Error Reporting saves a dump when the
+    # application crashes
+    set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${PARTIELS_BINARYDATA_DIRECTORY_NAT}\\Resource\\windows-inno-localdumps.iss")
+    set(CPACK_WIX_PATCH_FILE ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/windows-wix-localdumps.xml)
     set(CPACK_WIX_UPGRADE_GUID "CBFAAA43-076D-4736-BC91-F465413590DC")
     set(CPACK_WIX_PRODUCT_ICON ${PARTIELS_GENERATED_SOURCES_DIRECTORY}/icon.ico)
     set(CPACK_WIX_PROGRAM_MENU_FOLDER ".")
