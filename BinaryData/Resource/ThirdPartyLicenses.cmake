@@ -111,6 +111,8 @@ function(partiels_generate_third_party_licenses OUTPUT_FILE)
         FILES "Dependencies/tinycolormap/LICENSE")
     partiels_append_third_party_license(${OUTPUT_FILE} NAME "Magic Enum C++" LICENSE "MIT" URL "https://github.com/Neargye/magic_enum"
         FILES "Dependencies/magic_enum/LICENSE")
+    partiels_append_third_party_license(${OUTPUT_FILE} NAME "Nunito Sans font" LICENSE "OFL-1.1" URL "https://github.com/Fonthausen/NunitoSans"
+        FILES "BinaryData/Fonts/OFL.txt")
     partiels_append_third_party_license(${OUTPUT_FILE} NAME "Mermaid and its bundled dependencies" LICENSE "MIT, ISC, BSD-3-Clause, Apache-2.0, MPL-2.0 OR Apache-2.0, Unlicense" URL "https://mermaid.js.org"
         FILES "BinaryData/Neuralyzer/Mermaid/ThirdPartyLicenses.txt")
 
