@@ -14,6 +14,34 @@ namespace
         return juce::FileLogger::getSystemLogFileFolder().getChildFile(ProjectInfo::projectName).getChildFile("CrashReport.txt");
     }
 
+    //! @brief The crash handler of the application
+    //! @details Linux doesn't generate crash reports: the crash handler saves a report with the backtrace (with the
+    //! offsets of the frames in the binary to symbolize with addr2line), then the signal is raised again with its default
+    //! action so that the system terminates the application (and saves a core dump if enabled) rather than JUCE that
+    //! kills it.
+    //! @param data The number of the signal
+    void handleCrash(void* data)
+    {
+        auto const signalNumber = static_cast<int>(reinterpret_cast<juce::pointer_sized_int>(data));
+        juce::String report;
+        report << ProjectInfo::projectName << " v" << PARTIELS_BUILD_TAG << " (" << PARTIELS_BUILD_ID << ")" << juce::newLine;
+        report << "Date: " << juce::Time::getCurrentTime().toString(true, true) << juce::newLine;
+        report << "System: " << juce::SystemStats::getOperatingSystemName() << juce::newLine;
+        report << "CPU: " << juce::SystemStats::getCpuModel() << " (" << juce::SystemStats::getNumCpus() << " cores)" << juce::newLine;
+        report << "Memory: " << juce::SystemStats::getMemorySizeInMegabytes() << " MB" << juce::newLine;
+        report << "Signal: " << signalNumber << " (" << strsignal(signalNumber) << ")" << juce::newLine;
+        report << "Backtrace:" << juce::newLine;
+        report << juce::SystemStats::getStackBacktrace();
+        getCrashReportFile().replaceWithText(report);
+
+        ::signal(signalNumber, SIG_DFL);
+        sigset_t signals;
+        sigemptyset(&signals);
+        sigaddset(&signals, signalNumber);
+        pthread_sigmask(SIG_UNBLOCK, &signals, nullptr);
+        ::raise(signalNumber);
+    }
+
     //! @brief The fraction of the scale of the system that JUCE doesn't apply
     //! @details JUCE only applies an integer scale (XSettings Gdk/WindowScalingFactor, gsettings scaling-factor or the
     //! rounded DPI of the monitor) and ignores the X resource Xft.dpi in which the desktop environments save the
@@ -111,30 +139,7 @@ void Application::Instance::initialise(juce::String const& commandLine)
     juce::Logger::setCurrentLogger(mLogger.get());
 
 #if JUCE_LINUX
-    // Linux doesn't generate crash reports: the crash handler saves a report with the backtrace (with the offsets of the
-    // frames in the binary to symbolize with addr2line), then the signal is raised again with its default action so that
-    // the system terminates the application (and saves a core dump if enabled) rather than JUCE that kills it
-    juce::SystemStats::setApplicationCrashHandler([](void* data)
-                                                  {
-                                                      auto const signalNumber = static_cast<int>(reinterpret_cast<juce::pointer_sized_int>(data));
-                                                      juce::String report;
-                                                      report << ProjectInfo::projectName << " v" << PARTIELS_BUILD_TAG << " (" << PARTIELS_BUILD_ID << ")" << juce::newLine;
-                                                      report << "Date: " << juce::Time::getCurrentTime().toString(true, true) << juce::newLine;
-                                                      report << "System: " << juce::SystemStats::getOperatingSystemName() << juce::newLine;
-                                                      report << "CPU: " << juce::SystemStats::getCpuModel() << " (" << juce::SystemStats::getNumCpus() << " cores)" << juce::newLine;
-                                                      report << "Memory: " << juce::SystemStats::getMemorySizeInMegabytes() << " MB" << juce::newLine;
-                                                      report << "Signal: " << signalNumber << " (" << strsignal(signalNumber) << ")" << juce::newLine;
-                                                      report << "Backtrace:" << juce::newLine;
-                                                      report << juce::SystemStats::getStackBacktrace();
-                                                      getCrashReportFile().replaceWithText(report);
-
-                                                      ::signal(signalNumber, SIG_DFL);
-                                                      sigset_t signals;
-                                                      sigemptyset(&signals);
-                                                      sigaddset(&signals, signalNumber);
-                                                      pthread_sigmask(SIG_UNBLOCK, &signals, nullptr);
-                                                      ::raise(signalNumber);
-                                                  });
+    juce::SystemStats::setApplicationCrashHandler(handleCrash);
 #endif
 
     if(isMcpHost)
