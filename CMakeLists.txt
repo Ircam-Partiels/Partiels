@@ -303,6 +303,9 @@ juce_add_binary_data(AnlIconsData HEADER_NAME "AnlIconsData.h" NAMESPACE AnlIcon
 file(GLOB PartielsCursorsDataSources ${PARTIELS_BINARYDATA_DIRECTORY}/Cursors/*.png)
 juce_add_binary_data(AnlCursorsData HEADER_NAME "AnlCursorsData.h" NAMESPACE AnlCursorsData SOURCES ${PartielsCursorsDataSources})
 
+file(GLOB PartielsFontsDataSources ${PARTIELS_BINARYDATA_DIRECTORY}/Fonts/*.ttf)
+juce_add_binary_data(MiscFontsData HEADER_NAME "MiscFontsData.h" NAMESPACE MiscFontsData SOURCES ${PartielsFontsDataSources})
+
 file(GLOB PartielsNeuralyzerDataSources
     ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/*.js
     ${PARTIELS_BINARYDATA_DIRECTORY}/Neuralyzer/*.json
@@ -353,7 +356,7 @@ target_link_libraries(Partiels PRIVATE
     hnswlib::hnswlib
     md4c-html
     sdif
-    MiscData
+    MiscFontsData
     TestResultsData
     AnlResourceData
     AnlIconsData

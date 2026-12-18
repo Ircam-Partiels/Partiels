@@ -1,11 +1,3 @@
-set(MiscBinaryDir ${CMAKE_CURRENT_LIST_DIR}/BinaryData)
-
-file(GLOB MiscFontsDataSources ${MiscBinaryDir}/Fonts/*.ttf)
-juce_add_binary_data(MiscFontsData HEADER_NAME "MiscFontsData.h" NAMESPACE MiscFontsData SOURCES ${MiscFontsDataSources})
-
-add_library(MiscData INTERFACE)
-target_link_libraries(MiscData INTERFACE MiscFontsData)
-
 set(MiscSourceDir "${CMAKE_CURRENT_LIST_DIR}/Source")
 if(APPLE)
    file(GLOB MiscSource ${MiscSourceDir}/*.cpp ${MiscSourceDir}/*.h ${MiscSourceDir}/*.mm)
@@ -42,7 +34,6 @@ function(target_misc_setup target )
         target_compile_definitions(${target} PUBLIC MISC_TRANSPORT_ENABLED)
         target_sources(${target} PRIVATE ${MiscTransportSource})
     endif()
-    target_link_libraries(${target} PRIVATE MiscData)
     if(UNIX AND NOT APPLE)
         target_link_libraries(${target} PRIVATE atomic)
     endif()
