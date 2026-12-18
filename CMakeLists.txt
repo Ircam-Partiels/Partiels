@@ -394,6 +394,10 @@ target_enable_xcode_full_warnings(partiels-vamp-plugins)
 
 if(WIN32)
     target_compile_options(Partiels PRIVATE /wd4244)
+    # The program database is generated in release to symbolize the dumps saved by Windows Error Reporting when the
+    # application crashes (the debug information is stored in the object files with /Z7 to be compatible with sccache)
+    target_compile_options(Partiels PRIVATE $<$<CONFIG:Release>:/Z7>)
+    target_link_options(Partiels PRIVATE "$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
     target_compile_options(Partiels PRIVATE -fno-aligned-allocation)
 endif()
