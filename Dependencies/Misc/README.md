@@ -8,7 +8,6 @@ In the CMakeLists.txt file of your project:
 ```cmake
 include(path/to/submodule/Misc.cmake)
 target_sources(MyTarget PRIVATE ${MiscSource})
-target_link_libraries(MyTarget PRIVATE MiscData)
 ```
 In your code:
 ```cpp
