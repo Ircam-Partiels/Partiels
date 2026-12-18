@@ -81,6 +81,15 @@ namespace Application
         void updateLookAndFeel();
         juce::File getBackupFile() const;
         void openStartupFiles();
+
+        //! @brief Finds the crash report of the previous session
+        //! @param previousSessionTime The end of the previous session
+        //! @return The crash report or an empty file if the previous session didn't crash
+        static juce::File findCrashReport(juce::Time const& previousSessionTime);
+
+        //! @brief Asks the user whether the crash report of the previous session should be sent (if any), then checks for a new version
+        void completeStartup();
+
         void checkPluginsQuarantine();
         static Misc::Version parseVersion(juce::String const& content);
 
@@ -122,6 +131,7 @@ namespace Application
 
         std::atomic<bool> mIsPluginListReady{true};
         juce::File mPreviousFile{};
+        juce::File mCrashReport{};
         std::vector<juce::File> mCommandFiles;
         bool mStartupFilesAreLoaded{false};
 
