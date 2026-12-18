@@ -13,6 +13,40 @@ namespace
     {
         return juce::FileLogger::getSystemLogFileFolder().getChildFile(ProjectInfo::projectName).getChildFile("CrashReport.txt");
     }
+
+    //! @brief The fraction of the scale of the system that JUCE doesn't apply
+    //! @details JUCE only applies an integer scale (XSettings Gdk/WindowScalingFactor, gsettings scaling-factor or the
+    //! rounded DPI of the monitor) and ignores the X resource Xft.dpi in which the desktop environments save the
+    //! fractional scale for the X11 applications that apply the scaling themselves (e.g. KDE Plasma). The missing
+    //! fraction is the scale of Xft.dpi divided by the scale already applied by JUCE (so that an integer scale is not
+    //! applied twice).
+    //! @return The missing fraction, or 1 if Xft.dpi is not defined or doesn't exceed the scale applied by JUCE
+    float getSystemScaleFactor()
+    {
+        juce::ChildProcess xrdb;
+        if(!xrdb.start("xrdb -query", juce::ChildProcess::wantStdOut) || !xrdb.waitForProcessToFinish(200) || xrdb.getExitCode() != 0)
+        {
+            return 1.0f;
+        }
+        auto const lines = juce::StringArray::fromLines(xrdb.readAllProcessOutput());
+        for(auto const& line : lines)
+        {
+            if(line.startsWith("Xft.dpi:"))
+            {
+                auto const dpi = line.fromFirstOccurrenceOf(":", false, false).trim().getDoubleValue();
+                auto const* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+                if(dpi <= 0.0 || display == nullptr || display->scale <= 0.0)
+                {
+                    return 1.0f;
+                }
+                auto const juceScale = display->scale / static_cast<double>(juce::Desktop::getInstance().getGlobalScaleFactor());
+                auto const ratio = (dpi / 96.0) / juceScale;
+                MiscDebug("Application", "Xft.dpi " + juce::String(dpi) + " JUCE scale " + juce::String(juceScale) + " ratio " + juce::String(ratio));
+                return ratio > 1.0 ? static_cast<float>(ratio) : 1.0f;
+            }
+        }
+        return 1.0f;
+    }
 } // namespace
 #endif
 
@@ -200,7 +234,14 @@ void Application::Instance::initialise(juce::String const& commandLine)
 
     checkPluginsQuarantine();
 
-    mApplicationListener->onAttrChanged = [&](Accessor const& acsr, AttrType attribute)
+    // The scale of the system that JUCE doesn't apply, combined with the scale chosen by the user
+#if JUCE_LINUX
+    auto const systemScaleFactor = getSystemScaleFactor();
+#else
+    auto const systemScaleFactor = 1.0f;
+#endif
+
+    mApplicationListener->onAttrChanged = [&, systemScaleFactor](Accessor const& acsr, AttrType attribute)
     {
         auto const updateMainMenu = [this](bool refreshWindow = false)
         {
@@ -251,7 +292,7 @@ void Application::Instance::initialise(juce::String const& commandLine)
             {
                 auto const windowState = acsr.getAttr<AttrType::windowState>();
                 auto const scale = acsr.getAttr<AttrType::desktopGlobalScaleFactor>();
-                juce::Desktop::getInstance().setGlobalScaleFactor(scale);
+                juce::Desktop::getInstance().setGlobalScaleFactor(scale * systemScaleFactor);
                 updateMainMenu();
                 break;
             }
