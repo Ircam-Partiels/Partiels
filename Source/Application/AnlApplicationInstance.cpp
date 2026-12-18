@@ -5,6 +5,17 @@
 
 ANALYSE_FILE_BEGIN
 
+#if JUCE_LINUX
+namespace
+{
+    //! @brief The file in which the crash handler saves the report (Linux doesn't generate crash reports)
+    juce::File getCrashReportFile()
+    {
+        return juce::FileLogger::getSystemLogFileFolder().getChildFile(ProjectInfo::projectName).getChildFile("CrashReport.txt");
+    }
+} // namespace
+#endif
+
 juce::String const Application::Instance::getApplicationName()
 {
     return ProjectInfo::projectName;
@@ -26,8 +37,8 @@ void Application::Instance::initialise(juce::String const& commandLine)
     : public juce::Logger
     {
     public:
-        Logger(bool useCerr)
-        : mLogFile(juce::FileLogger::getSystemLogFileFolder().getChildFile(ProjectInfo::projectName).getChildFile("Partiels.log"))
+        Logger(juce::File const& logFile, bool useCerr)
+        : mLogFile(logFile)
         , mUseCerr(useCerr)
         {
             juce::FileLogger::trimFileSize(mLogFile, 128 * 1024);
@@ -58,8 +69,40 @@ void Application::Instance::initialise(juce::String const& commandLine)
     };
 
     auto const isMcpHost = commandLine.startsWith(Neuralyzer::Mcp::Host::defaultArg);
-    mLogger = std::make_unique<Logger>(isMcpHost);
+    auto const logFile = juce::FileLogger::getSystemLogFileFolder().getChildFile(ProjectInfo::projectName).getChildFile("Partiels.log");
+    // The last modification of the log file is the end of the previous session: a more recent crash report of the
+    // application means that the previous session crashed
+    auto const previousSessionTime = logFile.getLastModificationTime();
+    mLogger = std::make_unique<Logger>(logFile, isMcpHost);
     juce::Logger::setCurrentLogger(mLogger.get());
+
+#if JUCE_LINUX
+    // Linux doesn't generate crash reports: the crash handler saves a report with the backtrace (with the offsets of the
+    // frames in the binary to symbolize with addr2line), then the signal is raised again with its default action so that
+    // the system terminates the application (and saves a core dump if enabled) rather than JUCE that kills it
+    juce::SystemStats::setApplicationCrashHandler([](void* data)
+                                                  {
+                                                      auto const signalNumber = static_cast<int>(reinterpret_cast<juce::pointer_sized_int>(data));
+                                                      juce::String report;
+                                                      report << ProjectInfo::projectName << " v" << PARTIELS_BUILD_TAG << " (" << PARTIELS_BUILD_ID << ")" << juce::newLine;
+                                                      report << "Date: " << juce::Time::getCurrentTime().toString(true, true) << juce::newLine;
+                                                      report << "System: " << juce::SystemStats::getOperatingSystemName() << juce::newLine;
+                                                      report << "CPU: " << juce::SystemStats::getCpuModel() << " (" << juce::SystemStats::getNumCpus() << " cores)" << juce::newLine;
+                                                      report << "Memory: " << juce::SystemStats::getMemorySizeInMegabytes() << " MB" << juce::newLine;
+                                                      report << "Signal: " << signalNumber << " (" << strsignal(signalNumber) << ")" << juce::newLine;
+                                                      report << "Backtrace:" << juce::newLine;
+                                                      report << juce::SystemStats::getStackBacktrace();
+                                                      getCrashReportFile().replaceWithText(report);
+
+                                                      ::signal(signalNumber, SIG_DFL);
+                                                      sigset_t signals;
+                                                      sigemptyset(&signals);
+                                                      sigaddset(&signals, signalNumber);
+                                                      pthread_sigmask(SIG_UNBLOCK, &signals, nullptr);
+                                                      ::raise(signalNumber);
+                                                  });
+#endif
+
     if(isMcpHost)
     {
 #if JUCE_MAC
@@ -249,6 +292,10 @@ void Application::Instance::initialise(juce::String const& commandLine)
     mMainMenuModel = std::make_unique<MainMenuModel>(*mWindow.get());
 
     juce::Desktop::getInstance().addDarkModeSettingListener(this);
+
+    // The user is asked whether the crash report should be sent once the startup files are opened (after the restoration of
+    // the document) so that the alert windows don't overlap
+    mCrashReport = findCrashReport(previousSessionTime);
 
     Neuralyzer::Rag::askToDownloadModels([]()
                                          {
@@ -654,10 +701,7 @@ void Application::Instance::openStartupFiles()
         FileManager::openFiles(commandFiles);
         mStartupFilesAreLoaded = true;
 
-        if(mApplicationAccessor->getAttr<AttrType::autoUpdate>())
-        {
-            checkForNewVersion(false, false);
-        }
+        completeStartup();
         return;
     }
 
@@ -698,10 +742,7 @@ void Application::Instance::openStartupFiles()
                                              }
                                              mDocumentFileBased->addChangeListener(this);
                                          }
-                                         if(mApplicationAccessor->getAttr<AttrType::autoUpdate>())
-                                         {
-                                             checkForNewVersion(false, false);
-                                         }
+                                         completeStartup();
                                      });
     }
     else
@@ -712,12 +753,102 @@ void Application::Instance::openStartupFiles()
             MiscDebug("Application", "Reopening last document...");
             FileManager::openDocumentFile(previousFile);
         }
+        completeStartup();
+    }
+    mStartupFilesAreLoaded = true;
+}
+
+juce::File Application::Instance::findCrashReport(juce::Time const& previousSessionTime)
+{
+    // A crash report of the application more recent than the end of the previous session means that the previous session crashed
+    juce::Array<juce::File> crashReports;
+#if JUCE_MAC
+    auto const reportsDir = juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile("Library/Logs/DiagnosticReports");
+    crashReports = reportsDir.findChildFiles(juce::File::findFiles, false, "Partiels-*.ips;Partiels_*.crash");
+#elif JUCE_WINDOWS
+    // Windows Error Reporting saves a report in the queue (until it is sent) or in the archive, and a dump if the
+    // LocalDumps key of the application is defined in the registry (by the installers)
+    auto const appDataDir = juce::File::getSpecialLocation(juce::File::windowsLocalAppData);
+    auto const windowsDir = appDataDir.getChildFile("Microsoft\\Windows");
+    for(auto const& reportsDir : {windowsDir.getChildFile("WER\\ReportQueue"), windowsDir.getChildFile("WER\\ReportArchive")})
+    {
+        for(auto const& reportDirectory : reportsDir.findChildFiles(juce::File::findDirectories, false, "AppCrash_Partiels.exe_*"))
+        {
+            crashReports.add(reportDirectory.getChildFile("Report.wer"));
+        }
+    }
+    crashReports.addArray(appDataDir.getChildFile("CrashDumps").findChildFiles(juce::File::findFiles, false, "Partiels.exe.*.dmp"));
+#elif JUCE_LINUX
+    crashReports.add(getCrashReportFile());
+#endif
+    crashReports.removeIf([&](auto const& file)
+                          {
+                              return !file.existsAsFile() || file.getLastModificationTime() <= previousSessionTime;
+                          });
+    // The most recent report is sent, a dump being preferred because it contains the backtraces of all the threads
+    auto const crashReport = std::max_element(crashReports.begin(), crashReports.end(), [](auto const& lhs, auto const& rhs)
+                                              {
+                                                  return std::make_tuple(lhs.hasFileExtension("dmp"), lhs.getLastModificationTime()) < std::make_tuple(rhs.hasFileExtension("dmp"), rhs.getLastModificationTime());
+                                              });
+    return crashReport != crashReports.end() ? *crashReport : juce::File{};
+}
+
+void Application::Instance::completeStartup()
+{
+    // The report is cleared so that the user is asked only once
+    auto const crashReport = std::exchange(mCrashReport, {});
+    if(!crashReport.existsAsFile())
+    {
         if(mApplicationAccessor->getAttr<AttrType::autoUpdate>())
         {
             checkForNewVersion(false, false);
         }
+        return;
     }
-    mStartupFilesAreLoaded = true;
+
+    auto const options = juce::MessageBoxOptions()
+                             .withIconType(juce::AlertWindow::WarningIcon)
+                             .withTitle(juce::translate("The application crashed during the previous session"))
+                             .withMessage(juce::translate("Do you want to send the crash report to the developers to help them fix the problem? An email will be prepared in your email application and the report will be shown in the file browser so that you can attach it to the email before sending it."))
+                             .withButton(juce::translate("Send the report"), 1)
+                             .withButton(juce::translate("Ignore"), 0);
+
+    juce::WeakReference<Instance> weakReference(this);
+    juce::AlertWindow::showAsync(options, [=, this](int result)
+                                 {
+                                     if(weakReference.get() == nullptr)
+                                     {
+                                         return;
+                                     }
+                                     if(result == 1)
+                                     {
+                                         // The report is shown in the file browser, then the email is prepared after a delay: the system
+                                         // only brings to front the last application requested, so if both were requested at the same time,
+                                         // the file browser would remain behind the application (the email application ending up in front)
+                                         crashReport.revealToUser();
+                                         juce::String body;
+                                         body << juce::translate("Please attach the crash report FLNAME to this email and describe what you were doing when the application crashed:").replace("FLNAME", crashReport.getFileName());
+                                         body << juce::newLine << juce::newLine << juce::newLine;
+                                         body << getApplicationName() << " v" << getApplicationVersion() << " (" << PARTIELS_BUILD_ID << ") - " << juce::SystemStats::getOperatingSystemName() << juce::newLine;
+                                         auto const url = juce::URL("mailto:partiels-dev@ircam.fr").withParameter("subject", juce::String("Partiels crash report (VERSION)").replace("VERSION", getApplicationVersion())).withParameter("body", body);
+                                         juce::Timer::callAfterDelay(500, [crashReport, url]()
+                                                                     {
+                                                                         if(!url.launchInDefaultBrowser())
+                                                                         {
+                                                                             auto const failureOptions = juce::MessageBoxOptions()
+                                                                                                             .withIconType(juce::AlertWindow::WarningIcon)
+                                                                                                             .withTitle(juce::translate("The email application cannot be opened"))
+                                                                                                             .withMessage(juce::translate("Please send the crash report FLNAME to partiels-dev@ircam.fr.").replace("FLNAME", crashReport.getFullPathName()))
+                                                                                                             .withButton(juce::translate("Ok"), 0);
+                                                                             juce::AlertWindow::showAsync(failureOptions, nullptr);
+                                                                         }
+                                                                     });
+                                     }
+                                     if(mApplicationAccessor->getAttr<AttrType::autoUpdate>())
+                                     {
+                                         checkForNewVersion(false, false);
+                                     }
+                                 });
 }
 
 void Application::Instance::checkPluginsQuarantine()
