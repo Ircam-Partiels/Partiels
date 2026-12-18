@@ -100,7 +100,7 @@ function(partiels_generate_third_party_licenses OUTPUT_FILE)
     partiels_append_third_party_license(${OUTPUT_FILE} NAME "xxHash (included in llama.cpp)" LICENSE "BSD-2-Clause" URL "https://github.com/Cyan4973/xxHash"
         FILES "${LLAMA_VENDOR}/hash/xxhash/LICENSE")
     partiels_append_third_party_license(${OUTPUT_FILE} NAME "JSON for Modern C++ (included in Partiels and llama.cpp)" LICENSE "MIT" URL "https://github.com/nlohmann/json"
-        FILES "Dependencies/Misc/Dependencies/json/LICENSE.MIT")
+        FILES "Dependencies/json/LICENSE.MIT")
     partiels_append_third_party_license(${OUTPUT_FILE} NAME "md4c" LICENSE "MIT" URL "https://github.com/mity/md4c"
         FILES "Dependencies/md4c/LICENSE.md")
     partiels_append_third_party_license(${OUTPUT_FILE} NAME "hnswlib" LICENSE "Apache-2.0" URL "https://github.com/nmslib/hnswlib"

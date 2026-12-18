@@ -27,7 +27,7 @@
 #pragma GCC diagnostic ignored "-Wswitch-enum"
 #pragma GCC diagnostic ignored "-Wfloat-equal"
 #endif
-#include "../Dependencies/json/json.hpp"
+#include <json/json.hpp>
 #ifdef JUCE_CLANG
 #pragma clang diagnostic pop
 #elif JUCE_GCC
