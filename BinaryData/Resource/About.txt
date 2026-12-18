@@ -18,6 +18,7 @@ md4c by Martin Mitáš (MIT).
 hnswlib by Apoorv Sharma, Abhishek Tayal and Yury Malkov (Apache 2.0).
 SDIF by IRCAM (LGPL-2.1).
 Mermaid by Knut Sveidqvist and contributors (MIT).
+Nunito Sans font by the Nunito Project Authors (SIL OFL 1.1).
 The license terms of the dependencies are reproduced in the file ThirdPartyLicenses.txt distributed with Partiels.
 
 Models (downloaded on demand by Neuralyzer):

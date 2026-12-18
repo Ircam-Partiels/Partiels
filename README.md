@@ -98,6 +98,7 @@ Contributions by Thomas Barbé, Nolan Dupont, and Guilherme Zanchetta.
 - **[hnswlib](https://github.com/nmslib/hnswlib)** by Apoorv Sharma, Abhishek Tayal and Yury Malkov (Apache 2.0).
 - **[SDIF](https://sourceforge.net/projects/sdif)** by IRCAM (LGPL-2.1).
 - **[Mermaid](https://mermaid.js.org/)** by Knut Sveidqvist and contributors (MIT).
+- **[Nunito Sans](https://github.com/Fonthausen/NunitoSans)** font by the Nunito Project Authors (SIL OFL 1.1).
 
 The license terms of the dependencies are reproduced in the file `ThirdPartyLicenses.txt` distributed with Partiels.
 
