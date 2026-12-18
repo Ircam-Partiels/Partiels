@@ -115,6 +115,7 @@ public:
             manager.setContent(&background, {std::ref<HideablePanel>(panel)});
             panel.setVisible(true);
 
+            beginTest("Description");
             auto* viewport = TestSnapshot::findViewport(panel);
             expect(viewport != nullptr);
             auto* description = viewport != nullptr ? viewport->getViewedComponent() : nullptr;
