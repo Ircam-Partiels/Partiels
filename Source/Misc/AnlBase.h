@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../Dependencies/Misc/Source/Misc.h"
+#include "Misc.h"
 #include <filesystem>
 namespace Anl = Misc;
 
