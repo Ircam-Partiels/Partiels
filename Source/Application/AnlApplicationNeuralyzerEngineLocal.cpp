@@ -451,7 +451,7 @@ juce::Result Application::Neuralyzer::EngineLocal::initialize(ModelInfo const& i
             {
                 auto draftParams = common_base_params_to_speculative(params);
                 mMtpInitResult = common_speculative_init_from_params(draftParams, targetModel, targetContext);
-                if(mMtpInitResult != nullptr && mMtpInitResult->model() != nullptr && mMtpInitResult->context() != nullptr && llama_model_n_embd_out(mMtpInitResult->model()) == llama_model_n_embd_out(targetModel))
+                if(mMtpInitResult != nullptr && mMtpInitResult->model() != nullptr && mMtpInitResult->context() != nullptr && llama_model_n_embd_nextn(mMtpInitResult->model()) == llama_model_n_embd_nextn(targetModel))
                 {
                     params.speculative.draft.ctx_tgt = targetContext;
                     params.speculative.draft.ctx_dft = mMtpInitResult->context();
