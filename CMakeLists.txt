@@ -181,7 +181,6 @@ add_subdirectory(Dependencies/hnswlib)
 add_subdirectory(Dependencies/ircam-vamp-extension)
 add_subdirectory(Dependencies/md4c)
 add_subdirectory(Dependencies/sdif)
-include(Dependencies/Misc/Misc.cmake)
 add_subdirectory(VampPlugins)
 
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData/Resource/macos-plist-to-merge.plist PARTIELS_PLIST_TO_MERGE)
@@ -231,7 +230,6 @@ juce_add_gui_app(Partiels
 juce_generate_juce_header(Partiels)
 
 set_target_properties(Partiels PROPERTIES CXX_STANDARD 20)
-target_misc_setup(Partiels MISC_ZOOM_ENABLED MISC_TRANSPORT_ENABLED)
 
 if(APPLE)
 file(GLOB_RECURSE PartielsSources
@@ -274,6 +272,8 @@ target_compile_definitions(Partiels PRIVATE
     JUCE_ASIO=1
     MISC_IGNORE_MODEL_ACCESS_MESSAGE_MANAGER_WEAK_ASSERT=1
     MISC_IGNORE_ASSERT=0
+    MISC_ZOOM_ENABLED
+    MISC_TRANSPORT_ENABLED
     PARTIELS_BUILD_TAG="${PARTIELS_BUILD_TAG}"
     PARTIELS_BUILD_ID="${PARTIELS_BUILD_ID}"
     PARTIELS_VAMP_PLUGINS_TAG="${PARTIELS_VAMP_PLUGINS_TAG}"
@@ -283,6 +283,7 @@ if(UNIX AND NOT APPLE)
     JUCE_JACK=1
     JUCE_USE_MP3AUDIOFORMAT=1
     )
+    target_link_libraries(Partiels PRIVATE atomic)
 endif()
 
 target_include_directories(Partiels PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Dependencies)
@@ -618,8 +619,6 @@ if(CLANG_FORMAT_EXE)
         ${CMAKE_CURRENT_SOURCE_DIR}/Source/*.h
         ${CMAKE_CURRENT_SOURCE_DIR}/VampPlugins/*.cpp 
         ${CMAKE_CURRENT_SOURCE_DIR}/VampPlugins/*.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/Dependencies/Misc/Source/*.cpp 
-        ${CMAKE_CURRENT_SOURCE_DIR}/Dependencies/Misc/Source/*.h
         ${CMAKE_CURRENT_SOURCE_DIR}/Dependencies/ircam-vamp-extension/Source/*.cpp 
         ${CMAKE_CURRENT_SOURCE_DIR}/Dependencies/ircam-vamp-extension/Source/*.h
         ${CMAKE_CURRENT_SOURCE_DIR}/Dependencies/ircam-vamp-extension/Example/*.cpp 

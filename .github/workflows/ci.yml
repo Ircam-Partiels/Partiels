@@ -48,7 +48,6 @@ jobs:
         path:
           - 'Source'
           - 'VampPlugins'
-          - 'Dependencies/Misc/Source'
     steps:
     - uses: actions/checkout@v7
     - name: Check

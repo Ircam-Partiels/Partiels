@@ -1,8 +1,6 @@
 file(GLOB_RECURSE TranslationSourceFiles
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/*.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Dependencies/Misc/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Dependencies/Misc/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/JUCE/modules/juce_audio_devices/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/JUCE/modules/juce_audio_devices/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/JUCE/modules/juce_gui_basics/*.cpp
