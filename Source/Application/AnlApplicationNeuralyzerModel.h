@@ -32,6 +32,11 @@ namespace Application
         };
         // clang-format on
 
+        //! @brief The reasoning value that disables the reasoning of the model
+        static auto constexpr reasoningDisabled = "none";
+        //! @brief The reasoning value that enables the reasoning of a model that does not support reasoning levels
+        static auto constexpr reasoningEnabled = "on";
+
         struct ModelInfo
         {
             juce::File modelFile;
@@ -46,6 +51,8 @@ namespace Application
             std::optional<int32_t> topK;
             std::optional<float> presencePenalty;
             std::optional<float> repetitionPenalty;
+            std::optional<juce::String> reasoning;     // The reasoning disabled, enabled or a reasoning level of the model (the default of the model if not defined)
+            std::vector<juce::String> reasoningLevels; // The reasoning values supported by the model besides the disabled one (reported by the agent)
 
             ModelInfo() = default;
             explicit ModelInfo(juce::File const& file);
@@ -70,7 +77,6 @@ namespace Application
               agentBackend
             , modelInfo
             , effectiveState
-            , enableThinking
             , mcpServer
             , mcpForCopilotApp
             , mcpForClaudeCode
@@ -86,7 +92,6 @@ namespace Application
         < Model::Attr<AttrType::agentBackend, AgentBackend, Model::Flag::basic>
         , Model::Attr<AttrType::modelInfo, ModelInfo, Model::Flag::basic>
         , Model::Attr<AttrType::effectiveState, ModelInfo, Model::Flag::notifying>
-        , Model::Attr<AttrType::enableThinking, bool, Model::Flag::basic>
         , Model::Attr<AttrType::mcpServer, bool, Model::Flag::basic>
         , Model::Attr<AttrType::mcpForCopilotApp, bool, Model::Flag::basic>
         , Model::Attr<AttrType::mcpForClaudeCode, bool, Model::Flag::basic>
@@ -110,7 +115,6 @@ namespace Application
                                           {AgentBackend::none}
                                         , {ModelInfo{}}
                                         , {ModelInfo{}}
-                                        , {false}
                                         , {true}
                                         , {false}
                                         , {false}
@@ -124,6 +128,9 @@ namespace Application
             {
             }
             // clang-format on
+
+            //! @brief Converts the settings of the previous versions.
+            std::unique_ptr<juce::XmlElement> parseXml(juce::XmlElement const& xml, int version) override;
         };
 
         void initializeEngine();
