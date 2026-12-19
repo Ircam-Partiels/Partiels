@@ -45,7 +45,6 @@ Application::Neuralyzer::BackgroundAgent::BackgroundAgent(Accessor& accessor, Mc
                                   {
                                       sendChangeMessage();
                                   });
-    mAgentLocal.setThinkingMode(accessor.getAttr<AttrType::enableThinking>());
     mAgentRemote.setNotifyCallback([this]()
                                    {
                                        sendChangeMessage();
@@ -214,12 +213,6 @@ Application::Neuralyzer::BackgroundAgent::BackgroundAgent(Accessor& accessor, Mc
                 {
                     initializeModel(acsr.getAttr<AttrType::modelInfo>());
                 }
-                sendChangeMessage();
-                break;
-            }
-            case AttrType::enableThinking:
-            {
-                mAgentLocal.setThinkingMode(acsr.getAttr<AttrType::enableThinking>());
                 sendChangeMessage();
                 break;
             }
@@ -490,15 +483,15 @@ void Application::Neuralyzer::BackgroundAgent::enqueue(PendingAction pending, st
     mPendingCondition.notify_one();
 }
 
-void Application::Neuralyzer::BackgroundAgent::sendQuery(juce::String const& prompt, bool useThinkingMode)
+void Application::Neuralyzer::BackgroundAgent::sendQuery(juce::String const& prompt)
 {
     if(mBackend.load() == AgentBackend::none)
     {
         return;
     }
-    enqueue({Action::sendQuery, [prompt, useThinkingMode](Agent& agent)
+    enqueue({Action::sendQuery, [prompt](Agent& agent)
              {
-                 return agent.sendQuery(prompt, useThinkingMode);
+                 return agent.sendQuery(prompt);
              }});
 }
 
