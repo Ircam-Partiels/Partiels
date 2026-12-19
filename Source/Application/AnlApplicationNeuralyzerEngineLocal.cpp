@@ -45,8 +45,8 @@ static juce::File getSpeculativeStateFile(juce::File const& file)
     return file.withFileExtension(file.getFileExtension() + ".mtp");
 }
 
-// The state file of a system prompt starts with a prefix that identifies the model, the MTP model and the thinking
-// mode (a template may render the system prompt differently), so the previous state file can be replaced
+// The state file of a system prompt starts with a prefix that identifies the model, the MTP model and the reasoning
+// enabled or disabled (a template may render the system prompt differently), so the previous state file can be replaced
 static juce::String getSystemPromptCachePrefix(juce::File const& modelFile, juce::File const& mtpFile, bool useThinkingMode)
 {
     auto const name = modelFile.getFullPathName() + "|" + mtpFile.getFullPathName() + "|" + juce::String(useThinkingMode ? "thinking" : "instruct");
@@ -142,18 +142,84 @@ static common_chat_params applyChatTemplates(common_chat_templates const* chatTp
     }
 }
 
-static common_chat_templates_inputs createTemplateInputs(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode, bool addGenerationPrompt)
+static common_chat_templates_inputs createTemplateInputs(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, juce::String const& reasoning, bool addGenerationPrompt)
 {
     common_chat_templates_inputs inputs;
     inputs.use_jinja = true;
     inputs.reasoning_format = COMMON_REASONING_FORMAT_AUTO;
-    inputs.enable_thinking = useThinkingMode;
+    inputs.enable_thinking = reasoning != Application::Neuralyzer::reasoningDisabled;
+    if(inputs.enable_thinking && reasoning != Application::Neuralyzer::reasoningEnabled)
+    {
+        // The arguments of the templates are JSON values
+        inputs.chat_template_kwargs["reasoning_effort"] = nlohmann::json(reasoning.toStdString()).dump();
+    }
     inputs.parallel_tool_calls = true;
     inputs.tool_choice = COMMON_CHAT_TOOL_CHOICE_AUTO;
     inputs.tools = tools;
     inputs.add_generation_prompt = addGenerationPrompt;
     inputs.messages = messages;
     return inputs;
+}
+
+// Gets the reasoning values supported by the chat templates besides the disabled one (the reasoning levels ordered from
+// the lowest to the highest, or the enabled value if the templates support the reasoning without levels) and the default
+// value: the level used by the templates without level if they support levels (the models designed to reason),
+// otherwise the disabled value (the reasoning is optional).
+static std::pair<std::vector<juce::String>, juce::String> getReasoningSupport(common_chat_templates const* chatTemplates)
+{
+    std::vector<juce::String> levels;
+    for(auto const& level : common_chat_templates_get_caps(chatTemplates).value("reasoning_effort_levels", std::vector<std::string>{}))
+    {
+        if(level != Application::Neuralyzer::reasoningDisabled)
+        {
+            levels.push_back(juce::String(level));
+        }
+    }
+    if(levels.empty())
+    {
+        auto supportsThinking = false;
+        try
+        {
+            supportsThinking = common_chat_templates_support_enable_thinking(chatTemplates);
+        }
+        catch(...)
+        {
+        }
+        return {supportsThinking ? std::vector<juce::String>{Application::Neuralyzer::reasoningEnabled} : std::vector<juce::String>{}, Application::Neuralyzer::reasoningDisabled};
+    }
+
+    // The default level is the one that renders the same prompt as the templates without level
+    common_chat_msg message;
+    message.role = "user";
+    message.content = "User message";
+    auto const render = [&](juce::String const& reasoning) -> std::optional<std::string>
+    {
+        try
+        {
+            return common_chat_templates_apply(chatTemplates, createTemplateInputs({message}, {}, reasoning, true)).prompt.str();
+        }
+        catch(...)
+        {
+            return std::nullopt;
+        }
+    };
+    auto const defaultPrompt = render(Application::Neuralyzer::reasoningEnabled);
+    auto const it = std::find_if(levels.cbegin(), levels.cend(), [&](juce::String const& level)
+                                 {
+                                     return defaultPrompt.has_value() && render(level) == defaultPrompt;
+                                 });
+    return {levels, it != levels.cend() ? *it : juce::String(Application::Neuralyzer::reasoningEnabled)};
+}
+
+// Resolves the reasoning value of the model information with the values supported by the model: the default value is
+// used if the value is not defined or not supported.
+static juce::String resolveReasoning(std::vector<juce::String> const& levels, juce::String const& defaultValue, std::optional<juce::String> const& value)
+{
+    if(value.has_value() && (value.value() == Application::Neuralyzer::reasoningDisabled || std::find(levels.cbegin(), levels.cend(), value.value()) != levels.cend()))
+    {
+        return value.value();
+    }
+    return defaultValue;
 }
 
 static common_sampler_ptr createSampler(llama_model const* model, common_params_sampling const& samplingParams, common_chat_params const& chatParams)
@@ -507,6 +573,9 @@ juce::Result Application::Neuralyzer::EngineLocal::initialize(ModelInfo const& i
         reset();
         return juce::Result::fail(juce::translate("Failed to initialize chat templates"));
     }
+    std::tie(mReasoningLevels, mDefaultReasoning) = getReasoningSupport(mChatTemplates.get());
+    mReasoning = resolveReasoning(mReasoningLevels, mDefaultReasoning, info.reasoning);
+    MiscDebug("Application::Neuralyzer::EngineLocal", "Reasoning levels: " + juce::StringArray(mReasoningLevels.data(), static_cast<int>(mReasoningLevels.size())).joinIntoString(", ") + " (default: " + mDefaultReasoning + ", used: " + mReasoning + ")");
 
     if(projectorFile != juce::File())
     {
@@ -565,6 +634,8 @@ juce::Result Application::Neuralyzer::EngineLocal::initialize(ModelInfo const& i
         mModelInfo.topK = params.sampling.top_k;
         mModelInfo.presencePenalty = params.sampling.penalty_present;
         mModelInfo.repetitionPenalty = params.sampling.penalty_repeat;
+        mModelInfo.reasoning = mReasoning;
+        mModelInfo.reasoningLevels = mReasoningLevels;
     }
     return juce::Result::ok();
 }
@@ -578,8 +649,9 @@ void Application::Neuralyzer::EngineLocal::update(ModelInfo const& info)
 {
     MiscStrongAssert(isInitialized());
     resolveSamplingParams(mInitResult->model(), info, mSamplingParams);
+    mReasoning = resolveReasoning(mReasoningLevels, mDefaultReasoning, info.reasoning);
     mInitializationInfo = info;
-    MiscDebug("Application::Neuralyzer::EngineLocal", "Sampling parameters updated without reloading the model.");
+    MiscDebug("Application::Neuralyzer::EngineLocal", "Sampling parameters and reasoning effort updated without reloading the model.");
     std::lock_guard<std::mutex> lock(mModelInfoMutex);
     mModelInfo.minP = mSamplingParams.min_p;
     mModelInfo.temperature = mSamplingParams.temp;
@@ -587,6 +659,7 @@ void Application::Neuralyzer::EngineLocal::update(ModelInfo const& info)
     mModelInfo.topK = mSamplingParams.top_k;
     mModelInfo.presencePenalty = mSamplingParams.penalty_present;
     mModelInfo.repetitionPenalty = mSamplingParams.penalty_repeat;
+    mModelInfo.reasoning = mReasoning;
 }
 
 void Application::Neuralyzer::EngineLocal::reset()
@@ -598,6 +671,9 @@ void Application::Neuralyzer::EngineLocal::reset()
     mMtmdContext.reset();
     mChatTemplates.reset();
     mSamplingParams = {};
+    mReasoningLevels.clear();
+    mDefaultReasoning = reasoningDisabled;
+    mReasoning = reasoningDisabled;
     mContextChunks.clear();
     mContextCheckpoint.clear();
     mContextUsage.store(0.0f);
@@ -626,7 +702,7 @@ float Application::Neuralyzer::EngineLocal::getContextUsage() const
     return mContextUsage.load();
 }
 
-common_chat_msg Application::Neuralyzer::EngineLocal::generate(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode, std::function<void()> onGenerationStarted, std::function<void(std::string const&)> onResponseChanged)
+common_chat_msg Application::Neuralyzer::EngineLocal::generate(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, std::function<void()> onGenerationStarted, std::function<void(std::string const&)> onResponseChanged)
 {
     MiscStrongAssert(isInitialized());
     llama_log_set(logCallback, nullptr);
@@ -634,7 +710,7 @@ common_chat_msg Application::Neuralyzer::EngineLocal::generate(std::vector<commo
     auto* context = mInitResult->context();
     auto const* vocab = llama_model_get_vocab(model);
 
-    auto inputs = createTemplateInputs(messages, tools, useThinkingMode, true);
+    auto inputs = createTemplateInputs(messages, tools, mReasoning, true);
     // The media files are reloaded with each generation: a media file that has been moved or deleted is replaced by a
     // text so the conversation can continue (the messages keep the media in case the file is restored)
     for(auto& message : inputs.messages)
@@ -660,7 +736,7 @@ common_chat_msg Application::Neuralyzer::EngineLocal::generate(std::vector<commo
     llama_tokens decodedTokens;
     try
     {
-        evaluatePrompt(inputs.messages, params, getSystemPromptTokens(inputs.messages, inputs.tools, useThinkingMode), useThinkingMode);
+        evaluatePrompt(inputs.messages, params, getSystemPromptTokens(inputs.messages, inputs.tools));
         if(mShouldAbort.load())
         {
             return {};
@@ -744,12 +820,12 @@ size_t Application::Neuralyzer::EngineLocal::getContextCapacity() const
     return mInitResult != nullptr && mInitResult->context() != nullptr ? static_cast<size_t>(llama_n_ctx(mInitResult->context())) : 0_z;
 }
 
-size_t Application::Neuralyzer::EngineLocal::getSystemPromptSize(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode) const
+size_t Application::Neuralyzer::EngineLocal::getSystemPromptSize(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools) const
 {
-    return getSystemPromptTokens(messages, tools, useThinkingMode).size();
+    return getSystemPromptTokens(messages, tools).size();
 }
 
-llama_tokens Application::Neuralyzer::EngineLocal::getSystemPromptTokens(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode) const
+llama_tokens Application::Neuralyzer::EngineLocal::getSystemPromptTokens(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools) const
 {
     if(messages.empty() || !isInitialized())
     {
@@ -762,7 +838,7 @@ llama_tokens Application::Neuralyzer::EngineLocal::getSystemPromptTokens(std::ve
         common_chat_msg message;
         message.role = "user";
         message.content = content;
-        auto const inputs = createTemplateInputs({messages.front(), std::move(message)}, tools, useThinkingMode, false);
+        auto const inputs = createTemplateInputs({messages.front(), std::move(message)}, tools, mReasoning, false);
         return common_tokenize(mInitResult->context(), applyChatTemplates(mChatTemplates.get(), inputs).prompt.str(), true, true);
     };
     try
@@ -778,7 +854,7 @@ llama_tokens Application::Neuralyzer::EngineLocal::getSystemPromptTokens(std::ve
     }
 }
 
-juce::Result Application::Neuralyzer::EngineLocal::prepareSystemPrompt(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode)
+juce::Result Application::Neuralyzer::EngineLocal::prepareSystemPrompt(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools)
 {
     if(!isInitialized())
     {
@@ -787,10 +863,10 @@ juce::Result Application::Neuralyzer::EngineLocal::prepareSystemPrompt(std::vect
     llama_log_set(logCallback, nullptr);
     clearContextMemory();
     updateContextUsage();
-    return restoreSystemPrompt(getSystemPromptTokens(messages, tools, useThinkingMode), useThinkingMode);
+    return restoreSystemPrompt(getSystemPromptTokens(messages, tools));
 }
 
-juce::Result Application::Neuralyzer::EngineLocal::restoreSystemPrompt(llama_tokens const& tokens, bool useThinkingMode)
+juce::Result Application::Neuralyzer::EngineLocal::restoreSystemPrompt(llama_tokens const& tokens)
 {
     clearContextMemory();
     updateContextUsage();
@@ -800,7 +876,7 @@ juce::Result Application::Neuralyzer::EngineLocal::restoreSystemPrompt(llama_tok
         return juce::Result::ok();
     }
 
-    auto const cacheFile = mCacheDirectory.getChildFile(getSystemPromptCacheName(mInitializationInfo.modelFile, mMtpFile, useThinkingMode, tokens));
+    auto const cacheFile = mCacheDirectory.getChildFile(getSystemPromptCacheName(mInitializationInfo.modelFile, mMtpFile, mReasoning != reasoningDisabled, tokens));
     if(cacheFile.existsAsFile())
     {
         // The state file is only used if it contains the tokens of the system prompt and the context memory of the
@@ -834,8 +910,8 @@ juce::Result Application::Neuralyzer::EngineLocal::restoreSystemPrompt(llama_tok
     }
     MiscDebug("Application::Neuralyzer::EngineLocal", "System prompt evaluated: " + juce::String(tokens.size()) + " tokens in " + juce::String((juce::Time::getMillisecondCounterHiRes() - start) / 1000.0, 2) + "s");
 
-    // The previous state file of the model and the thinking mode is replaced
-    auto const pattern = getSystemPromptCachePrefix(mInitializationInfo.modelFile, mMtpFile, useThinkingMode) + "*.ctx";
+    // The previous state file of the model with the reasoning enabled or disabled is replaced
+    auto const pattern = getSystemPromptCachePrefix(mInitializationInfo.modelFile, mMtpFile, mReasoning != reasoningDisabled) + "*.ctx";
     for(auto const& file : mCacheDirectory.findChildFiles(juce::File::TypesOfFileToFind::findFiles, false, pattern))
     {
         deleteState(file);
@@ -1039,7 +1115,7 @@ juce::String Application::Neuralyzer::EngineLocal::getContextFullMessage()
     return juce::translate("The context of the agent is full. Reset the history from the context menu of the conversation to continue.");
 }
 
-void Application::Neuralyzer::EngineLocal::evaluatePrompt(std::vector<common_chat_msg> const& messages, common_chat_params const& chatParams, llama_tokens const& systemTokens, bool useThinkingMode)
+void Application::Neuralyzer::EngineLocal::evaluatePrompt(std::vector<common_chat_msg> const& messages, common_chat_params const& chatParams, llama_tokens const& systemTokens)
 {
     auto* context = mInitResult->context();
     auto* mtmd = mMtmdContext.get();
@@ -1172,11 +1248,11 @@ void Application::Neuralyzer::EngineLocal::evaluatePrompt(std::vector<common_cha
         numKept = rollbackContextMemory(numKept);
     }
     // The system prompt is restored from the cache rather than evaluated if the context memory does not contain it
-    // (a new thinking mode or a context memory that cannot be rolled back partially)
+    // (a new reasoning or a context memory that cannot be rolled back partially)
     auto const& firstTokens = chunks.front().tokens;
     if(numKept < static_cast<llama_pos>(systemTokens.size()) && chunks.front().mediaId.empty() && firstTokens.size() > systemTokens.size() && std::equal(systemTokens.cbegin(), systemTokens.cend(), firstTokens.cbegin()))
     {
-        if(auto const result = restoreSystemPrompt(systemTokens, useThinkingMode); result.failed())
+        if(auto const result = restoreSystemPrompt(systemTokens); result.failed())
         {
             MiscDebug("Application::Neuralyzer::EngineLocal", "System prompt not restored - " + result.getErrorMessage());
         }
@@ -1722,6 +1798,101 @@ public:
 };
 
 static ChatParserTest chatParserTest;
+
+class ReasoningTest
+: public juce::UnitTest
+{
+public:
+    ReasoningTest()
+    : juce::UnitTest("Neuralyzer Reasoning", "Application")
+    {
+    }
+
+    ~ReasoningTest() override = default;
+
+    void runTest() override
+    {
+        using Application::Neuralyzer::reasoningDisabled;
+        using Application::Neuralyzer::reasoningEnabled;
+        // The templates print the level in the first turn (as the Qwen templates) and raise on unsupported levels
+        static auto constexpr messagesTemplate = R"(
+{%- for message in messages -%}
+<|im_start|>{{ message.role }}
+{{ message.content }}<|im_end|>
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+<|im_start|>assistant
+{%- endif -%})";
+        auto const createTemplates = [](std::string const& effortTemplate)
+        {
+            return common_chat_templates_init(nullptr, effortTemplate + messagesTemplate);
+        };
+        // The levels low, high (default) and xhigh
+        auto const templates1 = createTemplates(R"(
+{%- set reasoning_effort = reasoning_effort | default(none) -%}
+{%- if reasoning_effort is not none and reasoning_effort not in ('xhigh', 'high', 'low') -%}
+{{- raise_exception('Unsupported reasoning effort') -}}
+{%- endif -%}
+{%- if enable_thinking is defined and enable_thinking -%}
+Reasoning effort: {{ reasoning_effort if reasoning_effort is not none else 'high' }}
+{%- endif -%})");
+        // The levels low, medium and xhigh (default) with high as an alias of xhigh
+        auto const templates2 = createTemplates(R"(
+{%- set reasoning_effort = reasoning_effort | default('xhigh') -%}
+{%- if reasoning_effort == 'high' -%}
+{%- set reasoning_effort = 'xhigh' -%}
+{%- endif -%}
+{%- if reasoning_effort not in ('xhigh', 'medium', 'low') -%}
+{{- raise_exception('Unsupported reasoning effort') -}}
+{%- endif -%}
+{%- if enable_thinking is defined and enable_thinking -%}
+Reasoning effort: {{ reasoning_effort }}
+{%- endif -%})");
+        // No reasoning
+        auto const templates3 = createTemplates("");
+
+        beginTest("Support");
+        {
+            auto const expectSupport = [this](common_chat_templates_ptr const& templates, std::vector<juce::String> const& expectedLevels, juce::String const& expectedDefault)
+            {
+                auto const [levels, defaultValue] = getReasoningSupport(templates.get());
+                expectEquals(juce::StringArray(levels.data(), static_cast<int>(levels.size())).joinIntoString(","), juce::StringArray(expectedLevels.data(), static_cast<int>(expectedLevels.size())).joinIntoString(","));
+                expectEquals(defaultValue, expectedDefault);
+            };
+            expectSupport(templates1, {"low", "high", "xhigh"}, "high");
+            expectSupport(templates2, {"low", "medium", "xhigh"}, "xhigh");
+            expectSupport(templates3, {}, reasoningDisabled);
+        }
+
+        beginTest("Resolution");
+        {
+            std::vector<juce::String> const levels{"low", "high", "xhigh"};
+            expectEquals(resolveReasoning(levels, "high", {}), juce::String("high"));
+            expectEquals(resolveReasoning(levels, "high", juce::String(reasoningDisabled)), juce::String(reasoningDisabled));
+            expectEquals(resolveReasoning(levels, "high", juce::String("low")), juce::String("low"));
+            expectEquals(resolveReasoning(levels, "high", juce::String("medium")), juce::String("high"));
+            expectEquals(resolveReasoning(levels, "high", juce::String(reasoningEnabled)), juce::String("high"));
+            expectEquals(resolveReasoning({reasoningEnabled}, reasoningDisabled, juce::String(reasoningEnabled)), juce::String(reasoningEnabled));
+            expectEquals(resolveReasoning({}, reasoningDisabled, juce::String("low")), juce::String(reasoningDisabled));
+        }
+
+        beginTest("Rendering");
+        {
+            common_chat_msg message;
+            message.role = "user";
+            message.content = "User message content";
+            auto const render = [&](juce::String const& reasoning)
+            {
+                return common_chat_templates_apply(templates1.get(), createTemplateInputs({message}, {}, reasoning, true)).prompt.str();
+            };
+            expect(render(reasoningEnabled).find("Reasoning effort: high") != std::string::npos);
+            expect(render("xhigh").find("Reasoning effort: xhigh") != std::string::npos);
+            expect(render(reasoningDisabled).find("Reasoning effort") == std::string::npos);
+        }
+    }
+};
+
+static ReasoningTest reasoningTest;
 
 class ModelSplitTest
 : public juce::UnitTest
