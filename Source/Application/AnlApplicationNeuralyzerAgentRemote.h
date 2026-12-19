@@ -27,10 +27,10 @@ namespace Application
             //! @details The history is cleared.
             juce::Result initializeModel(ModelInfo const& info) override;
 
-            //! @brief Gets if the model information can be applied without initialization (never for now).
+            //! @brief Gets if the model information can be applied without initialization (only the reasoning can differ).
             bool canUpdateModel(ModelInfo const& info) const override;
 
-            //! @brief Initializes the model (the model information cannot be applied without initialization).
+            //! @brief Updates the reasoning without initialization (the model is initialized otherwise).
             juce::Result updateModel(ModelInfo const& info) override;
 
             //! @brief Releases the model and clears the history.
@@ -38,7 +38,7 @@ namespace Application
 
             //! @brief Sends a query and calls the tools requested by the model until the model responds.
             //! @details The history is restored if the query fails.
-            juce::Result sendQuery(juce::String const& prompt, bool useThinkingMode) override;
+            juce::Result sendQuery(juce::String const& prompt) override;
 
             //! @brief Starts a new session with the instructions of the MCP dispatcher.
             juce::Result startSession() override;
@@ -84,7 +84,7 @@ namespace Application
 
             //! @brief Generates the response of the model to the history.
             //! @throw juce::String The error message if the generation fails.
-            common_chat_msg performInference(bool useThinkingMode);
+            common_chat_msg performInference();
 
             //! @brief Reads the files requested by the MCP tool (the media files are attached to the tool response).
             nlohmann::json readFiles(std::vector<std::string> const& filePaths);
