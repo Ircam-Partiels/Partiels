@@ -20,6 +20,24 @@ namespace
         words.removeEmptyStrings();
         return words.joinIntoString(" ") + (multimodal ? visionChar : "");
     }
+
+    static juce::String getReasoningName(juce::String const& value)
+    {
+        std::vector<std::pair<char const*, juce::String>> const names{
+            {Application::Neuralyzer::reasoningDisabled, juce::translate("None")},
+            {Application::Neuralyzer::reasoningEnabled, juce::translate("Enabled")},
+            {"minimal", juce::translate("Minimal")},
+            {"low", juce::translate("Low")},
+            {"medium", juce::translate("Medium")},
+            {"high", juce::translate("High")},
+            {"xhigh", juce::translate("Extra High")},
+            {"max", juce::translate("Maximum")}};
+        auto const it = std::find_if(names.cbegin(), names.cend(), [&](auto const& name)
+                                     {
+                                         return value == name.first;
+                                     });
+        return it != names.cend() ? it->second : value;
+    }
 } // namespace
 
 Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
@@ -40,10 +58,13 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
                         {
                             mAccessor.setAttr<AttrType::showAdvancedSettings>(value, NotificationType::synchronous);
                         })
-, mEnableReasoning(juce::translate("Enable Reasoning"), juce::translate("Enable reasoning"), [&](bool value)
-                   {
-                       mAccessor.setAttr<AttrType::enableThinking>(value, NotificationType::synchronous);
-                   })
+, mReasoning(juce::translate("Reasoning"), juce::translate("The reasoning of the model before answering (the levels supported by the model): the reasoning can improve the quality of the answers to complex requests and the use of the tools but takes more time"), "", {}, [&](size_t index)
+             {
+                 // The first item is the default reasoning of the model
+                 auto modelInfo = mAccessor.getAttr<AttrType::modelInfo>();
+                 modelInfo.reasoning = index > 0_z && index <= mReasoningValues.size() ? std::make_optional(mReasoningValues.at(index - 1_z)) : std::optional<juce::String>{};
+                 mAccessor.setAttr<AttrType::modelInfo>(modelInfo, NotificationType::synchronous);
+             })
 , mContextSize(juce::translate("Context Size"), juce::translate("The context size"), "", {static_cast<double>(minContextSize), static_cast<double>(maxContextSize)}, 1.0, [&](double value)
                {
                    auto modelInfo = mAccessor.getAttr<AttrType::modelInfo>();
@@ -182,7 +203,7 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
     mModel.entry.onShowPopup = std::bind(&SettingsContent::showModelMenu, this);
     addAndMakeVisible(mModel);
     addAndMakeVisible(mShowAdvancedSettings);
-    addAndMakeVisible(mEnableReasoning);
+    addAndMakeVisible(mReasoning);
     addAndMakeVisible(mContextSize);
     mContextSize.entry.setOptionalSupported(true, juce::translate("Default"));
     addAndMakeVisible(mBatchSize);
@@ -243,7 +264,7 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
                 mModel.setVisible(backend != AgentBackend::none);
                 mShowAdvancedSettings.entry.setToggleState(acsr.getAttr<AttrType::showAdvancedSettings>(), juce::NotificationType::dontSendNotification);
                 mShowAdvancedSettings.setVisible(backend != AgentBackend::none);
-                mEnableReasoning.setVisible(showAdvancedSettings);
+                mReasoning.setVisible(showAdvancedSettings);
                 mContextSize.setVisible(showSamplingSettings);
                 mBatchSize.setVisible(showSamplingSettings);
                 mMinP.setVisible(showSamplingSettings);
@@ -254,11 +275,6 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
                 mRepetitionPenalty.setVisible(showSamplingSettings);
                 mNeuralyzerDirectory.setVisible(backend == AgentBackend::local);
                 resized();
-                break;
-            }
-            case AttrType::enableThinking:
-            {
-                mEnableReasoning.entry.setToggleState(acsr.getAttr<AttrType::enableThinking>(), juce::NotificationType::dontSendNotification);
                 break;
             }
             case AttrType::mcpServer:
@@ -336,6 +352,29 @@ Application::Neuralyzer::SettingsContent::SettingsContent(Accessor& accessor)
         setEntryValue(mTopK.entry, modelInfo.topK, defaultState.topK);
         setEntryValue(mPresencePenalty.entry, modelInfo.presencePenalty, defaultState.presencePenalty);
         setEntryValue(mRepetitionPenalty.entry, modelInfo.repetitionPenalty, defaultState.repetitionPenalty);
+
+        // The list only contains the reasoning values supported by the model (the selected value is kept until the
+        // model reports its values) and the default value of the model if it is known
+        mReasoningValues.clear();
+        if(!defaultState.reasoningLevels.empty())
+        {
+            mReasoningValues.push_back(reasoningDisabled);
+            mReasoningValues.insert(mReasoningValues.end(), defaultState.reasoningLevels.cbegin(), defaultState.reasoningLevels.cend());
+        }
+        if(modelInfo.reasoning.has_value() && std::find(mReasoningValues.cbegin(), mReasoningValues.cend(), modelInfo.reasoning.value()) == mReasoningValues.cend())
+        {
+            mReasoningValues.push_back(modelInfo.reasoning.value());
+        }
+        mReasoning.entry.clear(juce::NotificationType::dontSendNotification);
+        auto const hasDefaultName = !modelInfo.reasoning.has_value() && defaultState.reasoning.has_value();
+        mReasoning.entry.addItem(hasDefaultName ? juce::translate("VALSTR (Default)").replace("VALSTR", getReasoningName(defaultState.reasoning.value())) : juce::translate("Default"), 1);
+        for(auto index = 0_z; index < mReasoningValues.size(); ++index)
+        {
+            mReasoning.entry.addItem(getReasoningName(mReasoningValues.at(index)), static_cast<int>(index) + 2);
+        }
+        auto const reasoningIt = modelInfo.reasoning.has_value() ? std::find(mReasoningValues.cbegin(), mReasoningValues.cend(), modelInfo.reasoning.value()) : mReasoningValues.cend();
+        auto const reasoningIndex = reasoningIt != mReasoningValues.cend() ? std::distance(mReasoningValues.cbegin(), reasoningIt) + 1 : 0;
+        mReasoning.entry.setSelectedItemIndex(static_cast<int>(reasoningIndex), juce::NotificationType::dontSendNotification);
         postCommandMessage(0);
     };
 
@@ -358,8 +397,10 @@ void Application::Neuralyzer::SettingsContent::showModelMenu()
             menu.addItem(toDisplayString(remoteModel.first, remoteModel.second), true, isCurrent, [=, this]()
                          {
                              mAccessor.setAttr<AttrType::effectiveState>(ModelInfo{}, NotificationType::synchronous);
+                             // The reasoning returns to the default of the model as the other parameters
                              auto currentModelInfo = mAccessor.getAttr<AttrType::modelInfo>();
                              currentModelInfo.modelId = remoteModel.first;
+                             currentModelInfo.reasoning.reset();
                              mAccessor.setAttr<AttrType::modelInfo>(currentModelInfo, NotificationType::synchronous);
                          });
         }
@@ -461,7 +502,7 @@ void Application::Neuralyzer::SettingsContent::resized()
     setBounds(mRemoteUrl);
     setBounds(mModel);
     setBounds(mShowAdvancedSettings);
-    setBounds(mEnableReasoning);
+    setBounds(mReasoning);
     setBounds(mContextSize);
     setBounds(mBatchSize);
     setBounds(mMinP);
