@@ -31,7 +31,26 @@ bool Application::Neuralyzer::ModelInfo::operator==(ModelInfo const& rhs) const 
            equals(topP, rhs.topP) &&
            topK == rhs.topK &&
            equals(presencePenalty, rhs.presencePenalty) &&
-           equals(repetitionPenalty, rhs.repetitionPenalty);
+           equals(repetitionPenalty, rhs.repetitionPenalty) &&
+           reasoning == rhs.reasoning &&
+           reasoningLevels == rhs.reasoningLevels;
+}
+
+std::unique_ptr<juce::XmlElement> Application::Neuralyzer::Accessor::parseXml(juce::XmlElement const& xml, [[maybe_unused]] int version)
+{
+    // The reasoning was enabled by a global attribute: the reasoning of the model becomes disabled if it was disabled,
+    // otherwise the default of the model
+    auto copy = std::make_unique<juce::XmlElement>(xml);
+    if(copy->hasAttribute("enableThinking"))
+    {
+        auto* modelInfo = copy->getChildByName("modelInfo");
+        if(!copy->getBoolAttribute("enableThinking") && modelInfo != nullptr)
+        {
+            XmlParser::toXml(*modelInfo, "reasoning", std::optional<juce::String>(reasoningDisabled));
+        }
+        copy->removeAttribute("enableThinking");
+    }
+    return copy;
 }
 
 static std::atomic<bool> sBackendInitialized{false};
@@ -149,6 +168,7 @@ void XmlParser::toXml<Application::Neuralyzer::ModelInfo>(juce::XmlElement& xml,
     toXml(*child, "topK", value.topK);
     toXml(*child, "presencePenalty", value.presencePenalty);
     toXml(*child, "repetitionPenalty", value.repetitionPenalty);
+    toXml(*child, "reasoning", value.reasoning);
     xml.addChildElement(child.release());
 }
 
@@ -174,7 +194,58 @@ auto XmlParser::fromXml<Application::Neuralyzer::ModelInfo>(juce::XmlElement con
     value.topK = fromXml(*child, "topK", defaultValue.topK);
     value.presencePenalty = fromXml(*child, "presencePenalty", defaultValue.presencePenalty);
     value.repetitionPenalty = fromXml(*child, "repetitionPenalty", defaultValue.repetitionPenalty);
+    value.reasoning = fromXml(*child, "reasoning", defaultValue.reasoning);
     return value;
 }
+
+class NeuralyzerModelTest
+: public juce::UnitTest
+{
+public:
+    NeuralyzerModelTest()
+    : juce::UnitTest("Neuralyzer Model", "Application")
+    {
+    }
+
+    ~NeuralyzerModelTest() override = default;
+
+    void runTest() override
+    {
+        using Application::Neuralyzer::Accessor;
+        using Application::Neuralyzer::AttrType;
+        beginTest("Reasoning");
+        {
+            Accessor accessor;
+            auto modelInfo = accessor.getAttr<AttrType::modelInfo>();
+            modelInfo.reasoning = juce::String("xhigh");
+            accessor.setAttr<AttrType::modelInfo>(modelInfo, NotificationType::synchronous);
+            auto const xml = accessor.toXml("neuralyzer");
+            Accessor copy;
+            copy.fromXml(*xml, "neuralyzer", NotificationType::synchronous);
+            expect(copy.getAttr<AttrType::modelInfo>().reasoning == juce::String("xhigh"));
+        }
+
+        // The reasoning was enabled by a global attribute in the previous versions
+        beginTest("Reasoning Migration");
+        {
+            auto const migrate = [](juce::String const& enableThinking)
+            {
+                auto xml = Accessor().toXml("neuralyzer");
+                if(enableThinking.isNotEmpty())
+                {
+                    xml->setAttribute("enableThinking", enableThinking);
+                }
+                Accessor accessor;
+                accessor.fromXml(*xml, "neuralyzer", NotificationType::synchronous);
+                return accessor.getAttr<AttrType::modelInfo>().reasoning;
+            };
+            expect(migrate("0") == juce::String(Application::Neuralyzer::reasoningDisabled));
+            expect(!migrate("1").has_value());
+            expect(!migrate({}).has_value());
+        }
+    }
+};
+
+static NeuralyzerModelTest neuralyzerModelTest;
 
 ANALYSE_FILE_END
