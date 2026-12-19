@@ -539,12 +539,48 @@ juce::Result Application::Neuralyzer::EngineRemote::initialize(ModelInfo const& 
 
     auto copy = info;
     copy.contextSize = getModelContextSize(info.serverUrl, info.modelId, mShouldAbort);
+    // Llama.cpp servers expose the reasoning levels of the chat template in the /props endpoint, otherwise the reasoning
+    // can only be enabled or disabled (a level that the model does not support would be rejected)
+    copy.reasoningLevels.clear();
+    try
+    {
+        auto const response = parseResponse(getRequest(getEndpointUrl(info.serverUrl, "/props"), mShouldAbort));
+        if(response.contains("chat_template_caps") && response.at("chat_template_caps").is_object())
+        {
+            for(auto const& level : response.at("chat_template_caps").value("reasoning_effort_levels", std::vector<std::string>{}))
+            {
+                if(level != reasoningDisabled)
+                {
+                    copy.reasoningLevels.push_back(juce::String(level));
+                }
+            }
+        }
+    }
+    catch([[maybe_unused]] juce::String const& e)
+    {
+        MiscDebug("Application::Neuralyzer::EngineRemote", "Failed to retrieve the reasoning levels from /props: " + e);
+    }
+    catch([[maybe_unused]] std::exception const& e)
+    {
+        MiscDebug("Application::Neuralyzer::EngineRemote", "Failed to retrieve the reasoning levels from /props: " + juce::String(e.what()));
+    }
+    if(copy.reasoningLevels.empty())
+    {
+        copy.reasoningLevels.push_back(reasoningEnabled);
+    }
     {
         std::lock_guard<std::mutex> lock(mModelInfoMutex);
         mModelInfo = copy;
     }
     MiscDebug("Application::Neuralyzer::EngineRemote", "Initialized with model: " + info.modelId + " at " + info.serverUrl.toString(false));
     return juce::Result::ok();
+}
+
+void Application::Neuralyzer::EngineRemote::update(ModelInfo const& info)
+{
+    std::lock_guard<std::mutex> lock(mModelInfoMutex);
+    MiscWeakAssert(info.serverUrl == mModelInfo.serverUrl && info.modelId == mModelInfo.modelId);
+    mModelInfo.reasoning = info.reasoning;
 }
 
 void Application::Neuralyzer::EngineRemote::reset()
@@ -571,7 +607,7 @@ float Application::Neuralyzer::EngineRemote::getContextUsage() const
     return mContextUsage.load();
 }
 
-common_chat_msg Application::Neuralyzer::EngineRemote::generate(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode, std::function<void()> onGenerationStarted, std::function<void(std::string const&)> onResponseChanged)
+common_chat_msg Application::Neuralyzer::EngineRemote::generate(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, std::function<void()> onGenerationStarted, std::function<void(std::string const&)> onResponseChanged)
 {
     auto const info = getModelInfo();
     if(info.modelId.isEmpty())
@@ -591,7 +627,16 @@ common_chat_msg Application::Neuralyzer::EngineRemote::generate(std::vector<comm
         // The common_json of llama.cpp is converted with its text since it is implicitly convertible to a string
         request["tools"] = nlohmann::json::parse(common_chat_tools_to_json_oaicompat(tools).dump());
     }
-    request["chat_template_kwargs"] = {{"enable_thinking", useThinkingMode}};
+    if(info.reasoning.has_value())
+    {
+        auto const& reasoning = info.reasoning.value();
+        request["chat_template_kwargs"] = {{"enable_thinking", reasoning != reasoningDisabled}};
+        // The level is only requested if the server reported it (the server rejects the unsupported levels)
+        if(reasoning != reasoningEnabled && std::find(info.reasoningLevels.cbegin(), info.reasoningLevels.cend(), reasoning) != info.reasoningLevels.cend())
+        {
+            request["reasoning_effort"] = reasoning.toStdString();
+        }
+    }
     request["stream"] = true;
     request["stream_options"] = {{"include_usage", true}};
     auto const body = request.dump();
