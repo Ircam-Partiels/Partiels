@@ -548,6 +548,8 @@ struct Application::Neuralyzer::ChatHistory::ParseState
             {
                 if(auto const* blankDetail = static_cast<MD_BLOCK_BLANK_DETAIL const*>(detail))
                 {
+                    // The blank lines can be reported before leaving the block whose line is not ended yet (e.g. a list item)
+                    state.insertLineBreak();
                     auto count = blankDetail->line_count;
                     while(count-- > 0)
                     {
@@ -1140,6 +1142,15 @@ public:
             // A setext heading underline is not a delimiter row
             auto const markdown = juce::String("Text\nA | B\n---");
             expectEquals(separateTables(markdown), markdown);
+        }
+
+        beginTest("Blank Lines");
+        {
+            // md4c reports the blank lines that follow a list item before leaving it
+            Application::Neuralyzer::ChatHistory history;
+            history.setHistory({{Application::Neuralyzer::MessageType::assistant, "Text\n\n- A\n\n- B\n\nText"}});
+            auto const bullet = juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")); // •
+            expectEquals(history.getText().fromFirstOccurrenceOf(":\n", false, false), "Text\n\n" + bullet + "A\n\n" + bullet + "B\n\nText\n\n");
         }
     }
 };
