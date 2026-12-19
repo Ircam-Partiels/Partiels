@@ -260,14 +260,21 @@ juce::Result Application::Neuralyzer::AgentRemote::initializeModel(ModelInfo con
     return result;
 }
 
-bool Application::Neuralyzer::AgentRemote::canUpdateModel([[maybe_unused]] ModelInfo const& info) const
+bool Application::Neuralyzer::AgentRemote::canUpdateModel(ModelInfo const& info) const
 {
-    return false;
+    auto const current = mEngine.getModelInfo();
+    return mEngine.isInitialized() && info.serverUrl == current.serverUrl && info.modelId == current.modelId;
 }
 
 juce::Result Application::Neuralyzer::AgentRemote::updateModel(ModelInfo const& info)
 {
-    return initializeModel(info);
+    if(!canUpdateModel(info))
+    {
+        return initializeModel(info);
+    }
+    mEngine.update(info);
+    notifyStateChanged();
+    return juce::Result::ok();
 }
 
 juce::Result Application::Neuralyzer::AgentRemote::resetModel()
@@ -285,9 +292,9 @@ juce::Result Application::Neuralyzer::AgentRemote::resetModel()
     return juce::Result::ok();
 }
 
-common_chat_msg Application::Neuralyzer::AgentRemote::performInference(bool useThinkingMode)
+common_chat_msg Application::Neuralyzer::AgentRemote::performInference()
 {
-    return mEngine.generate(getHistory(), mTools, useThinkingMode, [this]()
+    return mEngine.generate(getHistory(), mTools, [this]()
                             {
                                 notifyStateChanged();
                             },
@@ -298,7 +305,7 @@ common_chat_msg Application::Neuralyzer::AgentRemote::performInference(bool useT
                             });
 }
 
-juce::Result Application::Neuralyzer::AgentRemote::sendQuery(juce::String const& prompt, bool useThinkingMode)
+juce::Result Application::Neuralyzer::AgentRemote::sendQuery(juce::String const& prompt)
 {
     {
         std::unique_lock<std::mutex> temporaryLock(mTemporaryMutex);
@@ -345,7 +352,7 @@ juce::Result Application::Neuralyzer::AgentRemote::sendQuery(juce::String const&
         common_chat_msg response;
         try
         {
-            response = performInference(useThinkingMode);
+            response = performInference();
         }
         catch(juce::String const& e)
         {
@@ -595,6 +602,8 @@ public:
         Application::Neuralyzer::ModelInfo info;
         info.serverUrl = juce::URL(serverUrl);
         info.modelId = juce::SystemStats::getEnvironmentVariable("PARTIELS_NEURALYZER_TEST_SERVER_MODEL", {});
+        // The model does not reason to keep the test short (except for the test of the reasoning)
+        info.reasoning = Application::Neuralyzer::reasoningDisabled;
         auto const models = Application::Neuralyzer::AgentRemote::getAvailableModels(info.serverUrl);
         expect(!models.empty(), "No model available on the server");
         if(models.empty())
@@ -641,10 +650,10 @@ public:
         logMessage("Model " + info.modelId + " (context size " + juce::String(contextSize) + ")");
         expect(agent.startSession().wasOk());
 
-        auto const ask = [&](juce::String const& prompt, juce::String const& expected, bool useThinkingMode = false)
+        auto const ask = [&](juce::String const& prompt, juce::String const& expected)
         {
             auto const start = juce::Time::getMillisecondCounterHiRes();
-            auto const result = agent.sendQuery(prompt + " Answer briefly and do not use tools.", useThinkingMode);
+            auto const result = agent.sendQuery(prompt + " Answer briefly and do not use tools.");
             auto const duration = (juce::Time::getMillisecondCounterHiRes() - start) / 1000.0;
             auto const history = agent.getHistory();
             auto const answer = history.empty() ? juce::String{} : juce::String::fromUTF8(history.back().content.c_str());
@@ -670,11 +679,17 @@ public:
         ask("How many tracks would the document contain if I added 3 tracks?", "50");
         expect(contextSize <= 0 || agent.getContextCapacityUsage() > 0.0f, "The context usage is not reported");
 
-        beginTest("Thinking");
+        // The reasoning is updated without initialization so the history is kept
+        beginTest("Reasoning");
         {
-            ask("How many tracks would the document contain if I removed 7 tracks?", "40", true);
+            auto reasoningInfo = info;
+            reasoningInfo.reasoning = Application::Neuralyzer::reasoningEnabled;
+            expect(agent.canUpdateModel(reasoningInfo));
+            expect(agent.updateModel(reasoningInfo).wasOk());
+            ask("How many tracks would the document contain if I removed 7 tracks?", "40");
             auto const history = agent.getHistory();
             expect(!history.empty() && !history.back().reasoning_content.empty(), "The reasoning is not reported");
+            expect(agent.updateModel(info).wasOk());
         }
 
         beginTest("Session");
@@ -702,7 +717,7 @@ public:
                 juce::FileOutputStream stream(imageFile.getFile());
                 expect(stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream));
             }
-            auto const result = agent.sendQuery("Call the tool read_files once to read the image file " + imageFile.getFile().getFullPathName() + ", then tell me which institute is named in the image.", false);
+            auto const result = agent.sendQuery("Call the tool read_files once to read the image file " + imageFile.getFile().getFullPathName() + ", then tell me which institute is named in the image.");
             auto const history = agent.getHistory();
             auto const answer = history.empty() ? juce::String{} : juce::String::fromUTF8(history.back().content.c_str());
             logMessage("Media -> " + answer);
@@ -723,7 +738,7 @@ public:
         {
             juce::TemporaryFile textFile(".txt");
             expect(textFile.getFile().replaceWithText("The secret code of the studio is FANTASIO-1946."));
-            auto const result = agent.sendQuery("Call the tool read_files once to read the file " + textFile.getFile().getFullPathName() + ", then tell me the secret code written in the file.", false);
+            auto const result = agent.sendQuery("Call the tool read_files once to read the file " + textFile.getFile().getFullPathName() + ", then tell me the secret code written in the file.");
             auto const history = agent.getHistory();
             auto const answer = history.empty() ? juce::String{} : juce::String::fromUTF8(history.back().content.c_str());
             logMessage("Tool call -> " + answer);
@@ -734,7 +749,7 @@ public:
 
         beginTest("Relative Path");
         {
-            auto const result = agent.sendQuery("Call the tool read_files once with the relative path 'notes/studio.txt' exactly as written, then tell me the result of the tool.", false);
+            auto const result = agent.sendQuery("Call the tool read_files once with the relative path 'notes/studio.txt' exactly as written, then tell me the result of the tool.");
             expect(result.wasOk(), result.getErrorMessage());
             expect(hasToolMessage("The path is not absolute."), "The relative path has not been rejected");
         }
@@ -759,7 +774,7 @@ public:
                                         std::this_thread::sleep_for(std::chrono::milliseconds(10));
                                     }
                                 });
-            auto const result = agent.sendQuery(prompt, false);
+            auto const result = agent.sendQuery(prompt);
             auto const endTime = juce::Time::getMillisecondCounterHiRes();
             running.store(false);
             stopper.join();
