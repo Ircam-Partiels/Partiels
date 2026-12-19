@@ -36,7 +36,7 @@ namespace Application
             //! @brief Loads the model and creates the context.
             //! @details The context size is fitted to the free memory of the devices (the context size of the model
             //! information is used as an upper limit). The multimodal projector and the MTP model are optional.
-            //! @param info The model file and the optional parameters of the context and the sampling.
+            //! @param info The model file and the optional parameters of the context, the sampling and the reasoning.
             //! @param projectorFile The multimodal projector file or an empty file.
             //! @param mtpFile The MTP model file or an empty file.
             //! @return The result of the initialization.
@@ -44,13 +44,13 @@ namespace Application
 
             //! @brief Gets if the model information can be applied without reloading the model.
             //! @details The model, the multimodal projector, the MTP model, the context size and the batch size must be
-            //! the ones of the initialization (only the sampling parameters can differ).
+            //! the ones of the initialization (only the sampling parameters and the reasoning can differ).
             //! @param info The model file and the optional parameters of the context and the sampling.
             //! @param projectorFile The multimodal projector file or an empty file.
             //! @param mtpFile The MTP model file or an empty file.
             bool canUpdate(ModelInfo const& info, juce::File const& projectorFile, juce::File const& mtpFile) const;
 
-            //! @brief Updates the sampling parameters without reloading the model.
+            //! @brief Updates the sampling parameters and the reasoning without reloading the model.
             //! @details The context memory is kept and the parameters are used from the next generation.
             //! @param info The model information that can be applied without reloading the model (see canUpdate()).
             void update(ModelInfo const& info);
@@ -70,31 +70,29 @@ namespace Application
             //! @brief Generates the response of the model to the messages.
             //! @details The messages are rendered with the chat templates, the part of the context memory that matches
             //! the prompt is reused and the rest of the prompt is evaluated. If the reused part does not contain the
-            //! system prompt (for instance when the thinking mode changes or when the context memory cannot be rolled
+            //! system prompt (for instance when the reasoning changes or when the context memory cannot be rolled
             //! back), the system prompt is restored from the cache directory (see prepareSystemPrompt()). A media
             //! message whose file is no longer available is replaced by a text.
             //! @param messages The messages of the conversation.
             //! @param tools The tools that the model can call.
-            //! @param useThinkingMode Whether the model reasons before responding.
             //! @param onGenerationStarted Called when the prompt has been evaluated and the generation starts.
             //! @param onResponseChanged Called with the raw response during the generation.
             //! @return The parsed response, or an empty message if the generation has been aborted.
             //! @throw juce::String The error message if the generation fails.
-            common_chat_msg generate(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode, std::function<void()> onGenerationStarted, std::function<void(std::string const&)> onResponseChanged);
+            common_chat_msg generate(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, std::function<void()> onGenerationStarted, std::function<void(std::string const&)> onResponseChanged);
 
             //! @brief Clears the context memory.
             void clearContext();
 
             //! @brief Clears the context memory and evaluates the system prompt (the first message and the tools).
             //! @details The context memory of the model and of the MTP model is restored from a state file of the cache
-            //! directory if the same system prompt has already been evaluated with the same model and the same thinking
-            //! mode, otherwise the system prompt is evaluated and saved to the cache directory (replacing the previous
-            //! state file of the model and the thinking mode).
+            //! directory if the same system prompt has already been evaluated with the same model and the reasoning
+            //! enabled or disabled, otherwise the system prompt is evaluated and saved to the cache directory (replacing
+            //! the previous state file of the model with the reasoning enabled or disabled).
             //! @param messages The messages of the conversation (only the first message is used).
             //! @param tools The tools that the model can call.
-            //! @param useThinkingMode Whether the model reasons before responding (the template may depend on it).
             //! @return The result of the preparation (the context memory is cleared if the preparation fails).
-            juce::Result prepareSystemPrompt(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode);
+            juce::Result prepareSystemPrompt(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools);
 
             //! @brief Gets the number of tokens in the context memory.
             size_t getContextSize() const;
@@ -103,11 +101,11 @@ namespace Application
             size_t getContextCapacity() const;
 
             //! @brief Gets the number of tokens of the system prompt (the first message and the tools).
+            //! @details The template may depend on the reasoning.
             //! @param messages The messages of the conversation (only the first message is used).
             //! @param tools The tools that the model can call.
-            //! @param useThinkingMode Whether the model reasons before responding (the template may depend on it).
             //! @return The number of tokens or 0 if the prompt cannot be rendered.
-            size_t getSystemPromptSize(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode) const;
+            size_t getSystemPromptSize(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools) const;
 
             //! @brief Gets if the model supports the media (with a multimodal projector).
             bool supportsMedia() const;
@@ -179,7 +177,7 @@ namespace Application
             //! @brief Evaluates the part of the prompt that is not in the context memory.
             //! @details The system prompt is restored from the cache directory if the part of the context memory that
             //! is reused does not contain it.
-            void evaluatePrompt(std::vector<common_chat_msg> const& messages, common_chat_params const& chatParams, llama_tokens const& systemTokens, bool useThinkingMode);
+            void evaluatePrompt(std::vector<common_chat_msg> const& messages, common_chat_params const& chatParams, llama_tokens const& systemTokens);
 
             //! @brief Decodes text tokens in batches after the content of the context memory.
             //! @param tokens The tokens to decode.
@@ -191,12 +189,12 @@ namespace Application
 
             //! @brief Gets the tokens of the system prompt (see getSystemPromptSize()).
             //! @return The tokens or an empty vector if the prompt cannot be rendered.
-            llama_tokens getSystemPromptTokens(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools, bool useThinkingMode) const;
+            llama_tokens getSystemPromptTokens(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools) const;
 
             //! @brief Clears the context memory and restores the system prompt from the cache directory or evaluates it
             //! (see prepareSystemPrompt()).
             //! @return The result of the restoring (the context memory is cleared if the restoring fails).
-            juce::Result restoreSystemPrompt(llama_tokens const& tokens, bool useThinkingMode);
+            juce::Result restoreSystemPrompt(llama_tokens const& tokens);
 
             //! @brief Gets the position that follows the content of the context memory.
             llama_pos getContextPosition() const;
@@ -232,6 +230,9 @@ namespace Application
             std::atomic<bool> mSpeculativeSynchronized{false};
             common_chat_templates_ptr mChatTemplates;
             common_params_sampling mSamplingParams;
+            std::vector<juce::String> mReasoningLevels;        // The reasoning values supported by the chat templates
+            juce::String mDefaultReasoning{reasoningDisabled}; // The default reasoning value of the model
+            juce::String mReasoning{reasoningDisabled};        // The reasoning value used by the generation
             mtmd::context_ptr mMtmdContext;
 
             std::vector<ContextChunk> mContextChunks;
