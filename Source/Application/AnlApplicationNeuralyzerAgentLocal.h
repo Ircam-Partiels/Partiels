@@ -44,11 +44,11 @@ namespace Application
             //! @brief Sends a query and calls the tools requested by the model until the model responds.
             //! @details The session is summarized beforehand if the context is almost full and if the summary would
             //! free a significant part of the context. The history is restored if the query fails.
-            juce::Result sendQuery(juce::String const& prompt, bool useThinkingMode) override;
+            juce::Result sendQuery(juce::String const& prompt) override;
 
             //! @brief Starts a new session with the instructions of the MCP dispatcher.
-            //! @details The system prompt is evaluated with the thinking mode (see setThinkingMode()) or restored from
-            //! the cache directory (see EngineLocal::prepareSystemPrompt()) so the first query only evaluates the user
+            //! @details The system prompt is evaluated with the reasoning of the model information or restored from the
+            //! cache directory (see EngineLocal::prepareSystemPrompt()) so the first query only evaluates the user
             //! message.
             juce::Result startSession() override;
 
@@ -59,11 +59,6 @@ namespace Application
 
             //! @brief Saves the session to a file and the state of the context memory next to it.
             juce::Result saveSession(juce::File const& sessionFile) override;
-
-            //! @brief Sets the thinking mode used to prepare the system prompt of the sessions (thread-safe).
-            //! @details The thinking mode of the last query is used otherwise.
-            //! @param useThinkingMode Whether the model reasons before responding.
-            void setThinkingMode(bool useThinkingMode);
 
             //! @brief Adds a media file (image or audio) to the history.
             //! @param file The media file.
@@ -149,11 +144,11 @@ namespace Application
 
             //! @brief Generates the response of the model to the history.
             //! @throw juce::String The error message if the generation fails.
-            common_chat_msg performInference(bool useThinkingMode);
+            common_chat_msg performInference();
 
             //! @brief Replaces the history by a summary of the conversation.
             //! @details The history is restored if the summary fails.
-            juce::Result summarizeSession(bool useThinkingMode);
+            juce::Result summarizeSession();
 
             //! @brief Reads the files requested by the MCP tool (the media files are added to the history).
             nlohmann::json readFiles(std::vector<std::string> const& filePaths);
@@ -163,7 +158,6 @@ namespace Application
             Rag::Engine& mRagEngine;
             Mcp::Dispatcher::DynamicToolMethods mMcpMethods;
             std::vector<common_chat_tool> mTools;
-            std::atomic<bool> mUseThinkingMode{true};
             EngineLocal mEngine{mShouldQuit, getCacheDirectory()};
 
             mutable std::mutex mMessagesMutex;
