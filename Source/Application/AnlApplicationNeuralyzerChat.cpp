@@ -462,7 +462,6 @@ void Application::Neuralyzer::Chat::sendUserQuery()
     mQueryEditor.setText({}, true);
     mQueryEditor.resetHistoryIndex();
 
-    auto const useThinkingMode = mAgent.getAccessor().getAttr<AttrType::enableThinking>();
     // Adds the file paths to the query
     if(!mDroppedFilePaths.isEmpty())
     {
@@ -475,11 +474,11 @@ void Application::Neuralyzer::Chat::sendUserQuery()
         fullQuery += "\n";
         // Adds the user request to the query
         fullQuery += userQueryHeader + query;
-        mAgent.sendQuery(fullQuery, useThinkingMode);
+        mAgent.sendQuery(fullQuery);
     }
     else
     {
-        mAgent.sendQuery(query, useThinkingMode);
+        mAgent.sendQuery(query);
     }
 
     // The files are attached to this query only
