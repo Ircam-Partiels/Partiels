@@ -43,10 +43,10 @@ namespace Application
 
             //! @brief Sends a query and calls the tools requested by the model until the model responds.
             //! @details The history is restored if the query fails.
+            //! @details The model reasons before responding according to the reasoning of the model information.
             //! @param prompt The prompt of the user.
-            //! @param useThinkingMode Whether the model reasons before responding.
             //! @return The result of the query.
-            virtual juce::Result sendQuery(juce::String const& prompt, bool useThinkingMode) = 0;
+            virtual juce::Result sendQuery(juce::String const& prompt) = 0;
 
             //! @brief Starts a new session with the instructions of the MCP dispatcher.
             virtual juce::Result startSession() = 0;

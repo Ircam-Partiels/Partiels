@@ -93,8 +93,7 @@ namespace Application
 
             //! @brief Queues a query
             //! @param prompt The prompt of the user
-            //! @param useThinkingMode Whether the model should reason before answering
-            void sendQuery(juce::String const& prompt, bool useThinkingMode);
+            void sendQuery(juce::String const& prompt);
             //! @brief Queues the start of a new session (it replaces a pending session action)
             void startSession();
             //! @brief Queues the loading of a session (it replaces a pending session action)
