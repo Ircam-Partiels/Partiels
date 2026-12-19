@@ -563,8 +563,14 @@ struct Application::Neuralyzer::ChatHistory::ParseState
                 ++state.quoteDepth;
                 break;
             }
-            case MD_BLOCK_DOC:
             case MD_BLOCK_HR:
+            {
+                state.insertLineBreak();
+                state.insertText(juce::String::repeatedString(juce::CharPointer_UTF8("\xe2\x94\x80"), 24)); // ─
+                state.insertLineBreak();
+                break;
+            }
+            case MD_BLOCK_DOC:
             case MD_BLOCK_HTML:
             case MD_BLOCK_FOOTNOTE_DEF_SECTION:
             case MD_BLOCK_FOOTNOTE_DEF:
@@ -1151,6 +1157,14 @@ public:
             history.setHistory({{Application::Neuralyzer::MessageType::assistant, "Text\n\n- A\n\n- B\n\nText"}});
             auto const bullet = juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")); // •
             expectEquals(history.getText().fromFirstOccurrenceOf(":\n", false, false), "Text\n\n" + bullet + "A\n\n" + bullet + "B\n\nText\n\n");
+        }
+
+        beginTest("Horizontal Rule");
+        {
+            Application::Neuralyzer::ChatHistory history;
+            history.setHistory({{Application::Neuralyzer::MessageType::assistant, "Text\n\n---\nText\n***"}});
+            auto const rule = juce::String::repeatedString(juce::CharPointer_UTF8("\xe2\x94\x80"), 24); // ─
+            expectEquals(history.getText().fromFirstOccurrenceOf(":\n", false, false), "Text\n\n" + rule + "\nText\n" + rule + "\n\n");
         }
     }
 };
