@@ -35,7 +35,8 @@ namespace Application
             PropertyText mRemoteUrl;
             PropertyList mModel;
             PropertyToggle mShowAdvancedSettings;
-            PropertyToggle mEnableReasoning;
+            PropertyList mReasoning;
+            std::vector<juce::String> mReasoningValues; // The reasoning values of the list after the default one
             PropertyNumber mContextSize;
             PropertyNumber mBatchSize;
             PropertyNumber mMinP;
