@@ -324,6 +324,86 @@ double Track::Tools::getValueZoomValueFromHertz(Accessor const& acsr, double her
     return getMidiFromHertz(hertz) * nyquist / midiMax;
 }
 
+juce::Range<double> Track::Tools::getValueZoomRangeFromValueRange(Accessor const& acsr, juce::Range<double> const& range)
+{
+    if(getFrameType(acsr) != FrameType::value)
+    {
+        return range;
+    }
+    return {getValueZoomValueFromHertz(acsr, range.getStart()), getValueZoomValueFromHertz(acsr, range.getEnd())};
+}
+
+juce::Range<double> Track::Tools::getValueRangeFromValueZoomRange(Accessor const& acsr, juce::Range<double> const& range)
+{
+    if(getFrameType(acsr) != FrameType::value)
+    {
+        return range;
+    }
+    return {getHertzFromValueZoomValue(acsr, range.getStart()), getHertzFromValueZoomValue(acsr, range.getEnd())};
+}
+
+void Track::Tools::setZoomLogScale(std::vector<std::reference_wrapper<Accessor>> const& accessors, bool state, NotificationType notification)
+{
+    auto const getZoomAccessor = [](Accessor& acsr) -> optional_ref<Zoom::Accessor>
+    {
+        if(!hasVerticalZoomInHertz(acsr) || acsr.getAttr<AttrType::sampleRate>() <= 0.0)
+        {
+            return std::nullopt;
+        }
+        return getVerticalZoomAccessor(acsr, false);
+    };
+    auto const isVector = [](Accessor const& acsr)
+    {
+        return getFrameType(acsr) == FrameType::vector;
+    };
+
+    // The visible ranges are converted to hertz before modifying the log scales because the tracks with a linked zoom
+    // modify the visible ranges of the other tracks with a linked zoom
+    std::vector<std::tuple<std::reference_wrapper<Accessor>, juce::Range<double>>> hertzRanges;
+    for(auto const& acsr : accessors)
+    {
+        auto const zoomAcsr = getZoomAccessor(acsr.get());
+        if(zoomAcsr.has_value())
+        {
+            auto const toHertz = [&](double value)
+            {
+                // The scaled MIDI value 0 is converted to 0 Hz (like 0 Hz is converted to the scaled MIDI value 0) so
+                // that the full range is preserved (the negative values correspond to the frequencies below the MIDI
+                // note 0)
+                if(acsr.get().getAttr<AttrType::zoomLogScale>() && juce::exactlyEqual(value, 0.0))
+                {
+                    return 0.0;
+                }
+                return isVector(acsr.get()) ? getHertzFromBinZoomValue(acsr.get(), value) : getHertzFromValueZoomValue(acsr.get(), value);
+            };
+            auto const visibleRange = zoomAcsr.value().get().getAttr<Zoom::AttrType::visibleRange>();
+            hertzRanges.emplace_back(acsr, juce::Range<double>{toHertz(visibleRange.getStart()), toHertz(visibleRange.getEnd())});
+        }
+    }
+
+    for(auto const& acsr : accessors)
+    {
+        acsr.get().setAttr<AttrType::zoomLogScale>(state, notification);
+    }
+
+    // The visible ranges are applied from the last track to the first one so that the first track with a linked zoom
+    // is applied last and the other tracks with a linked zoom follow it
+    for(auto it = hertzRanges.crbegin(); it != hertzRanges.crend(); ++it)
+    {
+        auto& acsr = std::get<0_z>(*it).get();
+        auto const& hertzRange = std::get<1_z>(*it);
+        auto const zoomAcsr = getZoomAccessor(acsr);
+        if(zoomAcsr.has_value())
+        {
+            auto const fromHertz = [&](double hertz)
+            {
+                return isVector(acsr) ? getBinZoomValueFromHertz(acsr, hertz) : getValueZoomValueFromHertz(acsr, hertz);
+            };
+            zoomAcsr.value().get().setAttr<Zoom::AttrType::visibleRange>(Zoom::Range{fromHertz(hertzRange.getStart()), fromHertz(hertzRange.getEnd())}, notification);
+        }
+    }
+}
+
 float Track::Tools::valueToPixel(float value, juce::Range<double> const& valueRange, juce::Rectangle<float> const& bounds)
 {
     return (1.0f - static_cast<float>((static_cast<double>(value) - valueRange.getStart()) / valueRange.getLength())) * bounds.getHeight() + bounds.getY();

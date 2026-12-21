@@ -41,6 +41,10 @@ namespace Track
         void startAction();
         void endAction(ActionState state, juce::String const& name = {});
 
+        //! @brief Sets the global range of the value zoom and the zoom value mode that corresponds to the range
+        //! @details The range is converted to the scale of the value zoom (see Tools::getValueZoomRangeFromValueRange())
+        //! @param range The range of values
+        //! @param notification The type of notification
         void setGlobalValueRange(juce::Range<double> const& range, NotificationType const notification);
 
         //! @brief Sets the audio format reader used to analyze the audio files
@@ -179,6 +183,7 @@ namespace Track
         std::unique_ptr<Ive::PluginWrapper> mAliasParameterPlugin; //!< The instance used for the alias parameters
         Plugin::Key mAliasParameterKey;                            //!< The key of the instance used for the alias parameters
         double mAliasParameterSampleRate{0.0};                     //!< The sample rate of the instance used for the alias parameters
+        double mValueZoomSampleRate{0.0};                          //!< The sample rate of the scaled MIDI values of the value zoom
         std::function<std::optional<float>()> mLinkedAnalysisAdvancementFn;
         std::unique_ptr<juce::AudioFormatReader> mAudioFormatReader;
         Processor mProcessor;

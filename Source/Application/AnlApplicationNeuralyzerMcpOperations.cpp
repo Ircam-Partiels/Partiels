@@ -2160,27 +2160,44 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
     // (before the vertical zooms whose ranges in hertz depend on the log scale)
     if(!undoableModifications.empty())
     {
-        performDocumentAction(documentDir, undoableModifications, juce::translate("Change track properties (agent)"), [&](juce::String const& identifier, TrackPropertiesModification const& modification)
-                              {
-                                  auto& trackAcsr = Document::Tools::getTrackAcsr(documentAcsr, identifier);
-                                  if(modification.name.has_value())
+        ScopedDocumentAction actionGuard(documentDir);
+        for(auto const& [identifier, modification] : undoableModifications)
+        {
+            auto& trackAcsr = Document::Tools::getTrackAcsr(documentAcsr, identifier);
+            if(modification.name.has_value())
+            {
+                trackAcsr.setAttr<Track::AttrType::name>(modification.name.value(), NotificationType::synchronous);
+            }
+            if(modification.visibleInGroup.has_value())
+            {
+                trackAcsr.setAttr<Track::AttrType::showInGroup>(modification.visibleInGroup.value(), NotificationType::synchronous);
+            }
+            if(modification.extraThresholds.has_value())
+            {
+                trackAcsr.setAttr<Track::AttrType::extraThresholds>(modification.extraThresholds.value(), NotificationType::synchronous);
+            }
+        }
+        // The log scales are modified together to preserve the frequencies of the visible ranges, the tracks of the
+        // vertical zooms of the groups first so that the other tracks with a linked zoom follow them
+        for(auto const state : {false, true})
+        {
+            std::vector<std::reference_wrapper<Track::Accessor>> trackAcsrs;
+            for(auto const& [identifier, modification] : undoableModifications)
+            {
+                if(modification.logScale == std::make_optional(state))
+                {
+                    trackAcsrs.push_back(std::ref(Document::Tools::getTrackAcsr(documentAcsr, identifier)));
+                }
+            }
+            std::stable_partition(trackAcsrs.begin(), trackAcsrs.end(), [&](std::reference_wrapper<Track::Accessor> const& trackAcsr)
                                   {
-                                      trackAcsr.setAttr<Track::AttrType::name>(modification.name.value(), NotificationType::synchronous);
-                                  }
-                                  if(modification.visibleInGroup.has_value())
-                                  {
-                                      trackAcsr.setAttr<Track::AttrType::showInGroup>(modification.visibleInGroup.value(), NotificationType::synchronous);
-                                  }
-                                  if(modification.extraThresholds.has_value())
-                                  {
-                                      trackAcsr.setAttr<Track::AttrType::extraThresholds>(modification.extraThresholds.value(), NotificationType::synchronous);
-                                  }
-                                  if(modification.logScale.has_value())
-                                  {
-                                      trackAcsr.setAttr<Track::AttrType::zoomLogScale>(modification.logScale.value(), NotificationType::synchronous);
-                                  }
-                                  return juce::Result::ok();
-                              });
+                                      auto const& groupAcsr = Document::Tools::getGroupAcsrForTrack(documentAcsr, trackAcsr.get().getAttr<Track::AttrType::identifier>());
+                                      auto const zoomTrackAcsr = Group::Tools::getVerticalZoomTrackAcsr(groupAcsr);
+                                      return zoomTrackAcsr.has_value() && std::addressof(trackAcsr.get()) == std::addressof(zoomTrackAcsr.value().get());
+                                  });
+            Track::Tools::setZoomLogScale(trackAcsrs, state, NotificationType::synchronous);
+        }
+        actionGuard.commit(juce::translate("Change track properties (agent)"));
     }
     // The zooms are not part of the undoable actions
     for(auto const& [identifier, modification] : validModifications)
@@ -3102,8 +3119,108 @@ namespace Application::Neuralyzer::Mcp::Operations
                     expectRange(std::get<1_z>(getTrackVerticalZoom(documentAcsr, {track}).at(track)).visibleRange, 110.0, 1760.0);
                 }
 
+                // The visible range preserves its frequencies when the log scale changes (the scaled MIDI value 0 of the
+                // log scale is converted to 0 Hz to preserve the full range)
+                auto const setVerticalZoom = [&](juce::String const& trackIdentifier, juce::Range<double> const& range)
+                {
+                    TrackPropertiesModification modification;
+                    modification.verticalZoom = range;
+                    expect(std::get<0_z>(setTrackProperties(documentDir, {{trackIdentifier, modification}}).at(trackIdentifier)).wasOk());
+                };
+                auto const setLogScale = [&](juce::String const& trackIdentifier, bool logScale)
+                {
+                    TrackPropertiesModification modification;
+                    modification.logScale = logScale;
+                    expect(std::get<0_z>(setTrackProperties(documentDir, {{trackIdentifier, modification}}).at(trackIdentifier)).wasOk());
+                };
+                auto const getVisibleRange = [&](juce::String const& trackIdentifier)
+                {
+                    return std::get<1_z>(getTrackVerticalZoom(documentAcsr, {trackIdentifier}).at(trackIdentifier)).visibleRange;
+                };
+                setVerticalZoom(track, {100.0, 800.0});
+                setLogScale(track, true);
+                expectRange(getVisibleRange(track), 100.0, 800.0);
+                setLogScale(track, false);
+                expectRange(getVisibleRange(track), 100.0, 800.0);
+                setVerticalZoom(track, {0.0, 22050.0});
+                setLogScale(track, true);
+                expectRange(getVisibleRange(track), Track::Tools::getHertzFromMidi(0.0), 22050.0);
+                setLogScale(track, false);
+                expectRange(getVisibleRange(track), 0.0, 22050.0);
+
+                // The global range of the value zoom of a value track in hertz is converted to the scale of the zoom
+                auto const valueTrack = getTracks({"A"}).front();
+                auto& valueTrackAcsr = Document::Tools::getTrackAcsr(documentAcsr, valueTrack);
+                auto valueSettings = valueTrackAcsr.getAttr<Track::AttrType::graphicsSettings>();
+                valueSettings.unit = "Hz";
+                valueTrackAcsr.setAttr<Track::AttrType::graphicsSettings>(valueSettings, NotificationType::synchronous);
+                valueTrackAcsr.setAttr<Track::AttrType::sampleRate>(44100.0, NotificationType::synchronous);
+                documentDir.getTrackDirector(valueTrack).setGlobalValueRange({100.0, 1000.0}, NotificationType::synchronous);
+                expect(valueTrackAcsr.getAttr<Track::AttrType::zoomValueMode>() == Track::ZoomValueMode::custom);
+                auto const& valueZoomAcsr = valueTrackAcsr.getAcsr<Track::AcsrType::valueZoom>();
+                setVerticalZoom(valueTrack, {200.0, 500.0});
+                for(auto const logScale : {true, false})
+                {
+                    setLogScale(valueTrack, logScale);
+                    expectRange(valueZoomAcsr.getAttr<Zoom::AttrType::globalRange>(), Track::Tools::getValueZoomValueFromHertz(valueTrackAcsr, 100.0), Track::Tools::getValueZoomValueFromHertz(valueTrackAcsr, 1000.0));
+                    expectRange(std::get<1_z>(getTrackVerticalZoom(documentAcsr, {valueTrack}).at(valueTrack)).globalRange, 100.0, 1000.0);
+                    expectRange(getVisibleRange(valueTrack), 200.0, 500.0);
+                }
+
+                // The frequencies below the MIDI note 0 (negative scaled MIDI values) are preserved
+                documentDir.getTrackDirector(valueTrack).setGlobalValueRange({1.0, 1000.0}, NotificationType::synchronous);
+                setVerticalZoom(valueTrack, {2.0, 500.0});
+                for(auto const logScale : {true, false})
+                {
+                    setLogScale(valueTrack, logScale);
+                    expectRange(std::get<1_z>(getTrackVerticalZoom(documentAcsr, {valueTrack}).at(valueTrack)).globalRange, 1.0, 1000.0);
+                    expectRange(getVisibleRange(valueTrack), 2.0, 500.0);
+                }
+                documentDir.getTrackDirector(valueTrack).setGlobalValueRange({100.0, 1000.0}, NotificationType::synchronous);
+                setVerticalZoom(valueTrack, {200.0, 500.0});
+
+                // The frequencies of the ranges are preserved when the sample rate changes (the scaled MIDI values depend on it)
+                setLogScale(valueTrack, true);
+                for(auto const sampleRate : {48000.0, 22050.0, 44100.0})
+                {
+                    valueTrackAcsr.setAttr<Track::AttrType::sampleRate>(sampleRate, NotificationType::synchronous);
+                    expect(valueTrackAcsr.getAttr<Track::AttrType::zoomValueMode>() == Track::ZoomValueMode::custom);
+                    expectRange(std::get<1_z>(getTrackVerticalZoom(documentAcsr, {valueTrack}).at(valueTrack)).globalRange, 100.0, 1000.0);
+                    expectRange(getVisibleRange(valueTrack), 200.0, 500.0);
+                }
+                setLogScale(valueTrack, false);
+
+                // The log scales of the tracks of a group are modified together: the frequencies of the vertical zoom of
+                // the group (the top-most visible track) are preserved and the other tracks with a linked zoom follow it
+                auto const otherHertzTrack = getTracks({"V"}).front();
+                auto& otherHertzTrackAcsr = Document::Tools::getTrackAcsr(documentAcsr, otherHertzTrack);
+                auto otherSettings = otherHertzTrackAcsr.getAttr<Track::AttrType::graphicsSettings>();
+                otherSettings.unit = "Hz";
+                otherHertzTrackAcsr.setAttr<Track::AttrType::graphicsSettings>(otherSettings, NotificationType::synchronous);
+                otherHertzTrackAcsr.setAttr<Track::AttrType::sampleRate>(44100.0, NotificationType::synchronous);
+                expect(trackAcsr.getAttr<Track::AttrType::zoomLink>() && otherHertzTrackAcsr.getAttr<Track::AttrType::zoomLink>() && valueTrackAcsr.getAttr<Track::AttrType::zoomLink>());
+                auto const setGroupLogScale = [&](bool logScale)
+                {
+                    TrackPropertiesModification modification;
+                    modification.logScale = logScale;
+                    auto const results = setTrackProperties(documentDir, {{otherHertzTrack, modification}, {valueTrack, modification}, {track, modification}});
+                    expect(std::all_of(results.cbegin(), results.cend(), [](auto const& result)
+                                       {
+                                           return std::get<0_z>(result.second).wasOk();
+                                       }));
+                };
+                setGroupLogScale(true);
+                setVerticalZoom(track, {75.0, 240.0});
+                expectRange(getVisibleRange(otherHertzTrack), 75.0, 240.0);
+                for(auto const logScale : {false, true, false})
+                {
+                    setGroupLogScale(logScale);
+                    expectRange(getVisibleRange(track), 75.0, 240.0);
+                    expectRange(getVisibleRange(otherHertzTrack), 75.0, 240.0);
+                }
+
                 // The log scale is only available for the tracks in hertz
-                auto const otherTrack = getTracks({"V"}).front();
+                auto const otherTrack = getTracks({"B"}).front();
                 expect(!Track::Tools::hasVerticalZoomInHertz(Document::Tools::getTrackAcsr(documentAcsr, otherTrack)));
                 expect(std::get<0_z>(getTrackLogScale(documentAcsr, {otherTrack}).at(otherTrack)).failed());
                 TrackPropertiesModification modification;

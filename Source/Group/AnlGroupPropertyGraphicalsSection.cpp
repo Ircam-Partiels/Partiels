@@ -614,19 +614,23 @@ void Group::PropertyGraphicalsSection::setMarkerStyle(Track::MarkerStyle markerS
 
 void Group::PropertyGraphicalsSection::setLogScale(bool state)
 {
-    auto const trackAcsrs = copy_with_erased_if(Tools::getTrackAcsrs(mAccessor), [](auto const& trackAcsr)
-                                                {
-                                                    return !Track::Tools::hasVerticalZoomInHertz(trackAcsr.get());
-                                                });
+    auto trackAcsrs = copy_with_erased_if(Tools::getTrackAcsrs(mAccessor), [](auto const& trackAcsr)
+                                          {
+                                              return !Track::Tools::hasVerticalZoomInHertz(trackAcsr.get());
+                                          });
     if(trackAcsrs.empty())
     {
         return;
     }
 
-    for(auto& trackAcsr : trackAcsrs)
-    {
-        trackAcsr.get().setAttr<Track::AttrType::zoomLogScale>(state, NotificationType::synchronous);
-    }
+    // The frequencies of the vertical zoom of the group (the vertical zoom of its top-most visible value or vector
+    // track) are preserved, the other tracks with a linked zoom follow it
+    auto const zoomTrackAcsr = Tools::getVerticalZoomTrackAcsr(mAccessor);
+    std::stable_partition(trackAcsrs.begin(), trackAcsrs.end(), [&](auto const& trackAcsr)
+                          {
+                              return zoomTrackAcsr.has_value() && std::addressof(trackAcsr.get()) == std::addressof(zoomTrackAcsr.value().get());
+                          });
+    Track::Tools::setZoomLogScale(trackAcsrs, state, NotificationType::synchronous);
     updateLogScale();
 }
 

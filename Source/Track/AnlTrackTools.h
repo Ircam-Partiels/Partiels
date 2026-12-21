@@ -55,6 +55,29 @@ namespace Track
         //! @return The value of the value zoom (or the frequency if the vertical zoom is not in hertz)
         double getValueZoomValueFromHertz(Accessor const& acsr, double hertz);
 
+        //! @brief Gets the range of the value zoom corresponding to a range of values
+        //! @details If the log scale is enabled, the values of the value zoom of the value tracks in hertz are scaled
+        //! MIDI values instead of frequencies. The value zoom of the vector tracks (the range of the color map) is not
+        //! affected by the log scale.
+        //! @param acsr The accessor of the track
+        //! @param range The range of values
+        //! @return The range of the value zoom
+        juce::Range<double> getValueZoomRangeFromValueRange(Accessor const& acsr, juce::Range<double> const& range);
+        //! @brief Gets the range of values corresponding to a range of the value zoom
+        //! @param acsr The accessor of the track
+        //! @param range The range of the value zoom
+        //! @return The range of values (see getValueZoomRangeFromValueRange())
+        juce::Range<double> getValueRangeFromValueZoomRange(Accessor const& acsr, juce::Range<double> const& range);
+
+        //! @brief Sets the log scale of the vertical zoom of tracks and preserves the frequencies of their visible ranges
+        //! @details The visible ranges of the tracks in hertz are converted to the new scale. The tracks with a linked
+        //! zoom share their visible range as a proportion of their global ranges: the frequencies of the first track
+        //! with a linked zoom are preserved and the other tracks with a linked zoom follow it.
+        //! @param accessors The accessors of the tracks
+        //! @param state Whether the log scale is enabled
+        //! @param notification The type of notification
+        void setZoomLogScale(std::vector<std::reference_wrapper<Accessor>> const& accessors, bool state, NotificationType notification);
+
         float valueToPixel(float value, juce::Range<double> const& valueRange, juce::Rectangle<float> const& bounds);
         float pixelToValue(float position, juce::Range<double> const& valueRange, juce::Rectangle<float> const& bounds);
         float secondsToPixel(double seconds, juce::Range<double> const& timeRange, juce::Rectangle<float> const& bounds);

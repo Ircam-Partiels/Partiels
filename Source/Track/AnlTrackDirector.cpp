@@ -25,7 +25,7 @@ Track::Director::Director(Accessor& accessor, juce::UndoManager& undoManager, Hi
             case Zoom::AttrType::globalRange:
             case Zoom::AttrType::visibleRange:
             {
-                auto zoomAcsr = Tools::getVerticalZoomAccessor(mAccessor, false);
+                auto const zoomAcsr = Tools::getVerticalZoomAccessor(mAccessor, false);
                 if(zoomAcsr.has_value())
                 {
                     if(zoomAcsr.value().get().getAttr<Zoom::AttrType::globalRange>().isEmpty())
@@ -268,6 +268,37 @@ Track::Director::Director(Accessor& accessor, juce::UndoManager& undoManager, Hi
             }
             break;
             case AttrType::zoomLogScale:
+            {
+                // The ranges of the value zoom of a value track in hertz are expressed in scaled MIDI values if the log
+                // scale is enabled: the custom global range is converted to the new scale (the global ranges of the
+                // other modes are updated by sanitizeZooms()) and the visible range keeps its position in the global
+                // range (Tools::setZoomLogScale() preserves the frequencies of the visible ranges of the tracks)
+                auto const nyquist = mAccessor.getAttr<AttrType::sampleRate>() / 2.0;
+                if(Tools::getFrameType(mAccessor) == FrameType::value && Tools::hasVerticalZoomInHertz(mAccessor) && mAccessor.getAttr<AttrType::zoomValueMode>() == ZoomValueMode::custom && nyquist > 0.0)
+                {
+                    auto const isLog = mAccessor.getAttr<AttrType::zoomLogScale>();
+                    auto const midiMax = std::max(Tools::getMidiFromHertz(nyquist), 1.0);
+                    auto const convert = [&](double value)
+                    {
+                        if(isLog)
+                        {
+                            return Tools::getMidiFromHertz(value) * nyquist / midiMax;
+                        }
+                        // The scaled MIDI value 0 is converted to 0 Hz (like 0 Hz is converted to the scaled MIDI value 0)
+                        // and the negative values to the frequencies below the MIDI note 0
+                        return juce::exactlyEqual(value, 0.0) ? 0.0 : Tools::getHertzFromMidi(value / nyquist * midiMax);
+                    };
+                    auto& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
+                    auto const globalRange = zoomAcsr.getAttr<Zoom::AttrType::globalRange>();
+                    Zoom::Range const newGlobalRange{convert(globalRange.getStart()), convert(globalRange.getEnd())};
+                    auto const visibleRange = Zoom::Tools::getScaledVisibleRange(zoomAcsr, newGlobalRange);
+                    zoomAcsr.setAttr<Zoom::AttrType::globalRange>(newGlobalRange, notification);
+                    zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(visibleRange, notification);
+                }
+                sanitizeZooms(notification);
+                runRendering();
+            }
+            break;
             case AttrType::sampleRate:
             {
                 if(mAudioFormatReader != nullptr && std::abs(mAccessor.getAttr<AttrType::sampleRate>() - mAudioFormatReader->sampleRate) > std::numeric_limits<double>::epsilon())
@@ -276,6 +307,20 @@ Track::Director::Director(Accessor& accessor, juce::UndoManager& undoManager, Hi
                 }
                 else
                 {
+                    // The ranges of the value zoom of a value track in hertz are expressed in scaled MIDI values that
+                    // depend on the sample rate if the log scale is enabled: they are converted from the previous
+                    // sample rate to preserve their frequencies (the custom global range is not updated by sanitizeZooms())
+                    auto const previousNyquist = std::exchange(mValueZoomSampleRate, mAccessor.getAttr<AttrType::sampleRate>()) / 2.0;
+                    auto const nyquist = mValueZoomSampleRate / 2.0;
+                    if(Tools::getFrameType(mAccessor) == FrameType::value && Tools::hasVerticalZoomInHertz(mAccessor) && mAccessor.getAttr<AttrType::zoomLogScale>() && previousNyquist > 0.0 && nyquist > 0.0)
+                    {
+                        auto const ratio = std::max(Tools::getMidiFromHertz(previousNyquist), 1.0) / previousNyquist * nyquist / std::max(Tools::getMidiFromHertz(nyquist), 1.0);
+                        auto& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
+                        auto const globalRange = zoomAcsr.getAttr<Zoom::AttrType::globalRange>();
+                        auto const visibleRange = zoomAcsr.getAttr<Zoom::AttrType::visibleRange>();
+                        zoomAcsr.setAttr<Zoom::AttrType::globalRange>(Zoom::Range{globalRange.getStart() * ratio, globalRange.getEnd() * ratio}, notification);
+                        zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(Zoom::Range{visibleRange.getStart() * ratio, visibleRange.getEnd() * ratio}, notification);
+                    }
                     // The ranges of the bin zoom accessor must be updated if they are expressed
                     // in hertz (the domain of the zoom depends on the log scale and the sample rate)
                     sanitizeZooms(notification);
@@ -538,6 +583,7 @@ Track::Director::Director(Accessor& accessor, juce::UndoManager& undoManager, Hi
 
     // Make sure the sample rate of the track matches the one of the audio format reader, the
     // analyses, the plugin descriptions and the vertical zoom in hertz depend on it
+    mValueZoomSampleRate = mAccessor.getAttr<AttrType::sampleRate>();
     if(mAudioFormatReader != nullptr && std::abs(mAccessor.getAttr<AttrType::sampleRate>() - mAudioFormatReader->sampleRate) > std::numeric_limits<double>::epsilon())
     {
         mAccessor.setAttr<AttrType::sampleRate>(mAudioFormatReader->sampleRate, NotificationType::synchronous);
@@ -780,7 +826,7 @@ void Track::Director::setGlobalValueRange(juce::Range<double> const& range, Noti
     {
         mAccessor.setAttr<AttrType::zoomValueMode>(ZoomValueMode::custom, notification);
     }
-    mAccessor.getAcsr<AcsrType::valueZoom>().setAttr<Zoom::AttrType::globalRange>(range, notification);
+    mAccessor.getAcsr<AcsrType::valueZoom>().setAttr<Zoom::AttrType::globalRange>(Tools::getValueZoomRangeFromValueRange(mAccessor, range), notification);
 }
 
 void Track::Director::setAudioFormatReader(std::unique_ptr<juce::AudioFormatReader> audioFormatReader, NotificationType const notification, bool deferAnalysis)
@@ -1168,9 +1214,10 @@ void Track::Director::sanitizeZooms(NotificationType const notification)
             return (zoomValueMode == ZoomValueMode::undefined || zoomValueMode == expectedMode || globalRange.getLength() <= Zoom::epsilon()) && range.has_value() && !range->isEmpty();
         };
 
+        // The ranges of values are converted to the ranges of the value zoom (that depend on the log scale)
         if(shouldUpdate(ZoomValueMode::plugin, pluginRange))
         {
-            auto const visibleRange = getVisibleRange(zoomAcsr, pluginRange.value(), useZoomLink);
+            auto const visibleRange = getVisibleRange(zoomAcsr, Tools::getValueZoomRangeFromValueRange(mAccessor, pluginRange.value()), useZoomLink);
             setGlobalValueRange(pluginRange.value(), NotificationType::synchronous);
             zoomAcsr.setAttr<Zoom::AttrType::minimumLength>(minimumLength, notification);
             zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(visibleRange, notification);
@@ -1182,7 +1229,7 @@ void Track::Director::sanitizeZooms(NotificationType const notification)
             auto const resultsRange = static_cast<bool>(access) ? results.getValueRange() : decltype(results.getValueRange()){};
             if(shouldUpdate(ZoomValueMode::results, resultsRange))
             {
-                auto const visibleRange = getVisibleRange(zoomAcsr, resultsRange.value(), useZoomLink);
+                auto const visibleRange = getVisibleRange(zoomAcsr, Tools::getValueZoomRangeFromValueRange(mAccessor, resultsRange.value()), useZoomLink);
                 setGlobalValueRange(resultsRange.value(), NotificationType::synchronous);
                 zoomAcsr.setAttr<Zoom::AttrType::minimumLength>(minimumLength, notification);
                 zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(visibleRange, notification);
