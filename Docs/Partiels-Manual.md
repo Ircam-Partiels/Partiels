@@ -1218,7 +1218,7 @@ The agent requires a large language model to run. The agent settings window, dis
 
 - Backend: The backend used to run the agent:
   - *None* (default): The agent is disabled.
-  - *Local*: The model runs on your computer with the engine embedded in Partiels (based on llama.cpp). No data is sent over the network, but the model requires a large amount of memory and a powerful computer (preferably with a GPU) to respond in a reasonable time.
+  - *Local*: The model runs on your computer with the engine embedded in Partiels (based on llama.cpp). No data is sent over the network, but the model requires a large amount of memory and a powerful computer (preferably with a GPU) to respond in a reasonable time. The engine uses the GPU with Metal on macOS and with Vulkan on Windows and Linux (if the graphics driver supports Vulkan 1.2), otherwise the CPU. If the computer has a dedicated graphics card, the model and the context are fitted to the memory of the graphics card, and the layers that don't fit are computed by the CPU.
   - *Remote*: The model runs on a server compatible with the OpenAI API (such as LM Studio or llama.cpp's *llama-server*), on your computer or on another computer of your network.
 - Server URL: The URL of the remote server, with the scheme and the host (e.g. *http://localhost:1234*). This property is only available with the remote backend.
 - Model: The model used by the agent.
