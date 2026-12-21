@@ -394,7 +394,7 @@ std::vector<Plugin::WebReference> PluginList::WebDownloader::downloadDistributio
         static juce::String const headers{"Accept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28"};
         releases = Release::parseList(downloadContent(juce::URL("https://api.github.com/repos/Ircam-Partiels/Partiels-Vamp-Plugins/releases?per_page=30"), headers), includePreReleases);
     }
-    catch(std::runtime_error const& error)
+    catch([[maybe_unused]] std::runtime_error const& error)
     {
         MiscDebug("PluginList::WebDownloader", juce::String("Plugin release list download failed: ERROR").replace("ERROR", error.what()));
     }
@@ -424,7 +424,7 @@ std::vector<Plugin::WebReference> PluginList::WebDownloader::downloadDistributio
             }
             MiscDebug("PluginList::WebDownloader", juce::String("Plugin distribution TAG requires Partiels VERSION").replace("TAG", release.tag).replace("VERSION", distribution.minimumPartielsVersion.toString()));
         }
-        catch(std::runtime_error const& error)
+        catch([[maybe_unused]] std::runtime_error const& error)
         {
             MiscDebug("PluginList::WebDownloader", juce::String("Plugin distribution TAG ignored: ERROR").replace("TAG", release.tag).replace("ERROR", error.what()));
         }
@@ -498,7 +498,7 @@ std::vector<Plugin::WebReference> PluginList::WebDownloader::download(std::atomi
     {
         distribution = downloadDistribution(shouldQuit, includePreReleases);
     }
-    catch(std::runtime_error const& error)
+    catch([[maybe_unused]] std::runtime_error const& error)
     {
         MiscDebug("PluginList::WebDownloader", juce::String("Plugin distribution list download failed: ERROR").replace("ERROR", error.what()));
     }
@@ -525,7 +525,7 @@ std::vector<Plugin::WebReference> PluginList::WebDownloader::download(std::atomi
                          return !isDistributed(reference);
                      });
     }
-    catch(std::runtime_error const& error)
+    catch([[maybe_unused]] std::runtime_error const& error)
     {
         MiscDebug("PluginList::WebDownloader", juce::String("Web plugin list download failed: ERROR").replace("ERROR", error.what()));
     }
@@ -598,7 +598,7 @@ std::tuple<juce::Result, juce::File> PluginList::WebDownloader::downloadPackage(
         return {downloadResult, juce::File{}};
     }
     progress.store(1.0);
-    if(statusCode < 200 || statusCode >= 300 || !file.existsAsFile() || file.getSize() == 0_z)
+    if(statusCode < 200 || statusCode >= 300 || !file.existsAsFile() || file.getSize() == 0)
     {
         return {juce::Result::fail(juce::translate("The plugin installer could not be downloaded.")), juce::File{}};
     }
