@@ -125,8 +125,8 @@ public:
                 expectEquals(description->getWidth(), 640);
                 for(auto const& size : std::vector<juce::Point<int>>{{900, 800}, {700, 360}, {500, 260}})
                 {
-                    auto const name = juce::String(size.x) + "x" + juce::String(size.y);
-                    beginTest(name);
+                    auto const sizeName = juce::String(size.x) + "x" + juce::String(size.y);
+                    beginTest(sizeName);
                     manager.setSize(size.x, size.y);
                     auto const isConstrained = description->getHeight() + HideablePanel::headerHeight + HideablePanel::shadowRadius * 2 > size.y;
                     expect(panel.getY() >= 0 && panel.getBottom() <= size.y);
@@ -134,9 +134,9 @@ public:
                     expect(!viewport->getHorizontalScrollBar().isVisible());
                     expectEquals(viewport->getMaximumVisibleWidth(), description->getWidth());
                     viewport->setViewPosition(0, 0);
-                    expect(TestSnapshot::save(manager, "About " + name + " Begin").wasOk());
+                    expect(TestSnapshot::save(manager, "About " + sizeName + " Begin").wasOk());
                     viewport->setViewPosition(0, description->getHeight());
-                    expect(TestSnapshot::save(manager, "About " + name + " End").wasOk());
+                    expect(TestSnapshot::save(manager, "About " + sizeName + " End").wasOk());
                 }
             }
             manager.setContent(nullptr, {});

@@ -1060,7 +1060,7 @@ void Group::PropertyGraphicalsSection::updateExtraThresholds()
     }
 
     // The properties are only recreated if their description changed to preserve the keyboard focus
-    decltype(mPropertyExtraThresholds) properties;
+    decltype(mPropertyExtraThresholds) extraThresholdProperties;
     for(auto const& extraOutputsToTrack : extraOutputsToTracks)
     {
         auto const& outputIdentifier = extraOutputsToTrack.first;
@@ -1073,7 +1073,7 @@ void Group::PropertyGraphicalsSection::updateExtraThresholds()
         }
 
         auto const& output = referenceTrackAcsr.getAttr<Track::AttrType::description>().extraOutputs.at(outputIndex.value());
-        auto& property = properties[output];
+        auto& property = extraThresholdProperties[output];
         auto it = mPropertyExtraThresholds.find(output);
         if(it != mPropertyExtraThresholds.end() && it->first == output)
         {
@@ -1182,7 +1182,7 @@ void Group::PropertyGraphicalsSection::updateExtraThresholds()
         }
         property->setTooltip(juce::translate("Track(s): ") + trackNames.joinIntoString(", ") + " - " + Track::Tools::getExtraTooltip(referenceTrackAcsr, outputIndex.value()));
     }
-    mPropertyExtraThresholds = std::move(properties);
+    mPropertyExtraThresholds = std::move(extraThresholdProperties);
     updateExtraThresholdStates();
 }
 
