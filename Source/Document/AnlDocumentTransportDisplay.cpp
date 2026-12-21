@@ -205,9 +205,9 @@ public:
 
             // The buttons update their states asynchronously when the command status changes,
             // so the display is created after setting the state of the transport
-            auto const checkState = [&](juce::String const& name, bool isPlaying, bool isPaused)
+            auto const checkState = [&](juce::String const& stateName, bool isPlaying, bool isPaused)
             {
-                beginTest(name);
+                beginTest(stateName);
                 transportAcsr.setAttr<Transport::AttrType::playback>(isPlaying, NotificationType::synchronous);
                 transportAcsr.setAttr<Transport::AttrType::paused>(isPaused, NotificationType::synchronous);
                 transportAcsr.setAttr<Transport::AttrType::runningPlayhead>(isPlaying || isPaused ? 2.5 : 1.0, NotificationType::synchronous);
@@ -228,7 +228,7 @@ public:
                     expect(stopButton.getX() < playButton.getX() && playButton.getX() < pauseButton.getX());
                     expect(playButton.getWidth() > pauseButton.getWidth());
                 }
-                expect(TestSnapshot::save(display, "TransportDisplay " + name).wasOk());
+                expect(TestSnapshot::save(display, "TransportDisplay " + stateName).wasOk());
             };
             checkState("Stopped", false, false);
             checkState("Playing", true, false);

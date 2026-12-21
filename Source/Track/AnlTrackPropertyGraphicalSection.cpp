@@ -654,13 +654,13 @@ void Track::PropertyGraphicalSection::updateExtraThresholdProperties()
     // The properties are only recreated if their description changed to preserve the keyboard focus
     auto const isVector = Tools::getFrameType(mAccessor) == FrameType::vector;
     auto const extraOutputs = isVector ? std::vector<Plugin::OutputExtra>{} : mAccessor.getAttr<AttrType::description>().extraOutputs;
-    decltype(mPropertyExtraThresholds) properties;
+    decltype(mPropertyExtraThresholds) extraThresholdProperties;
     for(auto index = 0_z; index < extraOutputs.size(); ++index)
     {
         auto const& output = extraOutputs.at(index);
         if(index < mPropertyExtraThresholds.size() && mPropertyExtraThresholds.at(index).first == output)
         {
-            properties.push_back(std::move(mPropertyExtraThresholds.at(index)));
+            extraThresholdProperties.push_back(std::move(mPropertyExtraThresholds.at(index)));
             continue;
         }
 
@@ -723,9 +723,9 @@ void Track::PropertyGraphicalSection::updateExtraThresholdProperties()
             property = std::make_unique<PropertySlider>(name, "", output.unit, juce::Range<float>{0.0f, 1.0f}, step, startChange, applyChange, endChange, true);
         }
         addAndMakeVisible(property.get());
-        properties.push_back(std::make_pair(output, std::move(property)));
+        extraThresholdProperties.push_back(std::make_pair(output, std::move(property)));
     }
-    mPropertyExtraThresholds = std::move(properties);
+    mPropertyExtraThresholds = std::move(extraThresholdProperties);
 
     for(auto index = 0_z; index < mPropertyExtraThresholds.size(); ++index)
     {

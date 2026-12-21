@@ -742,8 +742,8 @@ namespace Application::Neuralyzer::Mcp
                     expect(tool.contains("inputSchema") && tool.at("inputSchema").is_object());
                     // The structured content of a response must be an object
                     expect(!tool.contains("outputSchema") || tool.at("outputSchema").value("type", std::string{}) == "object");
-                    auto const name = tool.value("name", std::string{});
-                    expect(listedNames.insert(name).second, "The tool " + name + " is listed several times");
+                    auto const toolName = tool.value("name", std::string{});
+                    expect(listedNames.insert(toolName).second, "The tool " + toolName + " is listed several times");
                 }
 
                 DynamicToolMethods methods;
@@ -765,13 +765,13 @@ namespace Application::Neuralyzer::Mcp
                 };
                 Dispatcher dispatcher(Instance::get());
                 auto const registeredNames = dispatcher.getToolNames(methods);
-                for(auto const& name : listedNames)
+                for(auto const& toolName : listedNames)
                 {
-                    expect(registeredNames.count(name) > 0_z, "The tool " + name + " is listed but not registered");
+                    expect(registeredNames.count(toolName) > 0_z, "The tool " + toolName + " is listed but not registered");
                 }
-                for(auto const& name : registeredNames)
+                for(auto const& toolName : registeredNames)
                 {
-                    expect(listedNames.count(name) > 0_z, "The tool " + name + " is registered but not listed");
+                    expect(listedNames.count(toolName) > 0_z, "The tool " + toolName + " is registered but not listed");
                 }
                 expect(dispatcher.getToolNames({}).count("read_files") == 0_z);
                 expect(dispatcher.getToolNames({}).count("elicit") == 0_z);
@@ -797,19 +797,19 @@ namespace Application::Neuralyzer::Mcp
                 };
 
                 // The listed tools that are not available are tool execution errors
-                auto const callTool = [&](std::string const& name)
+                auto const callTool = [&](std::string const& toolName)
                 {
-                    return dispatcher.callMethod({{"method", "tools/call"}, {"params", {{"name", name}, {"arguments", nlohmann::json::object()}}}});
+                    return dispatcher.callMethod({{"method", "tools/call"}, {"params", {{"name", toolName}, {"arguments", nlohmann::json::object()}}}});
                 };
-                for(auto const* name : {"search_docs", "load_docs"})
+                for(auto const* toolName : {"search_docs", "load_docs"})
                 {
-                    auto const response = callTool(name);
+                    auto const response = callTool(toolName);
                     expect(response.value("isError", false));
                     expect(juce::String(getText(response)).contains("MCP Documentation Tools"), getText(response));
                 }
-                for(auto const* name : {"read_files", "elicit"})
+                for(auto const* toolName : {"read_files", "elicit"})
                 {
-                    auto const response = callTool(name);
+                    auto const response = callTool(toolName);
                     expect(response.value("isError", false));
                     expect(juce::String(getText(response)).contains("is not available"), getText(response));
                 }
@@ -1015,9 +1015,9 @@ namespace Application::Neuralyzer::Mcp
                 expect(callTool({{"identifiers", {"track"}}, {"properties", "name"}}).value("isError", false));
 
                 // The same rules apply to the other tools that get or set properties
-                auto const isError = [&](std::string const& name, nlohmann::json const& arguments)
+                auto const isError = [&](std::string const& toolName, nlohmann::json const& arguments)
                 {
-                    auto const response = dispatcher.callMethod({{"method", "tools/call"}, {"params", {{"name", name}, {"arguments", arguments}}}});
+                    auto const response = dispatcher.callMethod({{"method", "tools/call"}, {"params", {{"name", toolName}, {"arguments", arguments}}}});
                     return response.value("isError", false);
                 };
                 expect(isError("get_group_properties", {{"identifiers", {"group"}}}));
@@ -1034,9 +1034,9 @@ namespace Application::Neuralyzer::Mcp
             {
                 // The invalid placements are tool execution errors detected before modifying the document
                 Dispatcher dispatcher(Instance::get());
-                auto const isError = [&](std::string const& name, nlohmann::json const& arguments)
+                auto const isError = [&](std::string const& toolName, nlohmann::json const& arguments)
                 {
-                    auto const response = dispatcher.callMethod({{"method", "tools/call"}, {"params", {{"name", name}, {"arguments", arguments}}}});
+                    auto const response = dispatcher.callMethod({{"method", "tools/call"}, {"params", {{"name", toolName}, {"arguments", arguments}}}});
                     return response.value("isError", false);
                 };
                 expect(isError("move_tracks", {{"tracks", {{{"identifier", "track"}}}}}));

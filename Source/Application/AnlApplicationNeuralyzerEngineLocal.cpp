@@ -1921,9 +1921,9 @@ public:
 
         beginTest("Not Split");
         {
-            for(auto const& name : {"Qwen3.5-4B-Q4_K_M.gguf", "Model-00001-of-00001.gguf", "Model-00003-of-00002.gguf", "Model-0001-of-00002.gguf", "Model-00001-of-00002.bin", "-00001-of-00002.gguf"})
+            for(auto const& fileName : {"Qwen3.5-4B-Q4_K_M.gguf", "Model-00001-of-00001.gguf", "Model-00003-of-00002.gguf", "Model-0001-of-00002.gguf", "Model-00001-of-00002.bin", "-00001-of-00002.gguf"})
             {
-                expect(!EngineLocal::getModelSplit(name).has_value(), name);
+                expect(!EngineLocal::getModelSplit(fileName).has_value(), fileName);
             }
             auto const file = directory.getChildFile("Qwen3.5-4B-Q4_K_M.gguf");
             auto const files = EngineLocal::getModelFiles(file);

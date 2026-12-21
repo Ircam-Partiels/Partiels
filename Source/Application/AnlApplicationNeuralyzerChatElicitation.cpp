@@ -26,8 +26,7 @@ public:
     // juce::Button
     void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override
     {
-        auto& lookAndFeel = getLookAndFeel();
-        lookAndFeel.drawButtonBackground(g, *this, findColour(juce::TextButton::buttonColourId), shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
+        getLookAndFeel().drawButtonBackground(g, *this, findColour(juce::TextButton::buttonColourId), shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
         auto const bounds = getLocalBounds().reduced(horizontalMargin, verticalMargin).toFloat();
         auto const colour = findColour(juce::TextButton::textColourOffId).withMultipliedAlpha(isEnabled() ? 1.0f : 0.5f);
         auto const layout = createLayout(static_cast<int>(bounds.getWidth()), colour);
@@ -37,12 +36,12 @@ public:
 private:
     juce::TextLayout createLayout(int width, juce::Colour const& colour) const
     {
-        juce::AttributedString text;
-        text.setWordWrap(juce::AttributedString::WordWrap::byWord);
-        text.setJustification(juce::Justification::centred);
-        text.append(getButtonText(), juce::Font(juce::FontOptions(14.0f)), colour);
+        juce::AttributedString attributedText;
+        attributedText.setWordWrap(juce::AttributedString::WordWrap::byWord);
+        attributedText.setJustification(juce::Justification::centred);
+        attributedText.append(getButtonText(), juce::Font(juce::FontOptions(14.0f)), colour);
         juce::TextLayout layout;
-        layout.createLayout(text, static_cast<float>(std::max(width, 1)));
+        layout.createLayout(attributedText, static_cast<float>(std::max(width, 1)));
         return layout;
     }
 

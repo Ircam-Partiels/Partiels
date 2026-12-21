@@ -2884,10 +2884,10 @@ namespace Application::Neuralyzer::Mcp::Operations
 
             beginTest("moves");
             {
-                auto const createMove = [&](juce::String const& name, Placement placement, juce::String const& anchorName, juce::String const& requestedGroupIdentifier = {})
+                auto const createMove = [&](juce::String const& trackName, Placement placement, juce::String const& anchorName, juce::String const& requestedGroupIdentifier = {})
                 {
                     TrackMove move;
-                    move.identifier = tracks.at(name);
+                    move.identifier = tracks.at(trackName);
                     move.groupIdentifier = requestedGroupIdentifier;
                     move.placement = placement;
                     move.anchorIdentifier = anchorName.isEmpty() ? juce::String{} : tracks.at(anchorName);

@@ -1106,8 +1106,8 @@ public:
         {
             for(auto const& bundle : bundles)
             {
-                auto const name = AgentLocal::getModelName(bundle.modelFile);
-                expect(name.isNotEmpty() && !name.containsIgnoreCase(".gguf") && !name.containsIgnoreCase("-of-"), name);
+                auto const modelName = AgentLocal::getModelName(bundle.modelFile);
+                expect(modelName.isNotEmpty() && !modelName.containsIgnoreCase(".gguf") && !modelName.containsIgnoreCase("-of-"), modelName);
             }
         }
 
