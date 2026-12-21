@@ -89,9 +89,13 @@ jobs:
         node-version: 22
     - run: sudo apt install imagemagick
     - name: Prepare
-      run: sudo apt update && sudo apt install build-essential libasound2-dev libjack-jackd2-dev ladspa-sdk libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev libxi-dev libwebkit2gtk-4.1-dev
+      run: sudo apt update && sudo apt install build-essential libasound2-dev libjack-jackd2-dev ladspa-sdk libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev libxi-dev libwebkit2gtk-4.1-dev libvulkan-dev
+    # The Vulkan headers of Ubuntu 22.04 are older than the ones used by the Vulkan backend of llama.cpp: the recent
+    # headers are used with the Vulkan loader of the system (so the package depends on the loader of the distributions)
+    - name: Vulkan Headers
+      run: git clone --depth 1 --branch vulkan-sdk-1.4.357.0 https://github.com/KhronosGroup/Vulkan-Headers.git ${{ runner.temp }}/Vulkan-Headers
     - name: Configure
-      run: cmake -B ${{ github.workspace }}/build -G Ninja -DCMAKE_BUILD_TYPE=${{ env.build_type }} -DCMAKE_C_COMPILER="/usr/bin/clang" -DCMAKE_CXX_COMPILER="/usr/bin/clang++" -DPARTIELS_BUILD_TAG=${{ env.version_name }}
+      run: cmake -B ${{ github.workspace }}/build -G Ninja -DCMAKE_BUILD_TYPE=${{ env.build_type }} -DCMAKE_C_COMPILER="/usr/bin/clang" -DCMAKE_CXX_COMPILER="/usr/bin/clang++" -DVulkan_INCLUDE_DIR=${{ runner.temp }}/Vulkan-Headers/include -DPARTIELS_BUILD_TAG=${{ env.version_name }}
     - name: Build
       run: cmake --build ${{ github.workspace }}/build
     - name: Test
@@ -157,6 +161,12 @@ jobs:
         Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
         Test-Path "$env:WIX\bin\candle.exe"
     - run: nuget install Microsoft.Web.WebView2 -OutputDirectory "$env:GITHUB_WORKSPACE/packages"
+    # The Vulkan SDK provides the headers and the import library of the Vulkan backend of llama.cpp
+    - name: Install Vulkan SDK
+      run: |
+        curl.exe -o $env:RUNNER_TEMP/VulkanSDK-Installer.exe -L "https://sdk.lunarg.com/sdk/download/1.4.357.0/windows/vulkansdk-windows-X64-1.4.357.0.exe"
+        & "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" --accept-licenses --default-answer --confirm-command install
+        Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\1.4.357.0"
     - name: Configure
       run: cmake -B ${{ github.workspace }}/build -G "Visual Studio 17 2022" -A x64 -DPARTIELS_BUILD_TAG="${{ env.version_name }}" "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$($env:GITHUB_WORKSPACE -replace '\\','/')/packages"
     - name: Build
