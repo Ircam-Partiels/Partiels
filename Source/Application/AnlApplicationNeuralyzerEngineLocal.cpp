@@ -1965,3 +1965,47 @@ public:
 static ModelSplitTest modelSplitTest;
 
 ANALYSE_FILE_END
+
+#if PARTIELS_VULKAN_DELAY_LOAD
+// The Windows headers are included at the end of the file so that their macros don't interfere with the code above
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+// The header of the delay load helper uses the types of windows.h
+#include <delayimp.h>
+
+// The Vulkan loader (vulkan-1.dll) is loaded on demand. Without it (no graphics driver), the delay load helper would
+// raise an exception when the Vulkan backend is registered. Instead, vkGetInstanceProcAddr is replaced by a function
+// that returns no function, so the Vulkan backend fails to create its instance (Vulkan 1.2 is not available) and
+// llama.cpp uses the CPU backend. The other functions of the loader are only used once the instance is created.
+// The hook is installed by defining the global variable declared by the delay load helper of MSVC.
+static FARPROC WINAPI delayLoadFailureHook(unsigned notification, PDelayLoadInfo info)
+{
+    if(_stricmp(info->szDll, "vulkan-1.dll") != 0)
+    {
+        return nullptr;
+    }
+    if(notification == dliFailLoadLib)
+    {
+        // Any module can be returned: the functions are then searched in it and not found
+        return reinterpret_cast<FARPROC>(GetModuleHandleW(nullptr));
+    }
+    if(notification == dliFailGetProc && info->dlp.fImportByName && std::strcmp(info->dlp.szProcName, "vkGetInstanceProcAddr") == 0)
+    {
+        using GetInstanceProcAddr = void* (*)(void*, char const*);
+        static GetInstanceProcAddr const getInstanceProcAddr = [](void*, char const*) -> void*
+        {
+            return nullptr;
+        };
+        // The function is converted through a data pointer as FARPROC doesn't have the type of vkGetInstanceProcAddr
+        return reinterpret_cast<FARPROC>(reinterpret_cast<void*>(getInstanceProcAddr));
+    }
+    return nullptr;
+}
+
+ExternC PfnDliHook const __pfnDliFailureHook2 = delayLoadFailureHook;
+#endif
