@@ -1051,7 +1051,7 @@ Ive::PluginWrapper* Track::Director::getAliasParameterPlugin()
     {
         mAliasParameterPlugin = Plugin::Tools::createPluginWrapper(key, sampleRate);
     }
-    catch(std::exception const& e)
+    catch([[maybe_unused]] std::exception const& e)
     {
         MiscDebug("Track", e.what());
     }
