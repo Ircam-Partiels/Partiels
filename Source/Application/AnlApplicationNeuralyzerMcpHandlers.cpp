@@ -296,6 +296,10 @@ namespace Application::Neuralyzer::Mcp::Operations
         {
             j["extraThresholds"] = state.extraThresholds.value();
         }
+        if(state.logScale.has_value())
+        {
+            j["logScale"] = state.logScale.value();
+        }
         if(state.verticalZoom.has_value())
         {
             j["verticalZoom"] = state.verticalZoom.value();
@@ -722,6 +726,7 @@ namespace Application::Neuralyzer::Mcp
         , inputs
         , visibleInGroup
         , extraThresholds
+        , logScale
         , verticalZoom
         , valueRange
         , linkedTracks
@@ -1391,6 +1396,9 @@ nlohmann::json Application::Neuralyzer::Mcp::Handlers::getTrackProperties(nlohma
                                                          case TrackProperty::extraThresholds:
                                                              addValues(property, Operations::getTrackExtraThresholds(documentAcsr, identifiers));
                                                              break;
+                                                         case TrackProperty::logScale:
+                                                             addValues(property, Operations::getTrackLogScale(documentAcsr, identifiers));
+                                                             break;
                                                          case TrackProperty::verticalZoom:
                                                              addValues(property, Operations::getTrackVerticalZoom(documentAcsr, identifiers));
                                                              break;
@@ -1418,6 +1426,7 @@ nlohmann::json Application::Neuralyzer::Mcp::Handlers::setTrackProperties(nlohma
         modification.visibleInGroup = getOptionalArgument<std::optional<bool>>(object, "visibleInGroup", defaultValues.visibleInGroup, "The 'visibleInGroup' field must be a boolean.");
         // An empty array is a valid value (that removes the thresholds)
         modification.extraThresholds = getOptionalArgument<std::optional<std::vector<std::optional<float>>>>(object, "extraThresholds", defaultValues.extraThresholds, thresholdsError);
+        modification.logScale = getOptionalArgument<std::optional<bool>>(object, "logScale", defaultValues.logScale, "The 'logScale' field must be a boolean.");
         modification.verticalZoom = getOptionalRangeArgument(object, "verticalZoom", defaultValues.verticalZoom);
         modification.valueRange = getOptionalRangeArgument(object, "valueRange", defaultValues.valueRange);
         return modification;
@@ -1427,7 +1436,7 @@ nlohmann::json Application::Neuralyzer::Mcp::Handlers::setTrackProperties(nlohma
     for(auto const& [identifier, track] : getItemsArgument(arguments, "tracks", "The 'tracks' argument is required and must be an array of objects."))
     {
         auto const modification = getModification(track, defaultModification);
-        if(!modification.name.has_value() && !modification.visibleInGroup.has_value() && !modification.extraThresholds.has_value() && !modification.verticalZoom.has_value() && !modification.valueRange.has_value())
+        if(!modification.name.has_value() && !modification.visibleInGroup.has_value() && !modification.extraThresholds.has_value() && !modification.logScale.has_value() && !modification.verticalZoom.has_value() && !modification.valueRange.has_value())
         {
             throw ExecutionError(juce::String(R"(No property to modify for the track "TRACKID".)").replace("TRACKID", identifier).toStdString());
         }

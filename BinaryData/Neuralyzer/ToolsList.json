@@ -389,7 +389,7 @@
     },
     {
       "name": "get_track_properties",
-      "description": "Query one or more properties of one or more tracks in a single call. Request only the properties needed: 'name'; 'type' (label for markers, value for lines, vector for matrix/spectrogram); 'description' (the plugin description of the track, large); 'parameters' (the parameter values by identifier, the values of the alias parameters ('isAlias' in the description of the plugin) are computed from the values of the parameters they represent); 'graphics' (the graphics properties supported by the track type, see 'set_track_graphics', colors are hexadecimal strings #RRGGBBAA); 'inputs' (the input track identifiers by input identifier); 'visibleInGroup' (the visibility of the track in its group); 'extraThresholds' (the thresholds used to filter the results by extra output); 'verticalZoom' (value and vector tracks: the ranges are expressed in values for value tracks and in bin indices for vector tracks); 'valueRange' (vector tracks: the global range is the range of values mapped to the colors of the color map); 'linkedTracks' (the tracks created with a multitrack plugin output, the outputs with 'linkedTrackFeatures' in their description, e.g. the pitches of a polyphonic analysis or the partials of a sinusoidal analysis: the number of linked tracks, its range and its default value, and the identifiers of all the linked tracks). The tracks that don't exist are reported as errors. The properties that cannot be retrieved for a track (e.g. 'valueRange' for a label track, or 'type' while the analysis is running) are reported in its 'propertyErrors' and the other properties are returned.",
+      "description": "Query one or more properties of one or more tracks in a single call. Request only the properties needed: 'name'; 'type' (label for markers, value for lines, vector for matrix/spectrogram); 'description' (the plugin description of the track, large); 'parameters' (the parameter values by identifier, the values of the alias parameters ('isAlias' in the description of the plugin) are computed from the values of the parameters they represent); 'graphics' (the graphics properties supported by the track type, see 'set_track_graphics', colors are hexadecimal strings #RRGGBBAA); 'inputs' (the input track identifiers by input identifier); 'visibleInGroup' (the visibility of the track in its group); 'extraThresholds' (the thresholds used to filter the results by extra output); 'logScale' (value and vector tracks in hertz: whether the vertical zoom is displayed on a logarithmic scale); 'verticalZoom' (value and vector tracks: the ranges are expressed in hertz for the tracks in hertz, the tracks that support 'logScale', whatever the logarithmic scale, otherwise in values for value tracks and in bin indices for vector tracks); 'valueRange' (vector tracks: the global range is the range of values mapped to the colors of the color map); 'linkedTracks' (the tracks created with a multitrack plugin output, the outputs with 'linkedTrackFeatures' in their description, e.g. the pitches of a polyphonic analysis or the partials of a sinusoidal analysis: the number of linked tracks, its range and its default value, and the identifiers of all the linked tracks). The tracks that don't exist are reported as errors. The properties that cannot be retrieved for a track (e.g. 'valueRange' for a label track, or 'type' while the analysis is running) are reported in its 'propertyErrors' and the other properties are returned.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -413,6 +413,7 @@
                 "inputs",
                 "visibleInGroup",
                 "extraThresholds",
+                "logScale",
                 "verticalZoom",
                 "valueRange",
                 "linkedTracks"
@@ -479,6 +480,10 @@
                       "null"
                     ]
                   }
+                },
+                "logScale": {
+                  "type": "boolean",
+                  "description": "Whether the vertical zoom is displayed on a logarithmic scale"
                 },
                 "verticalZoom": {
                   "type": "object",
@@ -619,7 +624,7 @@
     },
     {
       "name": "set_track_properties",
-      "description": "Modify one or more properties of one or more tracks in a single call: 'name'; 'visibleInGroup' (the visibility of the track in its group); 'extraThresholds' (the thresholds used to filter the results by extra output, an empty array removes the thresholds); 'verticalZoom' (value and vector tracks: the visible range of the vertical zoom, expressed in values for value tracks and in bin indices for vector tracks, that can be clipped to the global range; the tracks with a linked zoom propagate the change to the other linked tracks of their group); 'valueRange' (vector tracks: the range of values mapped to the colors of the color map). The top-level properties are default values applied to all the tracks, the properties of a track override them. A track is not modified if one of its properties is invalid or not supported by its type and the error is reported, the other tracks are modified. The result contains the effective values of the modified properties. To modify the graphics, the parameters, the inputs or the number of linked tracks, use 'set_track_graphics', 'set_track_parameters', 'set_track_inputs' or 'set_linked_track_count'.",
+      "description": "Modify one or more properties of one or more tracks in a single call: 'name'; 'visibleInGroup' (the visibility of the track in its group); 'extraThresholds' (the thresholds used to filter the results by extra output, an empty array removes the thresholds); 'logScale' (value and vector tracks in hertz: whether the vertical zoom is displayed on a logarithmic scale, modified before the vertical zoom); 'verticalZoom' (value and vector tracks: the visible range of the vertical zoom, expressed in hertz for the tracks in hertz, the tracks that support 'logScale', whatever the logarithmic scale, otherwise in values for value tracks and in bin indices for vector tracks, that can be clipped to the global range; the tracks with a linked zoom propagate the change to the other linked tracks of their group); 'valueRange' (vector tracks: the range of values mapped to the colors of the color map). The top-level properties are default values applied to all the tracks, the properties of a track override them. A track is not modified if one of its properties is invalid or not supported by its type and the error is reported, the other tracks are modified. The result contains the effective values of the modified properties. To modify the graphics, the parameters, the inputs or the number of linked tracks, use 'set_track_graphics', 'set_track_parameters', 'set_track_inputs' or 'set_linked_track_count'.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -636,6 +641,10 @@
               ]
             },
             "description": "Optional default threshold values applied to all the tracks"
+          },
+          "logScale": {
+            "type": "boolean",
+            "description": "Optional default logarithmic scale applied to all the tracks"
           },
           "verticalZoom": {
             "type": "object",
@@ -703,9 +712,13 @@
                   },
                   "description": "The threshold values matching the extra outputs of the plugin; use null to leave a threshold unset"
                 },
+                "logScale": {
+                  "type": "boolean",
+                  "description": "Whether the vertical zoom is displayed on a logarithmic scale (value and vector tracks in hertz)"
+                },
                 "verticalZoom": {
                   "type": "object",
-                  "description": "The visible range of the vertical zoom (value and vector tracks), expressed in values for value tracks and in bin indices for vector tracks",
+                  "description": "The visible range of the vertical zoom (value and vector tracks), expressed in hertz for the tracks in hertz (whatever the logarithmic scale), otherwise in values for value tracks and in bin indices for vector tracks",
                   "properties": {
                     "start": {
                       "type": "number",
@@ -780,6 +793,10 @@
                     ]
                   },
                   "description": "The threshold of each extra output (null if none)"
+                },
+                "logScale": {
+                  "type": "boolean",
+                  "description": "Whether the vertical zoom is displayed on a logarithmic scale"
                 },
                 "verticalZoom": {
                   "type": "object",
@@ -984,7 +1001,7 @@
     },
     {
       "name": "set_group_properties",
-      "description": "Modify one or more properties of one or more groups in a single call: 'name'; 'layout' (the order of the tracks, index 0 is the top track, drawn in front of the other tracks; a layout must contain exactly the tracks of the group, only the order can be changed, use 'move_tracks' to move tracks to another group); 'verticalZoom' (the visible range of the vertical zoom of the group, i.e. of its top-most visible value or vector track). The top-level verticalZoom is a default value applied to all the groups, the verticalZoom of a group overrides it. A group is not modified if one of its properties is invalid and the error is reported, the other groups are modified. The result contains the effective values of the modified properties.",
+      "description": "Modify one or more properties of one or more groups in a single call: 'name'; 'layout' (the order of the tracks, index 0 is the top track, drawn in front of the other tracks; a layout must contain exactly the tracks of the group, only the order can be changed, use 'move_tracks' to move tracks to another group); 'verticalZoom' (the visible range of the vertical zoom of the group, i.e. of its top-most visible value or vector track, see the 'verticalZoom' property of 'set_track_properties'). The top-level verticalZoom is a default value applied to all the groups, the verticalZoom of a group overrides it. A group is not modified if one of its properties is invalid and the error is reported, the other groups are modified. The result contains the effective values of the modified properties.",
       "inputSchema": {
         "type": "object",
         "properties": {

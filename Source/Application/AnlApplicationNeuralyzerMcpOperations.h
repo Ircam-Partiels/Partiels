@@ -83,7 +83,8 @@ namespace Application
                     std::optional<juce::String> name;
                     std::optional<bool> visibleInGroup;
                     std::optional<std::vector<std::optional<float>>> extraThresholds; //!< The threshold of each extra output (if any)
-                    std::optional<juce::Range<double>> verticalZoom;                  //!< The visible range of the vertical zoom (value and vector tracks)
+                    std::optional<bool> logScale;                                     //!< The log scale of the vertical zoom (value and vector tracks in hertz)
+                    std::optional<juce::Range<double>> verticalZoom;                  //!< The visible range of the vertical zoom (value and vector tracks, in hertz if the vertical zoom is in hertz)
                     std::optional<juce::Range<double>> valueRange;                    //!< The global range of the value zoom used by the color map (vector tracks)
                 };
 
@@ -93,6 +94,7 @@ namespace Application
                     std::optional<juce::String> name;
                     std::optional<bool> visibleInGroup;
                     std::optional<std::vector<std::optional<float>>> extraThresholds;
+                    std::optional<bool> logScale;
                     std::optional<ZoomRanges> verticalZoom;
                     std::optional<ZoomRanges> valueRange;
                 };
@@ -102,7 +104,7 @@ namespace Application
                 {
                     std::optional<juce::String> name;
                     std::optional<std::vector<juce::String>> layout; //!< The identifiers of the tracks from the top to the bottom
-                    std::optional<juce::Range<double>> verticalZoom; //!< The visible range of the vertical zoom
+                    std::optional<juce::Range<double>> verticalZoom; //!< The visible range of the vertical zoom (in hertz if the vertical zoom is in hertz)
                 };
 
                 //! @brief The effective properties of a modified group (only the modified properties have a value)
@@ -383,9 +385,10 @@ namespace Application
                 std::map<juce::String, std::tuple<juce::Result, juce::String>> getTrackNames(Document::Accessor const& documentAcsr, std::vector<juce::String> const& identifiers);
 
                 //! @brief Modifies the properties of tracks
-                //! @details The names, the visibilities in the groups and the extra thresholds are modified within a single
-                //! undoable action (aborted if no track has been modified), then the vertical zooms (the tracks with a linked
-                //! zoom propagate the change to the other linked tracks of their group) and the value ranges are modified.
+                //! @details The names, the visibilities in the groups, the extra thresholds and the log scales are modified
+                //! within a single undoable action (aborted if no track has been modified), then the vertical zooms (the tracks
+                //! with a linked zoom propagate the change to the other linked tracks of their group) and the value ranges are
+                //! modified. The vertical zooms in hertz are expressed in hertz whatever the log scale.
                 //! A track is not modified if one of its properties is invalid or not supported by its type.
                 //! @param documentDir The document director
                 //! @param modifications The identifiers of the tracks and their properties to modify
@@ -605,11 +608,19 @@ namespace Application
                 std::map<juce::String, std::tuple<juce::Result, LinkedTracks>> setLinkedTrackCount(Document::Director& documentDir, std::map<juce::String, size_t> const& counts);
 
                 //! @brief Gets the vertical zooms of tracks
-                //! @details The vertical zoom is the range of values for value tracks and the range of bin indices for vector tracks
+                //! @details The vertical zoom is the range of values for value tracks and the range of bin indices for vector
+                //! tracks, or the range of frequencies in hertz (whatever the log scale) if the vertical zoom is in hertz
                 //! @param documentAcsr The document accessor
                 //! @param identifiers The identifiers of the tracks
                 //! @return For each track identifier, the result of the operation and the ranges of the vertical zoom
                 std::map<juce::String, std::tuple<juce::Result, ZoomRanges>> getTrackVerticalZoom(Document::Accessor const& documentAcsr, std::vector<juce::String> const& identifiers);
+
+                //! @brief Gets the log scales of the vertical zooms of tracks
+                //! @details The log scale is only available for value and vector tracks in hertz
+                //! @param documentAcsr The document accessor
+                //! @param identifiers The identifiers of the tracks
+                //! @return For each track identifier, the result of the operation and whether the log scale is enabled
+                std::map<juce::String, std::tuple<juce::Result, bool>> getTrackLogScale(Document::Accessor const& documentAcsr, std::vector<juce::String> const& identifiers);
 
                 //! @brief Gets the value ranges (used by the color map) of vector tracks
                 //! @param documentAcsr The document accessor

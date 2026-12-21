@@ -182,22 +182,56 @@ namespace Application::Neuralyzer::Mcp::Operations
         return {juce::Result::ok(), getZoomRanges(zoomAcsr)};
     }
 
-    // Gets the vertical zoom accessor of a track (const or not) or the reason why it is not available
-    template <typename TrackAccessor>
-    static auto getTrackVerticalZoomAcsr(TrackAccessor& trackAcsr)
+    // Checks that a track has a vertical zoom
+    static juce::Result checkTrackVerticalZoom(Track::Accessor const& trackAcsr)
     {
-        using zoom_ref_t = decltype(Track::Tools::getVerticalZoomAccessor(trackAcsr, false));
-        auto const frameType = Track::Tools::getFrameType(trackAcsr);
-        if(!frameType.has_value())
+        if(!Track::Tools::getFrameType(trackAcsr).has_value())
         {
-            return std::make_tuple(juce::Result::fail("The track type is unknown. The analysis might be running."), zoom_ref_t{});
+            return juce::Result::fail("The track type is unknown. The analysis might be running.");
         }
-        auto const zoomAcsr = Track::Tools::getVerticalZoomAccessor(trackAcsr, false);
-        if(!zoomAcsr.has_value())
+        if(!Track::Tools::getVerticalZoomAccessor(trackAcsr, false).has_value())
         {
-            return std::make_tuple(juce::Result::fail("The vertical zoom is only available for value and vector tracks."), zoom_ref_t{});
+            return juce::Result::fail("The vertical zoom is only available for value and vector tracks.");
         }
-        return std::make_tuple(juce::Result::ok(), zoomAcsr);
+        return juce::Result::ok();
+    }
+
+    // Checks that a track supports the log scale of the vertical zoom (the value and vector tracks in hertz)
+    static juce::Result checkTrackLogScale(Track::Accessor const& trackAcsr)
+    {
+        auto const result = checkTrackVerticalZoom(trackAcsr);
+        if(result.failed())
+        {
+            return result;
+        }
+        if(!Track::Tools::hasVerticalZoomInHertz(trackAcsr))
+        {
+            return juce::Result::fail("The logarithmic scale is only available for value and vector tracks in hertz.");
+        }
+        return juce::Result::ok();
+    }
+
+    // The ranges of the vertical zoom of the tools are expressed in hertz if the vertical zoom is in hertz, whereas the values
+    // of the zoom are scaled MIDI values if the log scale is enabled (the vertical zoom of the vector tracks in hertz has the
+    // same scale as the value zoom, see Track::Director::sanitizeZooms() and Track::Tools::getHertzFromBinZoomValue())
+
+    // Gets the ranges of the vertical zoom of a track that has a vertical zoom
+    static ZoomRanges getVerticalZoomRanges(Track::Accessor const& trackAcsr)
+    {
+        auto const ranges = getZoomRanges(Track::Tools::getVerticalZoomAccessor(trackAcsr, false).value().get());
+        auto const toHertz = [&](juce::Range<double> const& range)
+        {
+            return juce::Range<double>{Track::Tools::getHertzFromValueZoomValue(trackAcsr, range.getStart()), Track::Tools::getHertzFromValueZoomValue(trackAcsr, range.getEnd())};
+        };
+        return {toHertz(ranges.visibleRange), toHertz(ranges.globalRange)};
+    }
+
+    // Sets the visible range of the vertical zoom of a track that has a vertical zoom and returns the effective ranges
+    static ZoomRanges setVerticalZoomRange(Track::Accessor& trackAcsr, juce::Range<double> const& visibleRange)
+    {
+        auto& zoomAcsr = Track::Tools::getVerticalZoomAccessor(trackAcsr, false).value().get();
+        setVisibleRange(zoomAcsr, {Track::Tools::getValueZoomValueFromHertz(trackAcsr, visibleRange.getStart()), Track::Tools::getValueZoomValueFromHertz(trackAcsr, visibleRange.getEnd())});
+        return getVerticalZoomRanges(trackAcsr);
     }
 
     // Gets the value zoom accessor of a vector track (const or not) or the reason why it is not available
@@ -218,8 +252,8 @@ namespace Application::Neuralyzer::Mcp::Operations
         return std::make_tuple(juce::Result::ok(), zoom_ref_t{std::ref(valueZoomAcsr)});
     }
 
-    // Gets the vertical zoom accessor of a group or the reason why it is not available
-    static std::tuple<juce::Result, optional_ref<Zoom::Accessor>> getGroupVerticalZoomAcsr(Document::Accessor const& documentAcsr, juce::String const& identifier)
+    // Gets the track of the vertical zoom of a group or the reason why it is not available
+    static std::tuple<juce::Result, optional_ref<Track::Accessor>> getGroupVerticalZoomTrackAcsr(Document::Accessor const& documentAcsr, juce::String const& identifier)
     {
         if(!Document::Tools::hasGroupAcsr(documentAcsr, identifier))
         {
@@ -231,7 +265,7 @@ namespace Application::Neuralyzer::Mcp::Operations
         {
             return {juce::Result::fail("The group has no visible value or vector track with a vertical zoom."), std::nullopt};
         }
-        return getTrackVerticalZoomAcsr(trackAcsr.value().get());
+        return {checkTrackVerticalZoom(trackAcsr.value().get()), trackAcsr};
     }
 
     static juce::Result const& getResult(juce::Result const& result)
@@ -344,9 +378,17 @@ namespace Application::Neuralyzer::Mcp::Operations
             return createTrackNotFoundError(identifier);
         }
         auto& trackAcsr = Document::Tools::getTrackAcsr(documentAcsr, identifier);
+        if(modification.logScale.has_value())
+        {
+            auto const result = checkTrackLogScale(trackAcsr);
+            if(result.failed())
+            {
+                return result;
+            }
+        }
         if(modification.verticalZoom.has_value())
         {
-            auto const result = std::get<0_z>(getTrackVerticalZoomAcsr(trackAcsr));
+            auto const result = checkTrackVerticalZoom(trackAcsr);
             if(result.failed())
             {
                 return result;
@@ -390,7 +432,7 @@ namespace Application::Neuralyzer::Mcp::Operations
         }
         if(modification.verticalZoom.has_value())
         {
-            auto const result = std::get<0_z>(getGroupVerticalZoomAcsr(documentAcsr, identifier));
+            auto const result = std::get<0_z>(getGroupVerticalZoomTrackAcsr(documentAcsr, identifier));
             if(result.failed())
             {
                 return result;
@@ -506,8 +548,8 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
     std::map<juce::String, std::tuple<juce::Result, ZoomRanges>> zooms;
     for(auto const& identifier : identifiers)
     {
-        auto const [result, zoomAcsr] = getGroupVerticalZoomAcsr(documentAcsr, identifier);
-        zooms.insert_or_assign(identifier, std::make_tuple(result, result.wasOk() ? getZoomRanges(zoomAcsr.value().get()) : ZoomRanges{}));
+        auto const [result, trackAcsr] = getGroupVerticalZoomTrackAcsr(documentAcsr, identifier);
+        zooms.insert_or_assign(identifier, std::make_tuple(result, result.wasOk() ? getVerticalZoomRanges(trackAcsr.value().get()) : ZoomRanges{}));
     }
     return zooms;
 }
@@ -565,10 +607,10 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
         }
         if(modification.verticalZoom.has_value())
         {
-            auto const [result, zoomAcsr] = getGroupVerticalZoomAcsr(documentAcsr, identifier);
+            auto const [result, trackAcsr] = getGroupVerticalZoomTrackAcsr(documentAcsr, identifier);
             if(result.wasOk())
             {
-                state.verticalZoom = std::get<1_z>(setVisibleRange(zoomAcsr.value().get(), modification.verticalZoom.value()));
+                state.verticalZoom = setVerticalZoomRange(trackAcsr.value().get(), modification.verticalZoom.value());
             }
         }
         results.insert_or_assign(identifier, std::make_tuple(juce::Result::ok(), std::move(state)));
@@ -2006,8 +2048,17 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
 {
     return getTracksValues(documentAcsr, identifiers, [](Track::Accessor const& trackAcsr)
                            {
-                               auto const [result, zoomAcsr] = getTrackVerticalZoomAcsr(trackAcsr);
-                               return std::make_tuple(result, result.wasOk() ? getZoomRanges(zoomAcsr.value().get()) : ZoomRanges{});
+                               auto const result = checkTrackVerticalZoom(trackAcsr);
+                               return std::make_tuple(result, result.wasOk() ? getVerticalZoomRanges(trackAcsr) : ZoomRanges{});
+                           });
+}
+
+std::map<juce::String, std::tuple<juce::Result, bool>> Application::Neuralyzer::Mcp::Operations::getTrackLogScale(Document::Accessor const& documentAcsr, std::vector<juce::String> const& identifiers)
+{
+    return getTracksValues(documentAcsr, identifiers, [](Track::Accessor const& trackAcsr)
+                           {
+                               auto const result = checkTrackLogScale(trackAcsr);
+                               return std::make_tuple(result, result.wasOk() && trackAcsr.getAttr<Track::AttrType::zoomLogScale>());
                            });
 }
 
@@ -2100,12 +2151,13 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
             continue;
         }
         validModifications.insert_or_assign(identifier, modification);
-        if(modification.name.has_value() || modification.visibleInGroup.has_value() || modification.extraThresholds.has_value())
+        if(modification.name.has_value() || modification.visibleInGroup.has_value() || modification.extraThresholds.has_value() || modification.logScale.has_value())
         {
             undoableModifications.insert_or_assign(identifier, modification);
         }
     }
-    // The names, the visibilities and the extra thresholds are modified within a single undoable action
+    // The names, the visibilities, the extra thresholds and the log scales are modified within a single undoable action
+    // (before the vertical zooms whose ranges in hertz depend on the log scale)
     if(!undoableModifications.empty())
     {
         performDocumentAction(documentDir, undoableModifications, juce::translate("Change track properties (agent)"), [&](juce::String const& identifier, TrackPropertiesModification const& modification)
@@ -2122,6 +2174,10 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
                                   if(modification.extraThresholds.has_value())
                                   {
                                       trackAcsr.setAttr<Track::AttrType::extraThresholds>(modification.extraThresholds.value(), NotificationType::synchronous);
+                                  }
+                                  if(modification.logScale.has_value())
+                                  {
+                                      trackAcsr.setAttr<Track::AttrType::zoomLogScale>(modification.logScale.value(), NotificationType::synchronous);
                                   }
                                   return juce::Result::ok();
                               });
@@ -2143,6 +2199,10 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
         {
             state.extraThresholds = trackAcsr.getAttr<Track::AttrType::extraThresholds>();
         }
+        if(modification.logScale.has_value())
+        {
+            state.logScale = trackAcsr.getAttr<Track::AttrType::zoomLogScale>();
+        }
         if(modification.valueRange.has_value())
         {
             auto const [result, zoomAcsr] = getTrackValueZoomAcsr(trackAcsr);
@@ -2153,10 +2213,9 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
         }
         if(modification.verticalZoom.has_value())
         {
-            auto const [result, zoomAcsr] = getTrackVerticalZoomAcsr(trackAcsr);
-            if(result.wasOk())
+            if(checkTrackVerticalZoom(trackAcsr).wasOk())
             {
-                state.verticalZoom = std::get<1_z>(setVisibleRange(zoomAcsr.value().get(), modification.verticalZoom.value()));
+                state.verticalZoom = setVerticalZoomRange(trackAcsr, modification.verticalZoom.value());
             }
         }
         results.insert_or_assign(identifier, std::make_tuple(juce::Result::ok(), std::move(state)));
@@ -2983,6 +3042,73 @@ namespace Application::Neuralyzer::Mcp::Operations
                 expect(std::get<0_z>(setTrackProperties(documentDir, {{track, invalidModification}}).at(track)).failed());
                 expectEquals(std::get<1_z>(getTrackNames(documentAcsr, {track}).at(track)), juce::String("Renamed"));
                 expect(std::get<0_z>(setTrackProperties(documentDir, {{"unknown", modification}}).at("unknown")).failed());
+            }
+
+            beginTest("vertical zoom in hertz");
+            {
+                // The vertical zoom of the vector track is in hertz with the unit and the sample rate
+                auto const track = getTracks({"W"}).front();
+                auto& trackAcsr = Document::Tools::getTrackAcsr(documentAcsr, track);
+                auto settings = trackAcsr.getAttr<Track::AttrType::graphicsSettings>();
+                settings.unit = "Hz";
+                trackAcsr.setAttr<Track::AttrType::graphicsSettings>(settings, NotificationType::synchronous);
+                trackAcsr.setAttr<Track::AttrType::sampleRate>(44100.0, NotificationType::synchronous);
+                expect(Track::Tools::hasVerticalZoomInHertz(trackAcsr));
+
+                auto const expectRange = [this](juce::Range<double> const& range, double start, double end)
+                {
+                    expectWithinAbsoluteError(range.getStart(), start, 1e-6);
+                    expectWithinAbsoluteError(range.getEnd(), end, 1e-6);
+                };
+                for(auto const logScale : {true, false})
+                {
+                    // The log scale is modified before the vertical zoom that is expressed in hertz whatever the log scale
+                    TrackPropertiesModification modification;
+                    modification.logScale = logScale;
+                    modification.verticalZoom = juce::Range<double>{220.0, 880.0};
+                    auto const results = setTrackProperties(documentDir, {{track, modification}});
+                    expect(std::get<0_z>(results.at(track)).wasOk());
+                    auto const& state = std::get<1_z>(results.at(track));
+                    expect(state.logScale == std::make_optional(logScale));
+                    expect(state.verticalZoom.has_value());
+                    if(state.verticalZoom.has_value())
+                    {
+                        expectRange(state.verticalZoom->visibleRange, 220.0, 880.0);
+                        // The global range of the log scale starts at the frequency of the MIDI note 0
+                        expectRange(state.verticalZoom->globalRange, logScale ? Track::Tools::getHertzFromMidi(0.0) : 0.0, 22050.0);
+                    }
+                    auto const logScaleResult = getTrackLogScale(documentAcsr, {track}).at(track);
+                    expect(std::get<0_z>(logScaleResult).wasOk());
+                    expect(std::get<1_z>(logScaleResult) == logScale);
+
+                    // The zoom displays the frequencies
+                    auto const zoomRange = trackAcsr.getAcsr<Track::AcsrType::binZoom>().getAttr<Zoom::AttrType::visibleRange>();
+                    expectWithinAbsoluteError(Track::Tools::getHertzFromBinZoomValue(trackAcsr, zoomRange.getStart()), 220.0, 1e-6);
+                    expectWithinAbsoluteError(Track::Tools::getHertzFromBinZoomValue(trackAcsr, zoomRange.getEnd()), 880.0, 1e-6);
+                    expectRange(std::get<1_z>(getTrackVerticalZoom(documentAcsr, {track}).at(track)).visibleRange, 220.0, 880.0);
+
+                    // The track is the top-most visible track of the group
+                    expectRange(std::get<1_z>(getGroupVerticalZoom(documentAcsr, {groupIdentifier}).at(groupIdentifier)).visibleRange, 220.0, 880.0);
+                    GroupPropertiesModification groupModification;
+                    groupModification.verticalZoom = juce::Range<double>{110.0, 1760.0};
+                    auto const groupResults = setGroupProperties(documentDir, {{groupIdentifier, groupModification}});
+                    expect(std::get<0_z>(groupResults.at(groupIdentifier)).wasOk());
+                    auto const& groupState = std::get<1_z>(groupResults.at(groupIdentifier));
+                    expect(groupState.verticalZoom.has_value());
+                    if(groupState.verticalZoom.has_value())
+                    {
+                        expectRange(groupState.verticalZoom->visibleRange, 110.0, 1760.0);
+                    }
+                    expectRange(std::get<1_z>(getTrackVerticalZoom(documentAcsr, {track}).at(track)).visibleRange, 110.0, 1760.0);
+                }
+
+                // The log scale is only available for the tracks in hertz
+                auto const otherTrack = getTracks({"V"}).front();
+                expect(!Track::Tools::hasVerticalZoomInHertz(Document::Tools::getTrackAcsr(documentAcsr, otherTrack)));
+                expect(std::get<0_z>(getTrackLogScale(documentAcsr, {otherTrack}).at(otherTrack)).failed());
+                TrackPropertiesModification modification;
+                modification.logScale = true;
+                expect(std::get<0_z>(setTrackProperties(documentDir, {{otherTrack, modification}}).at(otherTrack)).failed());
             }
         }
     };
