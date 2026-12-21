@@ -1009,8 +1009,8 @@ std::unique_ptr<juce::Component> Track::Tools::createBinRangeEditor(Accessor& ac
                         if(mHertzMode)
                         {
                             juce::Range<double> const hertzRange{getHertzFromBinZoomValue(mAccessor, range.getStart()), getHertzFromBinZoomValue(mAccessor, range.getEnd())};
-                            mPropertyLowFrequency.entry.setRange(range, 0.0, juce::NotificationType::dontSendNotification);
-                            mPropertyHighFrequency.entry.setRange(range, 0.0, juce::NotificationType::dontSendNotification);
+                            mPropertyLowFrequency.entry.setRange(hertzRange, 0.0, juce::NotificationType::dontSendNotification);
+                            mPropertyHighFrequency.entry.setRange(hertzRange, 0.0, juce::NotificationType::dontSendNotification);
                             mPropertyLowPitch.entry.setRange(getMidiFromHertz(hertzRange), 0.0, juce::NotificationType::dontSendNotification);
                             mPropertyHighPitch.entry.setRange(getMidiFromHertz(hertzRange), 0.0, juce::NotificationType::dontSendNotification);
                             mPropertyStart.entry.setRange(juce::Range<double>{0.0, static_cast<double>(mNumBins)}, 0.0, juce::NotificationType::dontSendNotification);
@@ -1227,6 +1227,9 @@ public:
                 expectWithinAbsoluteError(lowFrequency->getValue(), 110.0, 1e-2);
                 expectWithinAbsoluteError(lowPitch->getValue(), 45.0, 1e-6);
                 expectWithinAbsoluteError(highPitch->getValue(), 93.0, 1e-6);
+                // The range of the frequencies starts at the frequency of the MIDI note 0 with the log scale
+                expectWithinAbsoluteError(lowFrequency->getRange().getStart(), logScale ? getHertzFromMidi(0.0) : 0.0, 1e-6);
+                expectWithinAbsoluteError(lowFrequency->getRange().getEnd(), 22050.0, 1e-6);
                 expect(saveSnapshot(*editor, juce::String("Track Bin Range Editor") + (logScale ? " Log" : "")).wasOk());
 
                 accessor.setAttr<AttrType::pitchNotation>(Format::PitchNotation::midi, NotificationType::synchronous);
