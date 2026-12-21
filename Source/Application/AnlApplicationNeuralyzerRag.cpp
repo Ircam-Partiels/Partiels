@@ -1087,10 +1087,10 @@ private:
         {
             words.add("word" + juce::String(i));
         }
-        auto const createDocument = [&](juce::String const& name)
+        auto const createDocument = [&](juce::String const& documentName)
         {
             Ast::Document document;
-            document.document = name;
+            document.document = documentName;
             document.sections.push_back(createSection({"Title", "Section"}, "First line\n" + words.joinIntoString(" ") + "\nLast line"));
             return document;
         };

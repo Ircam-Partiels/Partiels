@@ -381,9 +381,9 @@ public:
 
             // The buttons update their states asynchronously when the command status changes,
             // so the toolbar is created after performing the commands
-            auto const checkState = [&](juce::String const& name, std::vector<int> const& commands, int expectedMode, int expectedNavigationTool, int expectedEditionTool)
+            auto const checkState = [&](juce::String const& stateName, std::vector<int> const& commands, int expectedMode, int expectedNavigationTool, int expectedEditionTool)
             {
-                beginTest(name);
+                beginTest(stateName);
                 for(auto const commandId : commands)
                 {
                     expect(commandManager.invokeDirectly(commandId, false));
@@ -423,7 +423,7 @@ public:
                         // The tooltip of the compact button displays the name of the active tool
                         expect(buttons[0_z]->getTooltip().startsWith(juce::String(expectedTool) + ":"));
                     }
-                    expect(TestSnapshot::save(bar, "InteractionBar " + name + " " + layoutName).wasOk());
+                    expect(TestSnapshot::save(bar, "InteractionBar " + stateName + " " + layoutName).wasOk());
                 }
 
                 // The largest layout that fits in the width is used
