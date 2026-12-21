@@ -166,6 +166,9 @@ option(GGML_OPENMP "ggml: use OpenMP" OFF)
 option(GGML_CCACHE "ggml: use ccache" OFF)
 if(APPLE)
     option(GGML_BLAS "ggml: use BLAS" OFF)
+else()
+    # The Vulkan backend computes on the GPUs of Windows and Linux (the CPU backend is used without Vulkan driver)
+    option(GGML_VULKAN "ggml: use Vulkan" ON)
 endif()
 option(GGML_CPU  "ggml: enable CPU backend" ON)
 option(LLAMA_BUILD_COMMON "llama: build common utils library" ON)
@@ -206,6 +209,9 @@ elseif(UNIX)
     set_ggml_options(llama ggml ggml-base  ggml-cpu llama-common)
 elseif(MSVC)
     set_ggml_options(llama ggml ggml-base ggml-cpu llama-common mtmd)
+endif()
+if(GGML_VULKAN)
+    set_ggml_options(ggml-vulkan)
 endif()
 
 #### Partiels Application
@@ -375,6 +381,14 @@ target_link_libraries(Partiels PRIVATE
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags
     )
+
+if(MSVC AND GGML_VULKAN)
+    # The Vulkan loader is installed with the graphics drivers: it is loaded on demand so that the application also
+    # starts without it (see the delay load failure hook in Application::Neuralyzer::EngineLocal)
+    target_link_options(Partiels PRIVATE "/DELAYLOAD:vulkan-1.dll")
+    target_link_libraries(Partiels PRIVATE delayimp)
+    target_compile_definitions(Partiels PRIVATE PARTIELS_VULKAN_DELAY_LOAD=1)
+endif()
 
 if(DEFINED PARTIELS_PROVISIONING_PROFILE_SPECIFIER AND DEFINED PARTIELS_DEVELOPMENT_TEAM)
     message(STATUS "Partiels Code-signing enabled")
