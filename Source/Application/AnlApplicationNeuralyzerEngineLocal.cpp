@@ -27,9 +27,18 @@ static size_t getMemoryMargin()
     // The memory left free on each device when fitting the model and the context, for the application,
     // the RAG models, the multimodal projector and the system.
     static auto constexpr fixedMargin = static_cast<size_t>(4) * 1024 * 1024 * 1024;
+#if !JUCE_MAC
+    // The model uses the discrete GPUs if any (and the integrated GPUs otherwise): their memory is only shared with
+    // the multimodal projector, the RAG models and the compute buffers (the application and the system use the main
+    // memory, and the free memory reported by Vulkan with the memory budget excludes the memory of the other processes)
+    if(ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU) != nullptr)
+    {
+        return static_cast<size_t>(2) * 1024 * 1024 * 1024;
+    }
+#endif
 #if JUCE_LINUX
     // The CPU backend reports the whole physical memory as free on Linux: the margin also has to keep a
-    // part of the memory for the system and the other processes.
+    // part of the memory for the system and the other processes (the integrated GPUs also share this memory).
     auto const totalMemory = static_cast<size_t>(juce::SystemStats::getMemorySizeInMegabytes()) * 1024 * 1024;
     return std::max(fixedMargin, totalMemory / 4);
 #else
