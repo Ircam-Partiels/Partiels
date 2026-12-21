@@ -259,7 +259,7 @@ Track::PropertyGraphicalSection::PropertyGraphicalSection(Director& director, Pr
 , mPropertyValueRangeLogScale(juce::translate("Value Log. Scale"), juce::translate("Toggle the logarithmic scale of the zoom range."), [&](bool value)
                               {
                                   mDirector.startAction();
-                                  mAccessor.setAttr<AttrType::zoomLogScale>(value, NotificationType::synchronous);
+                                  Tools::setZoomLogScale({std::ref(mAccessor)}, value, NotificationType::synchronous);
                                   mDirector.endAction(ActionState::newTransaction, juce::translate("Change track log scale"));
                               })
 , mPropertyGrid(juce::translate("Grid"), juce::translate("Edit the grid properties"), [&]()
@@ -476,8 +476,10 @@ Track::PropertyGraphicalSection::PropertyGraphicalSection(Director& director, Pr
                 {
                     MiscWeakAssert(std::isfinite(range.getStart()) && std::isfinite(range.getEnd()));
                     auto const interval = acsr.getAttr<Zoom::AttrType::minimumLength>();
-                    mPropertyValueRangeMin.entry.setValue(range.getStart(), juce::NotificationType::dontSendNotification);
-                    mPropertyValueRangeMax.entry.setValue(range.getEnd(), juce::NotificationType::dontSendNotification);
+                    // The minimum and maximum values are expressed in values (the range of the value zoom depends on the log scale)
+                    auto const valueRange = Tools::getValueRangeFromValueZoomRange(mAccessor, range);
+                    mPropertyValueRangeMin.entry.setValue(valueRange.getStart(), juce::NotificationType::dontSendNotification);
+                    mPropertyValueRangeMax.entry.setValue(valueRange.getEnd(), juce::NotificationType::dontSendNotification);
                     mPropertyValueRange.entry.setRange(range.getStart(), range.getEnd(), interval);
                     mPropertyValueRange.numberFieldLow.setRange(range, interval, juce::NotificationType::dontSendNotification);
                     mPropertyValueRange.numberFieldHigh.setRange(range, interval, juce::NotificationType::dontSendNotification);
@@ -855,7 +857,7 @@ void Track::PropertyGraphicalSection::setPluginValueRange()
         return;
     }
     auto& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
-    auto const visibleRange = Zoom::Tools::getScaledVisibleRange(zoomAcsr, globalRange.value());
+    auto const visibleRange = Zoom::Tools::getScaledVisibleRange(zoomAcsr, Tools::getValueZoomRangeFromValueRange(mAccessor, globalRange.value()));
     mDirector.setGlobalValueRange(globalRange.value(), NotificationType::synchronous);
     zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(visibleRange, NotificationType::synchronous);
 }
@@ -868,22 +870,22 @@ void Track::PropertyGraphicalSection::setResultValueRange()
         return;
     }
     auto& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
-    auto const visibleRange = Zoom::Tools::getScaledVisibleRange(zoomAcsr, globalRange.value());
+    auto const visibleRange = Zoom::Tools::getScaledVisibleRange(zoomAcsr, Tools::getValueZoomRangeFromValueRange(mAccessor, globalRange.value()));
     mDirector.setGlobalValueRange(globalRange.value(), NotificationType::synchronous);
     zoomAcsr.setAttr<Zoom::AttrType::visibleRange>(visibleRange, NotificationType::synchronous);
 }
 
 void Track::PropertyGraphicalSection::setValueRangeMin(double value)
 {
-    auto& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
-    auto const end = std::max(zoomAcsr.getAttr<Zoom::AttrType::globalRange>().getEnd(), value);
+    auto const& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
+    auto const end = std::max(Tools::getValueRangeFromValueZoomRange(mAccessor, zoomAcsr.getAttr<Zoom::AttrType::globalRange>()).getEnd(), value);
     mDirector.setGlobalValueRange({value, end}, NotificationType::synchronous);
 }
 
 void Track::PropertyGraphicalSection::setValueRangeMax(double value)
 {
-    auto& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
-    auto const start = std::min(zoomAcsr.getAttr<Zoom::AttrType::globalRange>().getStart(), value);
+    auto const& zoomAcsr = mAccessor.getAcsr<AcsrType::valueZoom>();
+    auto const start = std::min(Tools::getValueRangeFromValueZoomRange(mAccessor, zoomAcsr.getAttr<Zoom::AttrType::globalRange>()).getStart(), value);
     mDirector.setGlobalValueRange({start, value}, NotificationType::synchronous);
 }
 
