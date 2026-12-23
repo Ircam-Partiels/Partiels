@@ -504,15 +504,8 @@ void Track::PropertyProcessorSection::setBlockSize(size_t const blockSize)
                              auto state = mAccessor.getAttr<AttrType::state>();
                              auto const overlapping = static_cast<double>(state.blockSize) / static_cast<double>(state.stepSize);
                              state.blockSize = blockSize;
-                             auto const defaultStep = mAccessor.getAttr<AttrType::description>().defaultState.stepSize;
-                             if(defaultStep == 0_z)
-                             {
-                                 state.stepSize = state.blockSize;
-                             }
-                             else
-                             {
-                                 state.stepSize = static_cast<size_t>(std::round(static_cast<double>(state.blockSize) / overlapping));
-                             }
+                             // The step size of the plugins that expect time domain input is imposed by the director
+                             state.stepSize = std::max(static_cast<size_t>(std::round(static_cast<double>(state.blockSize) / overlapping)), 1_z);
                              mAccessor.setAttr<AttrType::state>(state, NotificationType::synchronous);
                              mDirector.endAction(ActionState::newTransaction, juce::translate("Change track's block size"));
                          });
@@ -555,7 +548,8 @@ void Track::PropertyProcessorSection::restoreDefaultPreset()
                          },
                          [=, this]()
                          {
-                             mAccessor.setAttr<AttrType::state>(mAccessor.getAttr<AttrType::description>().defaultState, NotificationType::synchronous);
+                             auto const& description = mAccessor.getAttr<AttrType::description>();
+                             mAccessor.setAttr<AttrType::state>(Tools::getPresetState(description, description.defaultState), NotificationType::synchronous);
                              mDirector.endAction(ActionState::newTransaction, juce::translate("Restore track's default properties"));
                          });
 }
@@ -662,7 +656,7 @@ void Track::PropertyProcessorSection::changePreset(int presetId)
                              }
 
                              auto const it = std::next(programs.cbegin(), static_cast<long>(index));
-                             mAccessor.setAttr<AttrType::state>(it->second, NotificationType::synchronous);
+                             mAccessor.setAttr<AttrType::state>(Tools::getPresetState(mAccessor.getAttr<AttrType::description>(), it->second), NotificationType::synchronous);
                              mDirector.endAction(ActionState::newTransaction, juce::translate("Apply track processor preset"));
                          });
 }
@@ -744,17 +738,7 @@ void Track::PropertyProcessorSection::updateState()
     auto const& preset = mPresetListAccessor.getAttr<PresetList::AttrType::processor>();
     mPropertyPreset.entry.setItemEnabled(MenuPresetId::deleteDefaultPresetId, preset.count(key) > 0_z);
 
-    // The null step size of a preset is replaced by the director (see Track::Director)
-    auto const isPresetState = [&](Plugin::State presetState)
-    {
-        if(presetState.blockSize != 0_z && presetState.stepSize == 0_z)
-        {
-            presetState.stepSize = description.defaultState.stepSize != 0_z ? description.defaultState.stepSize : presetState.blockSize;
-        }
-        return state == presetState;
-    };
-
-    if(isPresetState(description.defaultState))
+    if(state == Tools::getPresetState(description, description.defaultState))
     {
         mPropertyPreset.entry.setSelectedId(MenuPresetId::factoryPresetId, silent);
         return;
@@ -762,7 +746,7 @@ void Track::PropertyProcessorSection::updateState()
     int presetId = MenuPresetId::pluginPresetId;
     for(auto const& program : mAccessor.getAttr<AttrType::description>().programs)
     {
-        if(isPresetState(program.second))
+        if(state == Tools::getPresetState(description, program.second))
         {
             mPropertyPreset.entry.setSelectedId(presetId, silent);
             return;
