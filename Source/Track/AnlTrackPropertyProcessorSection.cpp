@@ -744,7 +744,17 @@ void Track::PropertyProcessorSection::updateState()
     auto const& preset = mPresetListAccessor.getAttr<PresetList::AttrType::processor>();
     mPropertyPreset.entry.setItemEnabled(MenuPresetId::deleteDefaultPresetId, preset.count(key) > 0_z);
 
-    if(state == description.defaultState)
+    // The null step size of a preset is replaced by the director (see Track::Director)
+    auto const isPresetState = [&](Plugin::State presetState)
+    {
+        if(presetState.blockSize != 0_z && presetState.stepSize == 0_z)
+        {
+            presetState.stepSize = description.defaultState.stepSize != 0_z ? description.defaultState.stepSize : presetState.blockSize;
+        }
+        return state == presetState;
+    };
+
+    if(isPresetState(description.defaultState))
     {
         mPropertyPreset.entry.setSelectedId(MenuPresetId::factoryPresetId, silent);
         return;
@@ -752,7 +762,7 @@ void Track::PropertyProcessorSection::updateState()
     int presetId = MenuPresetId::pluginPresetId;
     for(auto const& program : mAccessor.getAttr<AttrType::description>().programs)
     {
-        if(state == program.second)
+        if(isPresetState(program.second))
         {
             mPropertyPreset.entry.setSelectedId(presetId, silent);
             return;
