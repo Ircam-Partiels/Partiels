@@ -209,15 +209,7 @@ std::tuple<juce::Result, std::vector<juce::String>> Application::Tools::addPlugi
         if(hasVoices)
         {
             // The link, the numbers of voices, the description and the state are set before the key so that a single analysis is requested
-            auto state = procPresetIt != procPresets.cend() ? procPresetIt->second : description.defaultState;
-            if(state.blockSize == 0_z)
-            {
-                state.blockSize = description.defaultState.blockSize == 0_z ? 64_z : description.defaultState.blockSize;
-            }
-            if(state.stepSize == 0_z)
-            {
-                state.stepSize = description.defaultState.stepSize == 0_z ? state.blockSize : description.defaultState.stepSize;
-            }
+            auto const state = Track::Tools::getPresetState(description, procPresetIt != procPresets.cend() ? procPresetIt->second : description.defaultState);
             trackAcsr.setAttr<Track::AttrType::voiceLink>(voiceLink, NotificationType::synchronous);
             trackAcsr.setAttr<Track::AttrType::voiceCounts>(voiceCounts, NotificationType::synchronous);
             trackAcsr.setAttr<Track::AttrType::description>(description, NotificationType::synchronous);
