@@ -786,7 +786,7 @@ The result file information is displayed if the analysis results were loaded fro
 
 #### 9.1.2. Parameters 
 
-Depending on the plugin characteristics, the section provides access to the default plugin parameters. If the plugin expects a frequency domain input signal, the section gives access to the window type, block size, and step size in order to transform the time domain signal into a frequency domain signal with a Fast Fourier Transform. Otherwise, if the plugin expects a time domain input signal, the section gives access to the block type if the plugin has no preferred block size, to the step size if the plugin has no preferred step size or doesn't expect the step size to be equal to the block size.
+Depending on the plugin characteristics, the section provides access to the default plugin parameters. If the plugin expects a frequency domain input signal, the section gives access to the window type, block size, and step size in order to transform the time domain signal into a frequency domain signal with a Fast Fourier Transform. By default, the block size and the step size are the values preferred by the plugin or, if the plugin has no preference, 64 samples and half the block size. Otherwise, if the plugin expects a time domain input signal, the block size and the step size are imposed by the plugin, because some plugins only support their preferred values: the section only gives access to the block size if the plugin has no preferred block size, and the step size is the preferred step size of the plugin or, if the plugin has no preference, the block size.
 
 Some plugins define parameters that are alternative ways of setting other parameters, for example a window size in samples that sets a window duration in milliseconds. The tooltip of such a parameter indicates it. Modifying it updates the parameters it represents, and only these parameters are saved in the documents and the presets, so the window duration is preserved if the sample rate of the audio files changes while the window size is adapted.
 
@@ -798,7 +798,7 @@ Some plugins define parameters that are alternative ways of setting other parame
 
 - Block Size: The size of the FFT window to transform the time domain signal into a frequency domain signal if the plugin expects frequency domain input data, or the size of the blocks of samples if the plugin expects a time domain input signal.
 
-- Step Size: The FFT step size to transform the time domain signal into a frequency domain signal if the plugin expects a signal in the frequency domain, or the size between each block of samples if the plugin expects a time domain input signal.
+- Step Size: The FFT step size to transform the time domain signal into a frequency domain signal if the plugin expects a signal in the frequency domain.
 
 <p align="center">
 <img src="Images/section-track-properties.3.b-v1.1.0.png" width="232"/>

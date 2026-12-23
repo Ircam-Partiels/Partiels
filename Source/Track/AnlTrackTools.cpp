@@ -38,7 +38,44 @@ bool Track::Tools::supportsBlockSize(Accessor const& acsr)
 bool Track::Tools::supportsStepSize(Accessor const& acsr)
 {
     auto const description = acsr.getAttr<AttrType::description>();
-    return hasPluginKey(acsr) && (description.inputDomain == Plugin::InputDomain::FrequencyDomain || description.defaultState.stepSize > 0_z);
+    return hasPluginKey(acsr) && description.inputDomain == Plugin::InputDomain::FrequencyDomain;
+}
+
+Plugin::State Track::Tools::getSanitizedState(Plugin::Description const& description, Plugin::State state)
+{
+    if(description.inputDomain == Plugin::InputDomain::TimeDomain)
+    {
+        if(description.defaultState.blockSize != 0_z)
+        {
+            state.blockSize = description.defaultState.blockSize;
+        }
+        if(state.blockSize != 0_z)
+        {
+            state.stepSize = description.defaultState.stepSize != 0_z ? description.defaultState.stepSize : state.blockSize;
+        }
+    }
+    else if(state.blockSize != 0_z && state.stepSize == 0_z)
+    {
+        state.stepSize = state.blockSize;
+    }
+    return state;
+}
+
+Plugin::State Track::Tools::getPresetState(Plugin::Description const& description, Plugin::State state)
+{
+    if(state.blockSize == 0_z)
+    {
+        state.blockSize = description.defaultState.blockSize != 0_z ? description.defaultState.blockSize : 64_z;
+    }
+    if(state.stepSize == 0_z && description.defaultState.stepSize != 0_z)
+    {
+        state.stepSize = description.defaultState.stepSize;
+    }
+    else if(state.stepSize == 0_z)
+    {
+        state.stepSize = description.inputDomain == Plugin::InputDomain::FrequencyDomain ? std::max(state.blockSize / 2_z, 1_z) : state.blockSize;
+    }
+    return state;
 }
 
 bool Track::Tools::supportsInputTracks(Accessor const& acsr)
@@ -1147,6 +1184,49 @@ public:
             expectEquals(getSingleLineLabel("A"), juce::String("A"));
             expectEquals(getSingleLineLabel("A\nB"), juce::String("A\\nB"));
             expectEquals(getSingleLineLabel("A\r\nB\n"), juce::String("A\\nB\\n"));
+        }
+
+        beginTest("block size and step size");
+        {
+            auto const expectSizes = [this](Plugin::State const& state, size_t blockSize, size_t stepSize)
+            {
+                expectEquals(state.blockSize, blockSize);
+                expectEquals(state.stepSize, stepSize);
+            };
+            auto const createState = [](size_t blockSize, size_t stepSize)
+            {
+                Plugin::State state;
+                state.blockSize = blockSize;
+                state.stepSize = stepSize;
+                return state;
+            };
+
+            Plugin::Description description;
+            description.inputDomain = Plugin::InputDomain::TimeDomain;
+            description.defaultState = createState(1114_z, 557_z);
+            expectSizes(getPresetState(description, description.defaultState), 1114_z, 557_z);
+            expectSizes(getSanitizedState(description, createState(1024_z, 256_z)), 1114_z, 557_z);
+            expectSizes(getSanitizedState(description, createState(1114_z, 0_z)), 1114_z, 557_z);
+
+            description.defaultState = createState(1024_z, 0_z);
+            expectSizes(getPresetState(description, description.defaultState), 1024_z, 1024_z);
+            expectSizes(getSanitizedState(description, createState(512_z, 256_z)), 1024_z, 1024_z);
+
+            description.defaultState = createState(0_z, 0_z);
+            expectSizes(getPresetState(description, description.defaultState), 64_z, 64_z);
+            expectSizes(getSanitizedState(description, createState(512_z, 256_z)), 512_z, 512_z);
+
+            description.inputDomain = Plugin::InputDomain::FrequencyDomain;
+            expectSizes(getPresetState(description, description.defaultState), 64_z, 32_z);
+            expectSizes(getSanitizedState(description, createState(2048_z, 512_z)), 2048_z, 512_z);
+            expectSizes(getSanitizedState(description, createState(2048_z, 0_z)), 2048_z, 2048_z);
+
+            description.defaultState = createState(1024_z, 0_z);
+            expectSizes(getPresetState(description, description.defaultState), 1024_z, 512_z);
+
+            description.defaultState = createState(2048_z, 256_z);
+            expectSizes(getPresetState(description, description.defaultState), 2048_z, 256_z);
+            expectSizes(getSanitizedState(description, createState(4096_z, 1024_z)), 4096_z, 1024_z);
         }
 
         beginTest("value range editor");

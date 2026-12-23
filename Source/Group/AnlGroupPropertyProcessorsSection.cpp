@@ -253,15 +253,8 @@ void Group::PropertyProcessorsSection::setBlockSize(size_t const blockSize)
                                       auto state = trackAcsr.get().getAttr<Track::AttrType::state>();
                                       auto const overlapping = static_cast<double>(state.blockSize) / static_cast<double>(state.stepSize);
                                       state.blockSize = blockSize;
-                                      auto const defaultStep = trackAcsr.get().getAttr<Track::AttrType::description>().defaultState.stepSize;
-                                      if(defaultStep == 0_z)
-                                      {
-                                          state.stepSize = state.blockSize;
-                                      }
-                                      else
-                                      {
-                                          state.stepSize = static_cast<size_t>(std::round(static_cast<double>(state.blockSize) / overlapping));
-                                      }
+                                      // The step size of the plugins that expect time domain input is imposed by the track director
+                                      state.stepSize = std::max(static_cast<size_t>(std::round(static_cast<double>(state.blockSize) / overlapping)), 1_z);
                                       trackAcsr.get().setAttr<Track::AttrType::state>(state, NotificationType::synchronous);
                                   }
                               }

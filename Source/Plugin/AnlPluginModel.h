@@ -130,7 +130,7 @@ namespace Plugin
         inline bool operator==(State const& rhs) const noexcept
         {
             return blockSize == rhs.blockSize &&
-                   (stepSize == 0_z || rhs.stepSize == 0_z || stepSize == rhs.stepSize) &&
+                   stepSize == rhs.stepSize &&
                    windowType == rhs.windowType &&
                    parameters == rhs.parameters;
         }

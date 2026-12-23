@@ -83,16 +83,7 @@ Track::Director::Director(Accessor& accessor, juce::UndoManager& undoManager, Hi
                     if(description != Plugin::Description{})
                     {
                         mAccessor.setAttr<AttrType::description>(description, notification);
-                        auto newState = description.defaultState;
-                        if(newState.blockSize == 0_z)
-                        {
-                            newState.blockSize = 64_z;
-                        }
-                        if(newState.stepSize == 0_z)
-                        {
-                            newState.stepSize = newState.blockSize;
-                        }
-                        mAccessor.setAttr<AttrType::state>(newState, notification);
+                        mAccessor.setAttr<AttrType::state>(Tools::getPresetState(description, description.defaultState), notification);
                     }
                 }
                 else
@@ -155,10 +146,7 @@ Track::Director::Director(Accessor& accessor, juce::UndoManager& undoManager, Hi
                         state.parameters.erase(parameter.identifier);
                     }
                 }
-                if(description.inputDomain == Plugin::InputDomain::TimeDomain && description.defaultState.blockSize != 0_z && state.blockSize != description.defaultState.blockSize)
-                {
-                    state.blockSize = description.defaultState.blockSize;
-                }
+                state = Tools::getSanitizedState(description, std::move(state));
                 if(state != mAccessor.getAttr<AttrType::state>())
                 {
                     // The nested notification synchronizes the linked tracks and runs the analysis
@@ -187,11 +175,7 @@ Track::Director::Director(Accessor& accessor, juce::UndoManager& undoManager, Hi
                         state.parameters[parameter.identifier] = parameter.defaultValue;
                     }
                 }
-                if(description.inputDomain == Plugin::InputDomain::TimeDomain && description.defaultState.blockSize != 0_z && state.blockSize != description.defaultState.blockSize)
-                {
-                    state.blockSize = description.defaultState.blockSize;
-                }
-                mAccessor.setAttr<AttrType::state>(state, notification);
+                mAccessor.setAttr<AttrType::state>(Tools::getSanitizedState(description, std::move(state)), notification);
                 sanitizeZooms(notification);
                 sanitizeExtraOutputs(notification);
             }
@@ -1541,7 +1525,8 @@ void Track::Director::askToRestoreState(juce::String const& reason)
                                      if(windowResult == 1)
                                      {
                                          startAction();
-                                         mAccessor.setAttr<AttrType::state>(mAccessor.getAttr<AttrType::description>().defaultState, NotificationType::synchronous);
+                                         auto const& description = mAccessor.getAttr<AttrType::description>();
+                                         mAccessor.setAttr<AttrType::state>(Tools::getPresetState(description, description.defaultState), NotificationType::synchronous);
                                          endAction(ActionState::newTransaction, juce::translate("Reset track to default state"));
                                      }
                                  });
