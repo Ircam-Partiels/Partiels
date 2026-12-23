@@ -159,6 +159,12 @@ Track::Director::Director(Accessor& accessor, juce::UndoManager& undoManager, Hi
                 {
                     state.blockSize = description.defaultState.blockSize;
                 }
+                // A null step size corresponds to the default step size of the plugin or to the block size if the
+                // plugin has no preference (some plugins only support their default step size)
+                if(state.blockSize != 0_z && state.stepSize == 0_z)
+                {
+                    state.stepSize = description.defaultState.stepSize != 0_z ? description.defaultState.stepSize : state.blockSize;
+                }
                 if(state != mAccessor.getAttr<AttrType::state>())
                 {
                     // The nested notification synchronizes the linked tracks and runs the analysis

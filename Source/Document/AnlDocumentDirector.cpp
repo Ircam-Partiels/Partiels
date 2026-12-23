@@ -1965,7 +1965,10 @@ public:
             director.endAction(ActionState::newTransaction, "New track");
             expectEquals(getDuration(), 20.0f);
             expectEquals(getSize(), 960.0f);
-            expect(getTrackAcsr().getAttr<Track::AttrType::state>() == getTrackAcsr().getAttr<Track::AttrType::description>().defaultState);
+            // The plugin has no preferred step size so the step size is equal to the block size
+            auto expectedState = getTrackAcsr().getAttr<Track::AttrType::description>().defaultState;
+            expectedState.stepSize = expectedState.blockSize;
+            expect(getTrackAcsr().getAttr<Track::AttrType::state>() == expectedState);
         }
 
         beginTest("parameters");
