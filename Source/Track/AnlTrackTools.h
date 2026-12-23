@@ -18,8 +18,37 @@ namespace Track
         Plugin::Key getPresetKey(Accessor const& acsr);
         bool hasResultFile(Accessor const& acsr);
         bool supportsWindowType(Accessor const& acsr);
+        //! @brief Gets if the block size of a track can be modified
+        //! @details The preferred block size and step size of a Vamp plugin are only hints, but some plugins only
+        //! support these values and fail to initialise otherwise, without any way to know it beforehand. So stricter
+        //! rules are applied (see getSanitizedState() and getPresetState()):
+        //! - If the plugin expects time domain input, it processes the blocks of samples itself, so its preferred
+        //! values are imposed: the block size is the preferred block size (it can only be modified if the plugin has
+        //! no preferred block size) and the step size is the preferred step size, or the block size if the plugin has
+        //! no preferred step size (as recommended by Vamp).
+        //! - If the plugin expects frequency domain input, the host performs the FFT, so the block size (the size of
+        //! the FFT) and the step size can be modified. The default values are the preferred values, or 64 samples for
+        //! the block size and half the block size for the step size (as recommended by Vamp) if the plugin has no
+        //! preferred values. A null step size, saved by the previous versions, corresponds to the block size.
+        //! @param acsr The accessor of the track
+        //! @return true if the track uses a plugin whose block size can be modified
         bool supportsBlockSize(Accessor const& acsr);
+        //! @brief Gets if the step size of a track can be modified (see supportsBlockSize())
+        //! @param acsr The accessor of the track
+        //! @return true if the track uses a plugin that expects frequency domain input
         bool supportsStepSize(Accessor const& acsr);
+        //! @brief Gets a state with the block size and the step size imposed by a plugin (see supportsBlockSize())
+        //! @param description The description of the plugin
+        //! @param state The state to sanitize
+        //! @return The state with the imposed block size and step size and without null step size
+        Plugin::State getSanitizedState(Plugin::Description const& description, Plugin::State state);
+        //! @brief Gets the state of a preset of a plugin (the default state or a program) to apply to a track
+        //! @details The null block size and step size of the preset (the plugin has no preferred values) are replaced
+        //! by the default values of the host (see supportsBlockSize()).
+        //! @param description The description of the plugin
+        //! @param state The state of the preset
+        //! @return The state of the preset without null block size and step size
+        Plugin::State getPresetState(Plugin::Description const& description, Plugin::State state);
         bool supportsInputTracks(Accessor const& acsr);
         bool supportsInputTrack(Accessor const& acsr, juce::String const& inputIdentifier);
         std::optional<FrameType> getFrameType(Plugin::Output const& output);
