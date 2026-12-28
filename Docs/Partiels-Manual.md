@@ -890,17 +890,20 @@ Label properties are only available for marker analyses. They allow you to adapt
 The value range of point and column results can be adapted to optimize the graphical rendering. It corresponds to the vertical axis range for point rendering or to the color mapping for column rendering. By default, the value range is based on the information given by the plugin or stored in the results file if available, otherwise it will be based on the minimum and maximum values of the results, but it can also be modified manually.
 
 <p align="center">
-<img src="Images/section-track-properties.7-v1.3.2.png" width="196"/>
+<img src="Images/section-track-properties.7-v3.0.0.png" width="196"/>
 </p>
 
 - Value Range Mode: Selects the value range mode: default (if available), results, manual (automatically selected when the range does not match one of the other two modes).
-- Value Log. Scale: If the value range is a frequency (the unit corresponds to hertz) or if the bins of the columns correspond to frequencies, this parameter allows you to use a logarithmic display scale centered on note A 440 Hertz. When a new track is added to a group in which all the tracks with frequencies use the logarithmic scale, the option is automatically enabled for the new track.
+- Value Log. Scale: If the values of the points are frequencies (the unit corresponds to hertz), this parameter allows you to use a logarithmic display scale centered on note A 440 Hertz for the vertical axis.
+- Value Range Link: Whether the visible value range of points corresponding to the vertical axis is linked to the vertical axis of the group containing the track.
 - Minimum Range Value: The minimum possible value for the results (the value differs from the visible value which corresponds to the zoom on the vertical axis for point rendering or to the color mapping for column rendering).
 - Maximum Range Value: The maximum possible value for the results (the value differs from the visible value which corresponds to the zoom on the vertical axis for point rendering or to the color mapping for column rendering).
-- Value Range Link: Whether the visible value range of points corresponding to the vertical axis is linked to the vertical axis of the group containing the track.
 - Value Range: The visible value range for column rendering (the range controls the color mapping).
 - Num. Bins: The maximum number of bins (of values) per column (the value is fixed).
+- Bin Log. Scale: If the bins of the columns correspond to frequencies (e.g. a spectrogram), this parameter allows you to use a logarithmic display scale centered on note A 440 Hertz for the vertical axis (the scale applies to the bins and not to the values mapped to the colors).
 - Bin Range Link: Whether the visible bin range of columns corresponding to the vertical axis is linked to the vertical axis of the group containing the track.
+
+When the range of a track is linked to the group, enabling or disabling its logarithmic scale also modifies the other tracks of the group with frequencies whose range is linked, so that the linked tracks use the same scale, and the frequencies of the visible range of the track are preserved. When a new track is added to a group in which all the tracks with frequencies use the logarithmic scale, the option is automatically enabled for the new track.
   
 </br>
 <p align="center">
