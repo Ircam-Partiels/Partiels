@@ -1189,6 +1189,7 @@ countries: pt br
 "Preset" = "Predefinição"
 "The graphic preset of the track" = "A predefinição gráfica da pista"
 "Bin Range Link" = "Link de Faixa de Bin"
+"Bin Log. Scale" = "Escala Log. de Bin"
 "Edit Grid Properties" = "Editar Propriedades da Grade"
 "Load graphic track preset..." = "Carregar predefinição gráfica da pista..."
 "Save graphic track preset..." = "Salvar predefinição gráfica da pista..."

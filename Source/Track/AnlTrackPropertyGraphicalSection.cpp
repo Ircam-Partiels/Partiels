@@ -339,7 +339,8 @@ Track::PropertyGraphicalSection::PropertyGraphicalSection(Director& director, Pr
                     mPropertyValueRange.numberFieldLow.setTextValueSuffix(unit);
                     mPropertyValueRange.numberFieldHigh.setTextValueSuffix(unit);
                     mPropertyUnit.entry.setText(unit.isEmpty() ? " " : unit, juce::NotificationType::dontSendNotification);
-                    mPropertyRangeLink.title.setText(isVector ? juce::translate("Bin Range Link") : juce::translate("Value Range Link"), juce::NotificationType::dontSendNotification);
+                    mPropertyValueRangeLogScale.title.setText((isVector ? juce::translate("Bin Log. Scale") : juce::translate("Value Log. Scale")) + ":", juce::NotificationType::dontSendNotification);
+                    mPropertyRangeLink.title.setText((isVector ? juce::translate("Bin Range Link") : juce::translate("Value Range Link")) + ":", juce::NotificationType::dontSendNotification);
                 }
 
                 // The visibility of each property is set once to preserve the keyboard focus
@@ -627,8 +628,15 @@ void Track::PropertyGraphicalSection::resized()
     setBounds(mPropertyLabelJustification);
     setBounds(mPropertyLabelPosition);
     setBounds(mPropertyMarkerStyle);
+    // The log scale and the link of the zoom range follow the value range mode for the points and the number
+    // of bins for the columns (because they apply to the bins and not to the values of the columns)
+    auto const isVector = Tools::getFrameType(mAccessor) == FrameType::vector;
     setBounds(mPropertyValueRangeMode);
-    setBounds(mPropertyValueRangeLogScale);
+    if(!isVector)
+    {
+        setBounds(mPropertyValueRangeLogScale);
+        setBounds(mPropertyRangeLink);
+    }
     setBounds(mPropertyValueRangeMin);
     setBounds(mPropertyValueRangeMax);
     setBounds(mPropertyValueRange);
@@ -637,7 +645,11 @@ void Track::PropertyGraphicalSection::resized()
         setBounds(*property.second.get());
     }
     setBounds(mPropertyNumBins);
-    setBounds(mPropertyRangeLink);
+    if(isVector)
+    {
+        setBounds(mPropertyValueRangeLogScale);
+        setBounds(mPropertyRangeLink);
+    }
     setBounds(mPropertyShowInGroup);
     setBounds(mPropertyGrid);
     setBounds(mPropertyChannelLayout);
@@ -1123,5 +1135,141 @@ void Track::PropertyGraphicalSection::updatePresetState()
     // There is nothing to mark as selected
     mPropertyPreset.entry.setSelectedId(0, juce::NotificationType::dontSendNotification);
 }
+
+class TrackPropertyGraphicalSectionUnitTest
+: public juce::UnitTest
+{
+public:
+    TrackPropertyGraphicalSectionUnitTest()
+    : juce::UnitTest("PropertyGraphicalSection", "Track")
+    {
+    }
+
+    ~TrackPropertyGraphicalSectionUnitTest() override = default;
+
+    void runTest() override
+    {
+        using namespace Track;
+
+        // The track has no input, so the hierarchy manager only gives access to the track itself
+        class Hierarchy
+        : public HierarchyManager
+        {
+        public:
+            Hierarchy(Accessor& accessor)
+            : mAccessor(accessor)
+            {
+            }
+
+            ~Hierarchy() override = default;
+
+            std::vector<TrackInfo> getAvailableTracksFor([[maybe_unused]] juce::String const& ownerIdentifier, [[maybe_unused]] juce::String const& inputIdentifier) const override
+            {
+                return {};
+            }
+
+            bool isTrackValidFor([[maybe_unused]] juce::String const& ownerIdentifier, [[maybe_unused]] juce::String const& inputIdentifier, [[maybe_unused]] juce::String const& inputTrack) const override
+            {
+                return false;
+            }
+
+            bool hasAccessor(juce::String const& identifier) const override
+            {
+                return identifier == mAccessor.getAttr<AttrType::identifier>();
+            }
+
+            Accessor const& getAccessor([[maybe_unused]] juce::String const& identifier) const override
+            {
+                return mAccessor;
+            }
+
+        private:
+            Accessor& mAccessor;
+        };
+
+        // The section is displayed in a panel, so it doesn't paint its background
+        class Background
+        : public juce::Component
+        {
+        public:
+            void paint(juce::Graphics& g) override
+            {
+                g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+            }
+        };
+
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setColourChart({LookAndFeel::ColourChart::Mode::day});
+        juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
+        for(auto const isVector : {true, false})
+        {
+            beginTest(isVector ? "vector" : "value");
+            // The values of the columns (e.g. a spectrogram) are not in hertz but their bins correspond to frequencies
+            Accessor accessor;
+            Plugin::Description description;
+            description.output.hasFixedBinCount = true;
+            description.output.binCount = isVector ? 513_z : 1_z;
+            description.output.unit = isVector ? "dB" : "Hz";
+            description.output.hasKnownExtents = true;
+            description.output.minValue = isVector ? -120.0f : 0.0f;
+            description.output.maxValue = isVector ? 0.0f : 22050.0f;
+            if(isVector)
+            {
+                for(auto index = 0_z; index < description.output.binCount; ++index)
+                {
+                    description.output.binNames.push_back(juce::String(static_cast<double>(index) * 22050.0 / 512.0, 2).toStdString() + "Hz");
+                }
+            }
+            accessor.setAttr<AttrType::description>(description, NotificationType::synchronous);
+            accessor.setAttr<AttrType::sampleRate>(44100.0, NotificationType::synchronous);
+            expect(Tools::hasVerticalZoomInHertz(accessor));
+
+            juce::UndoManager undoManager;
+            Hierarchy hierarchy(accessor);
+            Director director(accessor, undoManager, hierarchy, nullptr);
+            PresetList::Accessor presetListAcsr;
+            PropertyGraphicalSection section(director, presetListAcsr);
+            section.setSize(300, section.getHeight());
+            // The analysis is not performed, so the value range of the plugin is applied manually
+            auto& valueZoomAcsr = accessor.getAcsr<AcsrType::valueZoom>();
+            accessor.setAttr<AttrType::zoomValueMode>(ZoomValueMode::plugin, NotificationType::synchronous);
+            valueZoomAcsr.setAttr<Zoom::AttrType::globalRange>(Zoom::Range{description.output.minValue, description.output.maxValue}, NotificationType::synchronous);
+            valueZoomAcsr.setAttr<Zoom::AttrType::visibleRange>(isVector ? Zoom::Range{-84.0, -32.0} : Zoom::Range{0.0, 22050.0}, NotificationType::synchronous);
+
+            auto const getProperty = [&](juce::String const& name) -> juce::Component*
+            {
+                for(auto* child : section.getChildren())
+                {
+                    auto* property = dynamic_cast<PropertyComponentBase*>(child);
+                    if(property != nullptr && property->isVisible() && property->title.getText() == name + ":")
+                    {
+                        return property;
+                    }
+                }
+                return nullptr;
+            };
+
+            // The log scale and the link of the zoom range are placed after the number of bins for the columns
+            // and after the value range mode for the points
+            auto const* previous = getProperty(juce::translate(isVector ? "Num Bins" : "Value Range Mode"));
+            auto const* logScale = getProperty(juce::translate(isVector ? "Bin Log. Scale" : "Value Log. Scale"));
+            auto const* rangeLink = getProperty(juce::translate(isVector ? "Bin Range Link" : "Value Range Link"));
+            expect(previous != nullptr && logScale != nullptr && rangeLink != nullptr);
+            if(previous != nullptr && logScale != nullptr && rangeLink != nullptr)
+            {
+                expectEquals(logScale->getY(), previous->getBottom());
+                expectEquals(rangeLink->getY(), logScale->getBottom());
+            }
+            Background background;
+            background.setSize(section.getWidth(), section.getHeight());
+            background.addAndMakeVisible(section);
+            expect(TestSnapshot::save(background, isVector ? "Track Property Graphical Section Vector" : "Track Property Graphical Section Value").wasOk());
+            background.removeChildComponent(&section);
+        }
+        juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
+    }
+};
+
+static TrackPropertyGraphicalSectionUnitTest trackPropertyGraphicalSectionUnitTest;
 
 ANALYSE_FILE_END
