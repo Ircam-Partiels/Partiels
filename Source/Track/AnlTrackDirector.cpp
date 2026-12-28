@@ -1067,6 +1067,14 @@ void Track::Director::requestVoiceCount(size_t count)
     }
 }
 
+void Track::Director::requestZoomLogScale(bool state)
+{
+    if(onZoomLogScaleRequested != nullptr)
+    {
+        onZoomLogScaleRequested(state);
+    }
+}
+
 void Track::Director::setLinkedAnalysisResults(juce::Result const& result, Processor::FeatureResult const& featureResult)
 {
     mIsLinkedAnalysisPending = false;

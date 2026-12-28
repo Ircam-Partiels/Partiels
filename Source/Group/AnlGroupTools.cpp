@@ -172,6 +172,23 @@ std::optional<std::reference_wrapper<Track::Accessor>> Group::Tools::getGridTrac
     return getReferenceTrackAcsr(accessor);
 }
 
+std::vector<std::reference_wrapper<Track::Accessor>> Group::Tools::getZoomLogScaleTrackAcsrs(Accessor const& accessor, Track::Accessor& trackAcsr)
+{
+    std::vector<std::reference_wrapper<Track::Accessor>> trackAcsrs{std::ref(trackAcsr)};
+    if(!trackAcsr.getAttr<Track::AttrType::zoomLink>())
+    {
+        return trackAcsrs;
+    }
+    for(auto const& otherTrackAcsr : getTrackAcsrs(accessor))
+    {
+        if(std::addressof(otherTrackAcsr.get()) != std::addressof(trackAcsr) && otherTrackAcsr.get().getAttr<Track::AttrType::zoomLink>() && Track::Tools::hasVerticalZoomInHertz(otherTrackAcsr.get()))
+        {
+            trackAcsrs.push_back(otherTrackAcsr);
+        }
+    }
+    return trackAcsrs;
+}
+
 bool Group::Tools::canZoomIn(Accessor const& accessor)
 {
     auto const trackAcsr = getVerticalZoomTrackAcsr(accessor);

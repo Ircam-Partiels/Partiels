@@ -23,6 +23,13 @@ namespace Group
         //! @param accessor The accessor of the group.
         //! @return The accessor of the track if any.
         std::optional<std::reference_wrapper<Track::Accessor>> getGridTrackAcsr(Accessor const& accessor);
+        //! @brief Gets the tracks whose log scale is modified with the log scale of a track of the group.
+        //! @details If the zoom of the track is linked to the group, the other tracks in hertz of the group with a
+        //! linked zoom are modified with the track so that the linked tracks use the same scale.
+        //! @param accessor The accessor of the group.
+        //! @param trackAcsr The accessor of the track (the first of the returned tracks).
+        //! @return The accessors of the tracks.
+        std::vector<std::reference_wrapper<Track::Accessor>> getZoomLogScaleTrackAcsrs(Accessor const& accessor, Track::Accessor& trackAcsr);
         bool canZoomIn(Accessor const& accessor);
         bool canZoomOut(Accessor const& accessor);
         void zoomIn(Accessor& accessor, double ratio, NotificationType notification);

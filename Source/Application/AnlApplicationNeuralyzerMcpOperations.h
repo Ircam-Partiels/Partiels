@@ -385,8 +385,9 @@ namespace Application
                 std::map<juce::String, std::tuple<juce::Result, juce::String>> getTrackNames(Document::Accessor const& documentAcsr, std::vector<juce::String> const& identifiers);
 
                 //! @brief Modifies the properties of tracks
-                //! @details The names, the visibilities in the groups, the extra thresholds and the log scales are modified
-                //! within a single undoable action (aborted if no track has been modified), then the vertical zooms (the tracks
+                //! @details The names, the visibilities in the groups, the extra thresholds and the log scales (the tracks with
+                //! a linked zoom propagate the change to the other linked tracks in hertz of their group) are modified within
+                //! a single undoable action (aborted if no track has been modified), then the vertical zooms (the tracks
                 //! with a linked zoom propagate the change to the other linked tracks of their group) and the value ranges are
                 //! modified. The vertical zooms in hertz are expressed in hertz whatever the log scale.
                 //! A track is not modified if one of its properties is invalid or not supported by its type.
