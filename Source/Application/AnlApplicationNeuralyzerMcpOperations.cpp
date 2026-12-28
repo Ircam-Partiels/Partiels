@@ -3219,6 +3219,25 @@ namespace Application::Neuralyzer::Mcp::Operations
                     expectRange(getVisibleRange(otherHertzTrack), 75.0, 240.0);
                 }
 
+                // The modification of the log scale is undoable (even if it doesn't modify the zoom ranges)
+                setVerticalZoom(track, {0.0, 22050.0});
+                undoManager.clearUndoHistory();
+                auto& trackDirector = documentDir.getTrackDirector(track);
+                trackDirector.startAction();
+                Track::Tools::setZoomLogScale({std::ref(trackAcsr)}, true, NotificationType::synchronous);
+                trackDirector.endAction(ActionState::newTransaction, "Change track log scale");
+                expect(undoManager.canUndo());
+                expect(undoManager.undo());
+                expect(!trackAcsr.getAttr<Track::AttrType::zoomLogScale>());
+                expectRange(getVisibleRange(track), 0.0, 22050.0);
+                setVerticalZoom(track, {100.0, 800.0});
+                undoManager.clearUndoHistory();
+                setLogScale(track, true);
+                expect(undoManager.canUndo());
+                expect(undoManager.undo());
+                expect(!trackAcsr.getAttr<Track::AttrType::zoomLogScale>());
+                expectRange(getVisibleRange(track), 100.0, 800.0);
+
                 // The log scale is only available for the tracks in hertz
                 auto const otherTrack = getTracks({"B"}).front();
                 expect(!Track::Tools::hasVerticalZoomInHertz(Document::Tools::getTrackAcsr(documentAcsr, otherTrack)));
