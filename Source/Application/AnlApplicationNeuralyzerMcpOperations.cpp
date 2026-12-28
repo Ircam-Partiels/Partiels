@@ -2178,7 +2178,8 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
             }
         }
         // The log scales are modified together to preserve the frequencies of the visible ranges, the tracks of the
-        // vertical zooms of the groups first so that the other tracks with a linked zoom follow them
+        // vertical zooms of the groups first so that the other tracks with a linked zoom follow them (the tracks of
+        // the groups with a linked zoom are modified with the tracks)
         for(auto const state : {false, true})
         {
             std::vector<std::reference_wrapper<Track::Accessor>> trackAcsrs;
@@ -2195,7 +2196,22 @@ std::map<juce::String, std::tuple<juce::Result, Application::Neuralyzer::Mcp::Op
                                       auto const zoomTrackAcsr = Group::Tools::getVerticalZoomTrackAcsr(groupAcsr);
                                       return zoomTrackAcsr.has_value() && std::addressof(trackAcsr.get()) == std::addressof(zoomTrackAcsr.value().get());
                                   });
-            Track::Tools::setZoomLogScale(trackAcsrs, state, NotificationType::synchronous);
+            std::vector<std::reference_wrapper<Track::Accessor>> linkedTrackAcsrs;
+            for(auto const& trackAcsr : trackAcsrs)
+            {
+                auto const& groupAcsr = Document::Tools::getGroupAcsrForTrack(documentAcsr, trackAcsr.get().getAttr<Track::AttrType::identifier>());
+                for(auto const& linkedTrackAcsr : Group::Tools::getZoomLogScaleTrackAcsrs(groupAcsr, trackAcsr.get()))
+                {
+                    if(std::none_of(linkedTrackAcsrs.cbegin(), linkedTrackAcsrs.cend(), [&](auto const& other)
+                                    {
+                                        return std::addressof(other.get()) == std::addressof(linkedTrackAcsr.get());
+                                    }))
+                    {
+                        linkedTrackAcsrs.push_back(linkedTrackAcsr);
+                    }
+                }
+            }
+            Track::Tools::setZoomLogScale(linkedTrackAcsrs, state, NotificationType::synchronous);
         }
         actionGuard.commit(juce::translate("Change track properties (agent)"));
     }
@@ -3237,6 +3253,34 @@ namespace Application::Neuralyzer::Mcp::Operations
                 expect(undoManager.undo());
                 expect(!trackAcsr.getAttr<Track::AttrType::zoomLogScale>());
                 expectRange(getVisibleRange(track), 100.0, 800.0);
+
+                // The other tracks in hertz of the group with a linked zoom follow the log scale of a track and the
+                // frequencies of the track are preserved
+                auto const getLogScales = [&]()
+                {
+                    return std::vector<bool>{trackAcsr.getAttr<Track::AttrType::zoomLogScale>(), otherHertzTrackAcsr.getAttr<Track::AttrType::zoomLogScale>(), valueTrackAcsr.getAttr<Track::AttrType::zoomLogScale>()};
+                };
+                setLogScale(track, true);
+                expect(getLogScales() == std::vector<bool>{true, true, true});
+                expectRange(getVisibleRange(track), 100.0, 800.0);
+
+                // The modification requested by a track (with its property panel) is undoable in one action
+                undoManager.clearUndoHistory();
+                trackDirector.requestZoomLogScale(false);
+                expect(getLogScales() == std::vector<bool>{false, false, false});
+                expectRange(getVisibleRange(track), 100.0, 800.0);
+                expect(undoManager.undo());
+                expect(!undoManager.canUndo());
+                expect(getLogScales() == std::vector<bool>{true, true, true});
+                expectRange(getVisibleRange(track), 100.0, 800.0);
+
+                // The tracks without a linked zoom neither follow nor propagate the log scale
+                otherHertzTrackAcsr.setAttr<Track::AttrType::zoomLink>(false, NotificationType::synchronous);
+                trackDirector.requestZoomLogScale(false);
+                expect(getLogScales() == std::vector<bool>{false, true, false});
+                documentDir.getTrackDirector(otherHertzTrack).requestZoomLogScale(false);
+                expect(getLogScales() == std::vector<bool>{false, false, false});
+                otherHertzTrackAcsr.setAttr<Track::AttrType::zoomLink>(true, NotificationType::synchronous);
 
                 // The log scale is only available for the tracks in hertz
                 auto const otherTrack = getTracks({"B"}).front();

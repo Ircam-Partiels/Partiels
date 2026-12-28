@@ -118,6 +118,12 @@ namespace Track
         //! @param count The new number of voices
         void requestVoiceCount(size_t count);
 
+        //! @brief Requests the change of the log scale of the zoom
+        //! @details The change is performed by the document (with onZoomLogScaleRequested) because it also modifies
+        //! the other tracks of the group with a linked zoom (see Group::Tools::getZoomLogScaleTrackAcsrs()).
+        //! @param state The new state of the log scale
+        void requestZoomLogScale(bool state);
+
         //! @brief Called when the analysis of the linked tracks is requested
         std::function<void(NotificationType notification)> onLinkedAnalysisRequested = nullptr;
         //! @brief Called when the track ends the analysis shared by the linked tracks
@@ -126,6 +132,8 @@ namespace Track
         std::function<void(juce::String const& voiceLink)> onLinkedAnalysisInterrupted = nullptr;
         //! @brief Called when the change of the number of voices of the linked tracks is requested
         std::function<void(size_t count)> onVoiceCountRequested = nullptr;
+        //! @brief Called when the change of the log scale of the zoom is requested
+        std::function<void(bool state)> onZoomLogScaleRequested = nullptr;
         //! @brief Called when an attribute shared by the linked tracks is updated
         std::function<void(AttrType attribute, NotificationType notification)> onLinkedAttrUpdated = nullptr;
         //! @brief Called when an action starts on a linked track (the action must be managed by the document)

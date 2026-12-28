@@ -2,6 +2,7 @@
 #include "../Group/AnlGroupTools.h"
 #include "../Plugin/AnlPluginListScanner.h"
 #include "../Plugin/AnlPluginTools.h"
+#include "../Track/AnlTrackTools.h"
 #include "AnlDocumentAudioReader.h"
 #include "AnlDocumentTools.h"
 
@@ -215,6 +216,15 @@ Document::Director::Director(Accessor& accessor, juce::AudioFormatManager& audio
                                                             juce::AlertWindow::showAsync(options, nullptr);
                                                         }
                                                     });
+                };
+                director->onZoomLogScaleRequested = [this, ptr = director.get()](bool state)
+                {
+                    // The tracks of the group with a linked zoom are modified with the track in the same action
+                    auto& requestingTrackAcsr = ptr->getAccessor();
+                    auto const& groupAcsr = Tools::getGroupAcsrForTrack(mAccessor, requestingTrackAcsr.getAttr<Track::AttrType::identifier>());
+                    startAction();
+                    Track::Tools::setZoomLogScale(Group::Tools::getZoomLogScaleTrackAcsrs(groupAcsr, requestingTrackAcsr), state, NotificationType::synchronous);
+                    endAction(ActionState::newTransaction, juce::translate("Change track log scale"));
                 };
                 director->onLinkedAttrUpdated = [this, ptr = director.get()](Track::AttrType attribute, NotificationType localNotification)
                 {

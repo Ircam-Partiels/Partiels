@@ -258,9 +258,7 @@ Track::PropertyGraphicalSection::PropertyGraphicalSection(Director& director, Pr
                       })
 , mPropertyValueRangeLogScale(juce::translate("Value Log. Scale"), juce::translate("Toggle the logarithmic scale of the zoom range."), [&](bool value)
                               {
-                                  mDirector.startAction();
-                                  Tools::setZoomLogScale({std::ref(mAccessor)}, value, NotificationType::synchronous);
-                                  mDirector.endAction(ActionState::newTransaction, juce::translate("Change track log scale"));
+                                  mDirector.requestZoomLogScale(value);
                               })
 , mPropertyGrid(juce::translate("Grid"), juce::translate("Edit the grid properties"), [&]()
                 {
