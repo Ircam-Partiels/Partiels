@@ -1371,13 +1371,13 @@ public:
 
         // The history occupies a significant part of the context so the second query summarizes the session
         beginTest("Summary");
-        // The context leaves enough space for the summary (the model does not always respect its maximum length) and the
-        // model does not reason to keep the test short
-        info.contextSize = 19456;
+        // The context leaves about 2000 tokens for the summary (the model does not always respect its maximum length,
+        // some models copy a part of the inventory) and the model does not reason to keep the test short
+        info.contextSize = 21504;
         info.reasoning = Application::Neuralyzer::reasoningDisabled;
         expect(agent.initializeModel(info).wasOk());
         expect(agent.startSession().wasOk());
-        ask("The Partiels document I am working on is named Zorglub. " + createInventory(400) + " Just acknowledge.", {});
+        ask("The Partiels document I am working on is named Zorglub. " + createInventory(440) + " Just acknowledge.", {});
         expect(agent.getContextCapacityUsage() > 0.8f, juce::String(agent.getContextCapacityUsage()));
         // The content of the summary depends on the model so the answer is only logged
         ask("What is the name of the Partiels document I am working on?", {});
