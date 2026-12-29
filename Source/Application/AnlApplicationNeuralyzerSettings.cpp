@@ -409,6 +409,26 @@ void Application::Neuralyzer::SettingsContent::showModelMenu()
     {
         auto localModels = AgentLocal::getAvailableModels();
         auto const currentModel = modelInfo.modelFile;
+        auto const selectModel = [this](juce::File const& modelFile)
+        {
+            auto files = EngineLocal::getModelFiles(modelFile);
+            files.push_back(AgentLocal::getProjectorForModel(modelFile));
+            files.push_back(AgentLocal::getMtpForModel(modelFile));
+            auto const size = std::accumulate(files.cbegin(), files.cend(), juce::int64{0}, [](juce::int64 sum, juce::File const& file)
+                                              {
+                                                  return sum + file.getSize();
+                                              });
+            juce::WeakReference<juce::Component> const weakReference(this);
+            AgentLocal::confirmModelSize(AgentLocal::getModelName(modelFile), size, [=, this]()
+                                         {
+                                             if(weakReference.get() == nullptr)
+                                             {
+                                                 return;
+                                             }
+                                             mAccessor.setAttr<AttrType::effectiveState>(ModelInfo{}, NotificationType::synchronous);
+                                             mAccessor.setAttr<AttrType::modelInfo>(ModelInfo(modelFile), NotificationType::synchronous);
+                                         });
+        };
         for(auto const& defaultModel : AgentLocal::getDefaultModelBundles())
         {
             auto const modelFile = defaultModel.modelFile;
@@ -422,20 +442,23 @@ void Application::Neuralyzer::SettingsContent::showModelMenu()
             {
                 static const auto downloadIndicator = juce::CharPointer_UTF8(" \xf0\x9f\x8c\x90"); // 🌐
                 auto const displayName = toDisplayString(modelFile.getFileName(), !defaultModel.projectorUrl.isEmpty());
-                menu.addItem(displayName + juce::String(downloadIndicator), isNotDownloading, false, [=, this]()
+                menu.addItem(displayName + juce::String(downloadIndicator), isNotDownloading, false, [=]()
                              {
-                                 mAccessor.setAttr<AttrType::localModelsDownload>(DownloadChoice::accepted, NotificationType::synchronous);
-                                 AgentLocal::downloadModelBundle(defaultModel, true);
+                                 AgentLocal::confirmModelSize(AgentLocal::getModelName(modelFile), defaultModel.size, [=]()
+                                                              {
+                                                                  auto& accessor = Instance::get().getApplicationAccessor().getAcsr<AcsrType::neuralyzer>();
+                                                                  accessor.setAttr<AttrType::localModelsDownload>(DownloadChoice::accepted, NotificationType::synchronous);
+                                                                  AgentLocal::downloadModelBundle(defaultModel, true);
+                                                              });
                              });
             }
             else
             {
                 auto const projectorFile = AgentLocal::getProjectorForModel(modelFile);
                 auto const displayName = toDisplayString(modelFile.getFileName(), projectorFile.existsAsFile());
-                menu.addItem(displayName, true, modelFile == currentModel, [=, this]()
+                menu.addItem(displayName, true, modelFile == currentModel, [=]()
                              {
-                                 mAccessor.setAttr<AttrType::effectiveState>(ModelInfo{}, NotificationType::synchronous);
-                                 mAccessor.setAttr<AttrType::modelInfo>(ModelInfo(modelFile), NotificationType::synchronous);
+                                 selectModel(modelFile);
                              });
                 localModels.erase(localModelIt);
 
@@ -466,10 +489,9 @@ void Application::Neuralyzer::SettingsContent::showModelMenu()
         {
             auto const projectorFile = AgentLocal::getProjectorForModel(modelFile);
             auto const displayName = toDisplayString(modelFile.getFileName(), projectorFile.existsAsFile());
-            menu.addItem(displayName, true, modelFile == currentModel, [=, this]()
+            menu.addItem(displayName, true, modelFile == currentModel, [=]()
                          {
-                             mAccessor.setAttr<AttrType::effectiveState>(ModelInfo{}, NotificationType::synchronous);
-                             mAccessor.setAttr<AttrType::modelInfo>(ModelInfo(modelFile), NotificationType::synchronous);
+                             selectModel(modelFile);
                          });
         }
     }
