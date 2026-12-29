@@ -235,6 +235,7 @@ std::vector<Application::Neuralyzer::AgentLocal::ModelBundle> Application::Neura
                                , getDefaultModelDirectory().getChildFile("Qwen3.5-4B-Q4_K_M").getChildFile("mmproj-BF16.gguf")
                                , juce::URL()
                                , juce::File()
+                               , 3416507232
                            });
         // clang-format on
     }
@@ -247,6 +248,7 @@ std::vector<Application::Neuralyzer::AgentLocal::ModelBundle> Application::Neura
                                , getDefaultModelDirectory().getChildFile("Qwen3.5-9B-Q4_K_M").getChildFile("mmproj-BF16.gguf")
                                , juce::URL()
                                , juce::File()
+                               , 6602227488
                            });
         // clang-format on
     }
@@ -259,6 +261,7 @@ std::vector<Application::Neuralyzer::AgentLocal::ModelBundle> Application::Neura
                             , getDefaultModelDirectory().getChildFile("Qwen3.8-27B-UD-Q4_K_M").getChildFile("mmproj-BF16.gguf")
                             , juce::URL("https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/MTP/mtp-Qwen3.8-27B-Q4_0.gguf")
                             , getDefaultModelDirectory().getChildFile("Qwen3.8-27B-UD-Q4_K_M").getChildFile("mtp-Qwen3.8-27B-Q4_0.gguf")
+                            , 18864996832
                         });
         // clang-format on
     }
@@ -271,6 +274,7 @@ std::vector<Application::Neuralyzer::AgentLocal::ModelBundle> Application::Neura
                             , getDefaultModelDirectory().getChildFile("Qwen4-35B-A3B-Q4_K_M").getChildFile("mmproj-Qwen4-35B-A3B-Q8_0.gguf")
                             , juce::URL("https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/mtp-Qwen4-35B-A3B-Q4_0.gguf")
                             , getDefaultModelDirectory().getChildFile("Qwen4-35B-A3B-Q4_K_M").getChildFile("mtp-Qwen4-35B-A3B-Q4_0.gguf")
+                            , 34599221344
                         });
         // clang-format on
     }
@@ -379,6 +383,54 @@ void Application::Neuralyzer::AgentLocal::downloadModelBundle(ModelBundle const&
     }
 }
 
+bool Application::Neuralyzer::AgentLocal::isModelTooLarge(juce::int64 modelSize, juce::int64 memorySize)
+{
+    // The memory required in addition to the files of the model by the context (at its minimum size), the application
+    // and the system
+    static auto constexpr additionalSize = static_cast<juce::int64>(3) * 1024 * 1024 * 1024;
+    return memorySize > 0 && modelSize + additionalSize > memorySize;
+}
+
+void Application::Neuralyzer::AgentLocal::confirmModelSize(juce::String const& modelName, juce::int64 modelSize, std::function<void()> callback)
+{
+    auto const memorySize = static_cast<juce::int64>(juce::SystemStats::getMemorySizeInMegabytes()) * 1024 * 1024;
+    auto gpuMemorySize = juce::int64{0};
+#if !JUCE_MAC
+    // The model is distributed between the memory of the discrete GPUs and the main memory (the integrated GPUs and Metal
+    // on macOS use the main memory)
+    for(auto i = 0_z; i < ggml_backend_dev_count(); ++i)
+    {
+        auto* device = ggml_backend_dev_get(i);
+        if(ggml_backend_dev_type(device) == GGML_BACKEND_DEVICE_TYPE_GPU)
+        {
+            auto freeMemory = 0_z;
+            auto totalMemory = 0_z;
+            ggml_backend_dev_memory(device, &freeMemory, &totalMemory);
+            gpuMemorySize += static_cast<juce::int64>(totalMemory);
+        }
+    }
+#endif
+    if(memorySize <= 0 || !isModelTooLarge(modelSize, memorySize + gpuMemorySize))
+    {
+        callback();
+        return;
+    }
+    auto const memoryText = juce::File::descriptionOfSizeInBytes(memorySize) + (gpuMemorySize > 0 ? " + " + juce::File::descriptionOfSizeInBytes(gpuMemorySize) + " (GPU)" : juce::String{});
+    auto const options = juce::MessageBoxOptions()
+                             .withIconType(juce::AlertWindow::AlertIconType::WarningIcon)
+                             .withTitle(juce::translate("Model too large for this computer?"))
+                             .withMessage(juce::translate("The model MDLNAME (MDLSIZE) is too large for the memory of this computer (MEMSIZE). The agent may be extremely slow or fail to respond, and the computer may slow down. A smaller model is recommended.\n\nWould you like to continue anyway?").replace("MDLNAME", modelName).replace("MDLSIZE", juce::File::descriptionOfSizeInBytes(modelSize)).replace("MEMSIZE", memoryText))
+                             .withButton(juce::translate("Continue"), 1)
+                             .withButton(juce::translate("Cancel"), 0);
+    juce::AlertWindow::showAsync(options, [=](int result)
+                                 {
+                                     if(result == 1)
+                                     {
+                                         callback();
+                                     }
+                                 });
+}
+
 void Application::Neuralyzer::AgentLocal::askToDownloadModelBundle()
 {
     auto& accessor = Instance::get().getApplicationAccessor().getAcsr<Application::AcsrType::neuralyzer>();
@@ -401,7 +453,7 @@ void Application::Neuralyzer::AgentLocal::askToDownloadModelBundle()
     auto const options = juce::MessageBoxOptions()
                              .withIconType(juce::AlertWindow::AlertIconType::QuestionIcon)
                              .withTitle(juce::translate("Download a Local Model?"))
-                             .withMessage(juce::translate("The local models are only used by the agent of the chat to run the inference on your computer with the local backend (no data is sent over the network). They are not necessary with the remote backend or for the MCP server.\n\n- Qwen3.5 4B (about 3.5 GB): for computers with very limited memory and computing power (faster but less accurate).\n- Qwen3.5 9B (about 7 GB): for computers with limited memory and computing power.\n- Qwen3.8 27B (about 19 GB): for powerful computers with a large amount of memory (preferably with a GPU).\n- Qwen4 35B A3B (about 35 GB): for powerful computers with a very large amount of memory (48 GB recommended, 36 GB at least with few other applications open), faster than Qwen3.8 27B.\n\nThe models can also be downloaded later from the model menu of the agent settings."))
+                             .withMessage(juce::translate("The local models are only used by the agent of the chat to run the inference on your computer with the local backend (no data is sent over the network). They are not necessary with the remote backend or for the MCP server.\n\n- Qwen3.5 4B (about 3.5 GB): for computers with very limited memory and computing power (faster but less accurate).\n- Qwen3.5 9B (about 7 GB): for computers with limited memory and computing power.\n- Qwen3.8 27B (about 19 GB): for powerful computers with a large amount of memory (32 GB recommended, preferably with a GPU).\n- Qwen4 35B A3B (about 35 GB): for powerful computers with a very large amount of memory (48 GB recommended, 36 GB at least with few other applications open), faster than Qwen3.8 27B.\n\nThe models can also be downloaded later from the model menu of the agent settings."))
                              .withButton(juce::translate("Download Qwen3.5 4B"), 2)
                              .withButton(juce::translate("Download Qwen3.5 9B"), 3)
                              .withButton(juce::translate("Download Qwen3.8 27B"), 4)
@@ -410,14 +462,19 @@ void Application::Neuralyzer::AgentLocal::askToDownloadModelBundle()
                              .withButton(juce::translate("Remind me later"), 0);
     juce::AlertWindow::showAsync(options, [=](int result)
                                  {
-                                     auto& acsr = Instance::get().getApplicationAccessor().getAcsr<Application::AcsrType::neuralyzer>();
                                      if(result >= 2 && static_cast<size_t>(result - 2) < bundles.size())
                                      {
-                                         acsr.setAttr<AttrType::localModelsDownload>(DownloadChoice::accepted, NotificationType::synchronous);
-                                         downloadModelBundle(bundles.at(static_cast<size_t>(result - 2)), true);
+                                         auto const& bundle = bundles.at(static_cast<size_t>(result - 2));
+                                         confirmModelSize(getModelName(bundle.modelFile), bundle.size, [=]()
+                                                          {
+                                                              auto& acsr = Instance::get().getApplicationAccessor().getAcsr<Application::AcsrType::neuralyzer>();
+                                                              acsr.setAttr<AttrType::localModelsDownload>(DownloadChoice::accepted, NotificationType::synchronous);
+                                                              downloadModelBundle(bundle, true);
+                                                          });
                                      }
                                      else if(result == 1)
                                      {
+                                         auto& acsr = Instance::get().getApplicationAccessor().getAcsr<Application::AcsrType::neuralyzer>();
                                          acsr.setAttr<AttrType::localModelsDownload>(DownloadChoice::declined, NotificationType::synchronous);
                                      }
                                  });
@@ -495,6 +552,21 @@ juce::Result Application::Neuralyzer::AgentLocal::initializeModel(ModelInfo cons
     notifyStateChanged();
     auto const hasModel = info.modelFile.existsAsFile();
     auto const result = mEngine.initialize(info, hasModel ? getProjectorForModel(info.modelFile) : juce::File{}, hasModel ? getMtpForModel(info.modelFile) : juce::File{});
+    if(result.wasOk())
+    {
+        // Without enough space for the system prompt, all the queries would fail even after resetting the history
+        common_chat_msg message;
+        message.role = "system";
+        message.content = mMcpDispatcher.getInstructions(mMcpMethods);
+        auto const systemPromptSize = mEngine.getSystemPromptSize({message}, mTools);
+        auto const contextCapacity = mEngine.getContextCapacity();
+        if(systemPromptSize >= contextCapacity)
+        {
+            mEngine.reset();
+            notifyStateChanged();
+            return juce::Result::fail(juce::translate("The context of the model (CTXSIZE tokens) is too small for the instructions of the agent (NUMTOKENS tokens). Select another model in the agent settings.").replace("CTXSIZE", juce::String(contextCapacity)).replace("NUMTOKENS", juce::String(systemPromptSize)));
+        }
+    }
     notifyStateChanged();
     return result;
 }
@@ -1111,6 +1183,31 @@ public:
             }
         }
 
+        beginTest("Model Sizes");
+        {
+            static auto constexpr gigabyte = static_cast<juce::int64>(1024) * 1024 * 1024;
+            for(auto const& bundle : bundles)
+            {
+                auto const modelName = AgentLocal::getModelName(bundle.modelFile);
+                expect(bundle.size > 0, modelName);
+                expect(AgentLocal::isModelTooLarge(bundle.size, bundle.size), modelName);
+                expect(!AgentLocal::isModelTooLarge(bundle.size, 48 * gigabyte), modelName);
+                // The memory size is unknown
+                expect(!AgentLocal::isModelTooLarge(bundle.size, 0), modelName);
+            }
+            expectEquals(static_cast<int>(bundles.size()), 4);
+            if(bundles.size() == 4_z)
+            {
+                expect(!AgentLocal::isModelTooLarge(bundles[0].size, 8 * gigabyte));
+                expect(AgentLocal::isModelTooLarge(bundles[1].size, 8 * gigabyte));
+                expect(!AgentLocal::isModelTooLarge(bundles[1].size, 16 * gigabyte));
+                expect(AgentLocal::isModelTooLarge(bundles[2].size, 16 * gigabyte));
+                expect(!AgentLocal::isModelTooLarge(bundles[2].size, 32 * gigabyte));
+                expect(AgentLocal::isModelTooLarge(bundles[3].size, 32 * gigabyte));
+                expect(!AgentLocal::isModelTooLarge(bundles[3].size, 36 * gigabyte));
+            }
+        }
+
         beginTest("Single File Model");
         {
             expect(!bundles.empty());
@@ -1373,11 +1470,11 @@ public:
         beginTest("Summary");
         // The context leaves about 2000 tokens for the summary (the model does not always respect its maximum length,
         // some models copy a part of the inventory) and the model does not reason to keep the test short
-        info.contextSize = 21504;
+        info.contextSize = Application::Neuralyzer::minContextSize;
         info.reasoning = Application::Neuralyzer::reasoningDisabled;
         expect(agent.initializeModel(info).wasOk());
         expect(agent.startSession().wasOk());
-        ask("The Partiels document I am working on is named Zorglub. " + createInventory(440) + " Just acknowledge.", {});
+        ask("The Partiels document I am working on is named Zorglub. " + createInventory(660) + " Just acknowledge.", {});
         expect(agent.getContextCapacityUsage() > 0.8f, juce::String(agent.getContextCapacityUsage()));
         // The content of the summary depends on the model so the answer is only logged
         ask("What is the name of the Partiels document I am working on?", {});
@@ -1388,19 +1485,19 @@ public:
             logMessage("Summary: " + juce::String::fromUTF8(history.at(2_z).content.c_str()));
         }
 
-        // The system prompt occupies most of the context so the session is not summarized and the user is invited to
-        // reset the history when the context is full
+        // The history is too short to be summarized and the query exceeds the context so the user is invited to reset
+        // the history
         beginTest("Context Full");
-        info.contextSize = 13824;
         expect(agent.initializeModel(info).wasOk());
         expect(agent.startSession().wasOk());
         ask("The Partiels document I am working on is named Zorglub.", {});
-        expect(agent.getContextCapacityUsage() > 0.8f, juce::String(agent.getContextCapacityUsage()));
+        // The session can only be summarized if the system prompt uses less than 75% of the context
+        expect(agent.getContextCapacityUsage() < 0.75f, juce::String(agent.getContextCapacityUsage()));
         // The model may refuse to answer without reasoning so the answer is only logged
         ask("What is the name of the Partiels document I am working on?", {});
         history = agent.getHistory();
         expect(history.size() == 5_z && juce::String(history.at(1_z).content).startsWith("The Partiels document"), juce::String(history.size()));
-        auto const result = agent.sendQuery(createInventory(400));
+        auto const result = agent.sendQuery(createInventory(1500));
         logMessage("Context full: " + result.getErrorMessage());
         expect(result.failed() && result.getErrorMessage() == Application::Neuralyzer::EngineLocal::getContextFullMessage(), result.getErrorMessage());
         expect(agent.getHistory().size() == 5_z, juce::String(agent.getHistory().size()));
