@@ -206,6 +206,46 @@ static std::vector<Plugin::WebReference> parseRdf(juce::String const& rdfContent
     {
         return {};
     }
+
+    // The libraries of the Vamp Plugin Pack are compatible with all the systems (including the ARM processors on MacOS)
+    std::set<juce::String> const packLibraries{
+        "azi",
+        "bbc-vamp-plugins",
+        "beatroot-vamp",
+        "cepstral-pitchtracker",
+        "cqvamp",
+        "expressive-means",
+        "fanchirp",
+        "match-vamp-plugin",
+        "mvamp",
+        "nnls-chroma",
+        "pyin",
+        "qm-vamp-plugins",
+        "segmentino",
+        "silvet",
+        "simple-cepstrum",
+        "tempogram",
+        "tipic",
+        "tuning-difference",
+        "ua-vamp-plugins",
+        "vamp-aubio",
+        "vamp-example-plugins",
+        "vamp-libxtract"};
+    for(auto& [name, library] : libraries)
+    {
+        if(packLibraries.count(library.identifier) > 0_z)
+        {
+            library.url = "https://www.vamp-plugins.org/pack.html";
+            library.isCompatible = true;
+        }
+#if JUCE_MAC && JUCE_ARM
+        // The RDF files don't distinguish the ARM processors from the Intel processors
+        else
+        {
+            library.isCompatible = false;
+        }
+#endif
+    }
 #if JUCE_DEBUG
     for(auto const& library : libraries)
     {
@@ -258,7 +298,8 @@ static std::vector<Plugin::WebReference> parseRdf(juce::String const& rdfContent
                         {
                             plugin.maker = shortcuts[value];
                         }
-                        else if(entry == "vamp:vamp_API_version" && plugin.isCompatible)
+                        // The API version can be obsolete for the libraries of the Vamp Plugin Pack (e.g. mvamp)
+                        else if(entry == "vamp:vamp_API_version" && plugin.isCompatible && packLibraries.count(plugin.identifier) == 0_z)
                         {
                             plugin.isCompatible = value.contains("vamp:api_version_2");
                         }
@@ -514,8 +555,6 @@ std::vector<Plugin::WebReference> PluginList::WebDownloader::download(std::atomi
     }
 
     std::vector<Plugin::WebReference> allReferences;
-    // The plugins of the RDF list are not compatible with the ARM processors, only the plugins of the Partiels distribution are listed on this system
-#if !(JUCE_MAC && JUCE_ARM)
     try
     {
         auto const references = downloadRdf(shouldQuit);
@@ -539,7 +578,6 @@ std::vector<Plugin::WebReference> PluginList::WebDownloader::download(std::atomi
     {
         return {};
     }
-#endif
 
     allReferences.insert(allReferences.end(), distribution.cbegin(), distribution.cend());
     return allReferences;
@@ -799,7 +837,7 @@ plugbase:library a vamp:PluginLibrary ;
 
 plugbase:plugin a vamp:Plugin ;
     vamp:name "Plugin" ;
-    vamp:vamp_API_version vamp:api_version_2 ;
+    vamp:vamp_API_version vamp:api_version_1 ;
     .
 )")
                                 .replace("IDENTIFIER", identifier),
@@ -816,6 +854,17 @@ plugbase:plugin a vamp:Plugin ;
                 expectEquals(references.front().name, juce::String("Plugin"));
                 expectEquals(references.front().websiteUrl, juce::String("https://library.org"));
                 expect(!references.front().isCompatible);
+            }
+        }
+
+        beginTest("RDF Vamp Plugin Pack");
+        {
+            auto const references = parseLibrary("qm-vamp-plugins");
+            expectEquals(static_cast<int>(references.size()), 1);
+            if(!references.empty())
+            {
+                expectEquals(references.front().websiteUrl, juce::String("https://www.vamp-plugins.org/pack.html"));
+                expect(references.front().isCompatible);
             }
         }
 
