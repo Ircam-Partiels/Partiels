@@ -75,11 +75,6 @@ namespace PluginList
         //! @return Vector of internet plugin information
         static std::vector<Plugin::WebReference> downloadDistribution(std::atomic<bool> const& shouldQuit, bool includePreReleases);
 
-        //! @brief Parse an RDF file and extract plugin information
-        //! @param rdfContent The content of the RDF file
-        //! @return Vector of internet plugin information
-        static std::vector<Plugin::WebReference> parse(juce::String const& rdfContent, std::atomic<bool> const& shouldQuit);
-
         //! @brief Download the package of the plugin and find or extract its installer
         //! @details The zip packages are extracted to find the installer (a pkg on MacOS or an exe on Windows),
         //! the other packages (a pkg, an exe or a tar.gz archive) are returned as-is.
