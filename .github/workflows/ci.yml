@@ -2,6 +2,12 @@ name: CI
 
 on:
   push:
+    # The other branches are compiled by their pull requests.
+    branches:
+      - main
+      - 'dev/**'
+    tags:
+      - '**'
     paths-ignore:
       - 'Website/**'
       - '.github/workflows/website.yml'
@@ -28,6 +34,11 @@ on:
         default: Release
   schedule:
     - cron: '0 21 * * 0'
+
+# Cancels the obsolete runs of a pull request when it is updated (the other runs are never cancelled).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Build type: uses input if workflow_dispatch, otherwise checks for '[debug]' in commit message
