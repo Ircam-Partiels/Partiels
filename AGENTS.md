@@ -73,6 +73,7 @@ All commands below use `build-agent` as the build directory. Do not reuse or del
 - Only add dependencies whose license is compatible with AGPL-3.
 - Keep audio-thread code allocation-free and non-blocking; heavy work belongs on worker threads.
 - Do not move the test resources in [BinaryData/Tests](BinaryData/Tests): tests reference them by path.
+- Name the branches with a prefix: `fix/*` for corrections, `imp/*` for improvements or `dev/*` for developments (e.g. `fix/website-dependabot`).
 - Do not commit, push or rewrite history unless explicitly asked. If asked to write a commit message, follow the existing convention `Module::Class: description` (e.g. `PluginList::Scanner: fix forceRescan in getPlugins()`).
 
 ## Checklist Before Handing Over
