@@ -47,13 +47,19 @@ double PluginList::WebDownloader::getDownloadProgress(Plugin::WebReference const
     return packageDownloadIt != mPackageDownloads.cend() ? (*packageDownloadIt)->progress.load() : 1.0;
 }
 
-std::vector<Plugin::WebReference> PluginList::WebDownloader::parse(juce::String const& rdfContent, std::atomic<bool> const& shouldQuit)
+// Parses an RDF file and extracts the plugin information
+static std::vector<Plugin::WebReference> parseRdf(juce::String const& rdfContent, std::atomic<bool> const& shouldQuit)
 {
     // Generates sequences of lines
     std::vector<juce::StringArray> sequences;
     bool inSequence = false;
     for(auto const& line : juce::StringArray::fromLines(rdfContent))
     {
+        // The comments must not be considered as the first line of the next sequence
+        if(line.trimStart().startsWith("#"))
+        {
+            continue;
+        }
         if(!std::exchange(inSequence, !line.endsWith(".")))
         {
             sequences.push_back({});
@@ -474,7 +480,7 @@ std::vector<Plugin::WebReference> PluginList::WebDownloader::downloadRdf(std::at
             if(stream != nullptr)
             {
                 MiscDebug("PluginList::WebDownloader", "URL: " + subUrl);
-                auto const descriptions = parse(stream->readEntireStreamAsString(), shouldQuit);
+                auto const descriptions = parseRdf(stream->readEntireStreamAsString(), shouldQuit);
                 allDescriptions.insert(allDescriptions.end(), descriptions.cbegin(), descriptions.cend());
             }
             else
@@ -776,6 +782,42 @@ public:
     void runTest() override
     {
         auto const plugin = juce::String(R"({"identifier": "supervp", "name": "SuperVP", "downloadUrlLinux": "linux", "downloadUrlMacos": "macos", "downloadUrlWindows": "windows"})");
+
+        auto const parseLibrary = [](juce::String const& identifier)
+        {
+            return parseRdf(juce::String(R"(@prefix plugbase: <http://vamp-plugins.org/rdf/plugins/IDENTIFIER#> .
+
+## Properties of the plugin library
+
+plugbase:library a vamp:PluginLibrary ;
+    vamp:identifier "IDENTIFIER" ;
+    doap:download-page <https://library.org> ;
+    vamp:has_binary "other" ;
+    .
+
+## Properties of the plugin
+
+plugbase:plugin a vamp:Plugin ;
+    vamp:name "Plugin" ;
+    vamp:vamp_API_version vamp:api_version_2 ;
+    .
+)")
+                                .replace("IDENTIFIER", identifier),
+                            std::atomic<bool>{false});
+        };
+
+        beginTest("RDF Comments");
+        {
+            auto const references = parseLibrary("library");
+            expectEquals(static_cast<int>(references.size()), 1);
+            if(!references.empty())
+            {
+                expectEquals(references.front().identifier, juce::String("library"));
+                expectEquals(references.front().name, juce::String("Plugin"));
+                expectEquals(references.front().websiteUrl, juce::String("https://library.org"));
+                expect(!references.front().isCompatible);
+            }
+        }
 
         beginTest("Distribution Legacy Format");
         {
