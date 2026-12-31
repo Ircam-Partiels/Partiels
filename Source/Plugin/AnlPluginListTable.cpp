@@ -4,6 +4,31 @@
 
 ANALYSE_FILE_BEGIN
 
+// The main plugins of Partiels in the order in which they are displayed at the top of the list
+static std::array<std::pair<char const*, char const*>, 4> constexpr mainPlugins{{{"partiels-vamp-plugins:partielswaveform", "peaks"},
+                                                                                 {"partiels-vamp-plugins:partielsspectrogram", "energies"},
+                                                                                 {"partiels-vamp-plugins:partielsnewtrack", "markers"},
+                                                                                 {"partiels-vamp-plugins:partielsnewtrack", "points"}}};
+
+static bool isIrcamPlugin(juce::String const& maker)
+{
+    return maker.containsIgnoreCase("ircam");
+}
+
+// The main plugins of Partiels are displayed first, followed by the plugins of Ircam and then by the other plugins
+static size_t getPluginRank(Plugin::Key const& key, juce::String const& maker)
+{
+    auto const it = std::find_if(mainPlugins.cbegin(), mainPlugins.cend(), [&](auto const& plugin)
+                                 {
+                                     return key.identifier == plugin.first && key.feature == plugin.second;
+                                 });
+    if(it != mainPlugins.cend())
+    {
+        return static_cast<size_t>(std::distance(mainPlugins.cbegin(), it));
+    }
+    return mainPlugins.size() + (isIrcamPlugin(maker) ? 0_z : 1_z);
+}
+
 PluginList::Table::Table(Accessor& accessor, Scanner& scanner, juce::ApplicationCommandManager& applicationCommandManager)
 : mAccessor(accessor)
 , mScanner(scanner)
@@ -205,7 +230,7 @@ void PluginList::Table::updateContent()
         return updateIt != webReferences.cend() ? *updateIt : Plugin::WebReference{};
     };
 
-    // Filter local plugins and retrieve the available updates
+    // Filter local plugins
     for(auto const& plugin : mList)
     {
         auto const& description = plugin.second;
@@ -215,10 +240,19 @@ void PluginList::Table::updateContent()
             if(searchPattern.isEmpty() || filterName.containsIgnoreCase(searchPattern))
             {
                 mFilteredList.push_back(plugin);
-                mFilteredUpdates.push_back(findUpdate(plugin.first, description));
             }
         }
     }
+    std::stable_sort(mFilteredList.begin(), mFilteredList.end(), [](auto const& lhs, auto const& rhs)
+                     {
+                         return getPluginRank(lhs.first, lhs.second.maker) < getPluginRank(rhs.first, rhs.second.maker);
+                     });
+
+    // Retrieve the available updates
+    std::transform(mFilteredList.cbegin(), mFilteredList.cend(), std::back_inserter(mFilteredUpdates), [&](auto const& plugin)
+                   {
+                       return findUpdate(plugin.first, plugin.second);
+                   });
 
     // Filter internet plugins that are compatible and not installed locally
     for(auto const& plugin : webReferences)
@@ -236,6 +270,10 @@ void PluginList::Table::updateContent()
             }
         }
     }
+    std::stable_partition(mFilteredWebPlugins.begin(), mFilteredWebPlugins.end(), [](auto const& plugin)
+                          {
+                              return isIrcamPlugin(plugin.maker);
+                          });
 
     mPluginTable.updateContent();
     mPluginTable.repaint();
@@ -432,5 +470,73 @@ void PluginList::Table::downloadPlugin()
                             });
     updateDownloadState();
 }
+
+class PluginListTableTest
+: public juce::UnitTest
+{
+public:
+    PluginListTableTest()
+    : juce::UnitTest("Table", "PluginList")
+    {
+    }
+
+    ~PluginListTableTest() override = default;
+
+    void runTest() override
+    {
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setColourChart({LookAndFeel::ColourChart::Mode::day});
+        juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
+        {
+            auto const getReference = [](juce::String const& name, juce::String const& maker)
+            {
+                Plugin::WebReference reference;
+                reference.identifier = "test" + name.toLowerCase();
+                reference.name = name;
+                reference.pluginDescription = name;
+                reference.maker = maker;
+                return reference;
+            };
+
+            PluginList::Accessor accessor;
+            accessor.setAttr<PluginList::AttrType::webReferences>(std::vector<Plugin::WebReference>{getReference("WebOther1", "Other"), getReference("WebIrcam1", "Ircam"), getReference("WebOther2", "Other"), getReference("WebIrcam2", "IRCAM")}, NotificationType::synchronous);
+            PluginList::Scanner scanner;
+            juce::ApplicationCommandManager commandManager;
+            PluginList::Table table(accessor, scanner, commandManager);
+            table.setSize(300, 600);
+
+            beginTest("Order");
+            juce::ListBox* listBox = nullptr;
+            for(auto* child : table.getChildren())
+            {
+                listBox = listBox == nullptr ? dynamic_cast<juce::ListBox*>(child) : listBox;
+            }
+            expect(listBox != nullptr);
+            auto* model = listBox != nullptr ? listBox->getListBoxModel() : nullptr;
+            expect(model != nullptr);
+            if(model != nullptr)
+            {
+                auto const numRows = model->getNumRows();
+                expect(numRows >= 8);
+                for(auto index = 0_z; index < mainPlugins.size(); ++index)
+                {
+                    auto const description = scanner.getDescription({mainPlugins.at(index).first, mainPlugins.at(index).second}, 48000.0);
+                    expectEquals(model->getTooltipForRow(static_cast<int>(index)), juce::String(description.details));
+                }
+                auto row = numRows - 4;
+                for(auto const* name : {"WebIrcam1", "WebIrcam2", "WebOther1", "WebOther2"})
+                {
+                    expectEquals(model->getTooltipForRow(row++), juce::String(name));
+                }
+                expect(TestSnapshot::save(table, "PluginListTable Begin").wasOk());
+                listBox->scrollToEnsureRowIsOnscreen(numRows - 1);
+                expect(TestSnapshot::save(table, "PluginListTable End").wasOk());
+            }
+        }
+        juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
+    }
+};
+
+static PluginListTableTest pluginListTableTest;
 
 ANALYSE_FILE_END
