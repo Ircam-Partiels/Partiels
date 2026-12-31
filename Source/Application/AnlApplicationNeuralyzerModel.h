@@ -8,7 +8,9 @@ namespace Application
 {
     namespace Neuralyzer
     {
-        static auto constexpr minContextSize = 4096;
+        // The system prompt (the instructions and the tools) uses about 14000 tokens and must use less than 75% of the
+        // context, otherwise the conversation can never be summarized (see AgentLocal::sendQuery())
+        static auto constexpr minContextSize = 24576;
         static auto constexpr maxContextSize = 1048576;
         static auto constexpr minBatchSize = 256;
         static auto constexpr maxBatchSize = 16384;

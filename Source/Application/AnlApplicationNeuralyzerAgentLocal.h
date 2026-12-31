@@ -28,7 +28,7 @@ namespace Application
             Mcp::Dispatcher& getMcpDispatcher();
 
             //! @brief Loads the model with its multimodal projector and its MTP model (found next to the model file).
-            //! @details The history is cleared.
+            //! @details The history is cleared. The initialization fails if the context cannot contain the system prompt.
             juce::Result initializeModel(ModelInfo const& info) override;
 
             //! @brief Gets if only the sampling parameters differ from the ones of the initialized model.
@@ -43,7 +43,9 @@ namespace Application
 
             //! @brief Sends a query and calls the tools requested by the model until the model responds.
             //! @details The session is summarized beforehand if the context is almost full and if the summary would
-            //! free a significant part of the context. The history is restored if the query fails.
+            //! free a significant part of the context. During the query, the results of the previous tool calls are
+            //! removed if the context is almost full, and the results that don't fit in the context are replaced by
+            //! errors. The empty responses are generated again. The history is restored if the query fails.
             juce::Result sendQuery(juce::String const& prompt) override;
 
             //! @brief Starts a new session with the instructions of the MCP dispatcher.
@@ -115,6 +117,7 @@ namespace Application
                 juce::File projectorFile; //!< The multimodal projector file
                 juce::URL mtpUrl;         //!< The URL of the MTP model (optional)
                 juce::File mtpFile;       //!< The MTP model file (optional)
+                juce::int64 size;         //!< The approximate size of all the files in bytes
             };
 
             //! @brief Gets the bundles of the models that can be downloaded.
@@ -132,6 +135,19 @@ namespace Application
             //! @param bundle The model bundle.
             //! @param warnIfFailed Whether a message is shown if the download fails.
             static void downloadModelBundle(ModelBundle const& bundle, bool warnIfFailed);
+
+            //! @brief Gets whether a model is too large to be used by the agent with a given amount of memory.
+            //! @param modelSize The size of all the files of the model in bytes.
+            //! @param memorySize The size of the main memory and of the memory of the discrete GPUs in bytes (or 0 if unknown).
+            static bool isModelTooLarge(juce::int64 modelSize, juce::int64 memorySize);
+
+            //! @brief Asks the user to confirm the use of a model if it is too large for the memory of the computer.
+            //! @details The memory of the computer includes the memory of the discrete GPUs, as the model is distributed
+            //! between the GPUs and the CPU.
+            //! @param modelName The name of the model.
+            //! @param modelSize The size of all the files of the model in bytes.
+            //! @param callback The function called if the user confirms, or directly if the model is not too large.
+            static void confirmModelSize(juce::String const& modelName, juce::int64 modelSize, std::function<void()> callback);
 
             //! @brief Asks the user whether one of the default model bundles should be downloaded.
             //! @details The user is asked if the user has not decided yet and if none of the default models is
