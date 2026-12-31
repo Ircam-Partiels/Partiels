@@ -56,6 +56,8 @@ namespace PluginList
         std::vector<Plugin::WebReference> mFilteredWebPlugins;
         juce::String mLookingWord;
 
+        juce::Image mPartielsLogo;
+        ScalableImage mIrcamLogo;
         Misc::Icon mSearchIcon;
         juce::TextEditor mSearchField;
         ColouredPanel mSeparator1;
