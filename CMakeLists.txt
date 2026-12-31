@@ -299,7 +299,7 @@ set(PARTIELS_BINARYDATA_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/BinaryData)
 file(GLOB PartielsResourceDataSources
     ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/About.txt
     ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/CP-LOGO-IRCAM-noir.svg
-    ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/Pompidou-logo-noir-RS.png
+    ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/Pompidou-logo-noir.svg
     ${PARTIELS_BINARYDATA_DIRECTORY}/Resource/icon.png
     )
 juce_add_binary_data(AnlResourceData HEADER_NAME "AnlResourceData.h" NAMESPACE AnlResourceData SOURCES ${PartielsResourceDataSources})

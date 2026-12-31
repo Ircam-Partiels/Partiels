@@ -1,6 +1,7 @@
 #include "AnlPluginListTable.h"
 #include "AnlPluginTools.h"
 #include <AnlIconsData.h>
+#include <AnlResourceData.h>
 
 ANALYSE_FILE_BEGIN
 
@@ -33,8 +34,16 @@ PluginList::Table::Table(Accessor& accessor, Scanner& scanner, juce::Application
 : mAccessor(accessor)
 , mScanner(scanner)
 , mApplicationCommandManager(applicationCommandManager)
+, mPartielsLogo(juce::ImageCache::getFromMemory(AnlResourceData::icon_png, AnlResourceData::icon_pngSize))
+, mIrcamLogo(ScalableImage::fromSvg(AnlResourceData::Pompidoulogonoir_svg, AnlResourceData::Pompidoulogonoir_svgSize))
 , mSearchIcon(ScalableImage::fromSvg(AnlIconsData::Search_svg, AnlIconsData::Search_svgSize))
 {
+    // The successive reductions prevent the aliasing of the logo at the size of the rows
+    while(mPartielsLogo.getWidth() > 64)
+    {
+        mPartielsLogo = mPartielsLogo.rescaled(mPartielsLogo.getWidth() / 2, mPartielsLogo.getHeight() / 2, juce::Graphics::highResamplingQuality);
+    }
+
     addAndMakeVisible(mSearchIcon);
     addAndMakeVisible(mSearchField);
     addAndMakeVisible(mSeparator1);
@@ -302,25 +311,47 @@ void PluginList::Table::paintListBoxItem(int rowNumber, juce::Graphics& g, int w
             auto const updateAvailable = index < mFilteredUpdates.size() && mFilteredUpdates.at(index).getDownloadUrl().isNotEmpty();
             auto const outputName = description.hasVoices() ? juce::translate("OUTPUTNAME (multitrack)").replace("OUTPUTNAME", Plugin::Tools::getVoicesName(description)) : juce::String(description.output.name);
             auto const name = description.name + " - " + outputName + (updateAvailable ? juce::String(updateIndicator) : juce::String{});
-            return std::make_tuple(name, false);
+            return std::make_tuple(name, false, juce::String(description.maker));
         }
         else if(rowNumber < totalPlugins) // Web Plugins
         {
             static const auto webPluginIndicator = juce::CharPointer_UTF8(" \xf0\x9f\x8c\x90"); // 🌐
             auto const index = static_cast<size_t>(rowNumber - totalLocalPlugins);
             auto const& description = mFilteredWebPlugins.at(index);
-            return std::make_tuple(description.name + juce::String(webPluginIndicator), true);
+            return std::make_tuple(description.name + juce::String(webPluginIndicator), true, description.maker);
         }
         else [[unlikely]]
         {
-            return std::make_tuple(juce::String(), true);
+            return std::make_tuple(juce::String(), true, juce::String());
         }
     }();
 
     const auto defaultTextColour = mPluginTable.findColour(juce::ListBox::textColourId);
     g.setColour(std::get<1>(info) ? defaultTextColour.withAlpha(0.7f) : defaultTextColour);
-    g.setFont(juce::Font(juce::FontOptions(static_cast<float>(height) * 0.7f)));
-    g.drawText(std::get<0>(info), 4, 0, width - 6, height, juce::Justification::centredLeft, false);
+    auto const font = juce::Font(juce::FontOptions(static_cast<float>(height) * 0.7f));
+    g.setFont(font);
+
+    // The logo follows the name and remains visible if the name is truncated
+    static auto constexpr logoWidth = 18;
+    static auto constexpr logoGap = 4;
+    auto const isPartiels = std::get<2>(info) == "Partiels";
+    auto const isIrcam = isIrcamPlugin(std::get<2>(info));
+    auto const maxTextWidth = width - 6 - (isPartiels || isIrcam ? logoWidth + logoGap : 0);
+    auto const textWidth = std::min(juce::GlyphArrangement::getStringWidthInt(font, std::get<0>(info)) + 1, maxTextWidth);
+    g.drawText(std::get<0>(info), 4, 0, textWidth, height, juce::Justification::centredLeft, false);
+    auto const logoBounds = juce::Rectangle<int>(4 + textWidth + logoGap, 0, logoWidth, height);
+    if(isPartiels)
+    {
+        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+        g.drawImage(mPartielsLogo, logoBounds.withSizeKeepingCentre(16, 16).toFloat());
+    }
+    else if(isIrcam)
+    {
+        // The logo is made of nine stripes of the same height so each stripe is aligned on the pixels
+        auto const bounds = logoBounds.withSizeKeepingCentre(logoWidth, 9).toFloat();
+        auto const scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+        g.drawImage(mIrcamLogo.getImage(juce::roundToInt(bounds.getWidth() * scale), juce::roundToInt(bounds.getHeight() * scale)), bounds, juce::RectanglePlacement::stretchToFit, true);
+    }
 
     // Separates the main plugins of Partiels from the other installed plugins and the installed plugins from the internet plugins
     auto const isMainPlugin = [this](int row)
