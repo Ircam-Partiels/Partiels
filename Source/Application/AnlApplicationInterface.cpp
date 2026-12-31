@@ -201,6 +201,12 @@ Application::Interface::DocumentContainer::DocumentContainer()
         Tools::addPluginTracks(groupIdentifier, keys, &mPluginListTable);
     };
 
+    mCreditsLabel.setText(juce::translate("Partiels by DEVNAME at COMPANYNAME").replace("DEVNAME", "Pierre Guillot").replace("COMPANYNAME", "IRCAM - Centre Pompidou - IMR department"), juce::NotificationType::dontSendNotification);
+    mCreditsLabel.setFont(juce::Font(juce::FontOptions(12.0f, juce::Font::FontStyleFlags::italic)));
+    mCreditsLabel.setJustificationType(juce::Justification::centredRight);
+    mCreditsLabel.setBorderSize({});
+    mCreditsLabel.setInterceptsMouseClicks(false, false);
+
     addAndMakeVisible(mDocumentSection);
     addChildComponent(mLoaderDecorator);
     addAndMakeVisible(mPluginListTablePanel);
@@ -209,6 +215,7 @@ Application::Interface::DocumentContainer::DocumentContainer()
     addAndMakeVisible(mRightSeparator);
     addAndMakeVisible(mToolTipSeparator);
     addAndMakeVisible(mToolTipDisplay);
+    addAndMakeVisible(mCreditsLabel);
 
     auto const showHideLoader = [this]()
     {
@@ -262,7 +269,9 @@ Application::Interface::DocumentContainer::~DocumentContainer()
 void Application::Interface::DocumentContainer::resized()
 {
     auto bounds = getLocalBounds();
-    mToolTipDisplay.setBounds(bounds.removeFromBottom(22));
+    auto bottomBounds = bounds.removeFromBottom(22).withTrimmedRight(12);
+    mCreditsLabel.setBounds(bottomBounds.removeFromRight(juce::GlyphArrangement::getStringWidthInt(mCreditsLabel.getFont(), mCreditsLabel.getText()) + 2));
+    mToolTipDisplay.setBounds(bottomBounds);
     mToolTipSeparator.setBounds(bounds.removeFromBottom(1));
     auto& animator = juce::Desktop::getInstance().getAnimator();
     animator.cancelAnimation(&mPluginListTablePanel, false);
@@ -287,13 +296,6 @@ void Application::Interface::DocumentContainer::resized()
     Document::Section::getMainSectionBorderSize().subtractFrom(bounds);
     bounds.reduce(4, 4);
     mLoaderDecorator.setBounds(bounds.withSizeKeepingCentre(std::min(800, bounds.getWidth()), std::min(600, bounds.getHeight())));
-}
-
-void Application::Interface::DocumentContainer::paint(juce::Graphics& g)
-{
-    g.setColour(findColour(juce::Label::ColourIds::textColourId));
-    g.setFont(g.getCurrentFont().withHeight(12.0f).withStyle(juce::Font::FontStyleFlags::italic));
-    g.drawText(juce::translate("Partiels by DEVNAME at COMPANYNAME").replace("DEVNAME", "Pierre Guillot").replace("COMPANYNAME", "IRCAM - Centre Pompidou - IMR department"), getLocalBounds().removeFromBottom(22).withTrimmedRight(12), juce::Justification::centredRight);
 }
 
 Document::Section const& Application::Interface::DocumentContainer::getDocumentSection() const
