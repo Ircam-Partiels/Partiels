@@ -156,7 +156,6 @@ namespace Application
 
             // juce::Component
             void resized() override;
-            void paint(juce::Graphics& g) override;
 
             Document::Section const& getDocumentSection() const;
             PluginList::Table& getPluginListTable();
@@ -178,6 +177,7 @@ namespace Application
 
             ColouredPanel mToolTipSeparator;
             Tooltip::Display mToolTipDisplay;
+            juce::Label mCreditsLabel;
             Document::Section mDocumentSection;
             LoaderContent mLoaderContent;
             Decorator mLoaderDecorator{mLoaderContent};
