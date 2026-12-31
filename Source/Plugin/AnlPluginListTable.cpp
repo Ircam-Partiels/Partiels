@@ -321,6 +321,19 @@ void PluginList::Table::paintListBoxItem(int rowNumber, juce::Graphics& g, int w
     g.setColour(std::get<1>(info) ? defaultTextColour.withAlpha(0.7f) : defaultTextColour);
     g.setFont(juce::Font(juce::FontOptions(static_cast<float>(height) * 0.7f)));
     g.drawText(std::get<0>(info), 4, 0, width - 6, height, juce::Justification::centredLeft, false);
+
+    // Separates the main plugins of Partiels from the other installed plugins and the installed plugins from the internet plugins
+    auto const isMainPlugin = [this](int row)
+    {
+        auto const& plugin = mFilteredList.at(static_cast<size_t>(row));
+        return getPluginRank(plugin.first, plugin.second.maker) < mainPlugins.size();
+    };
+    auto const numLocalPlugins = static_cast<int>(mFilteredList.size());
+    if(rowNumber > 0 && (rowNumber == numLocalPlugins || (rowNumber < numLocalPlugins && isMainPlugin(rowNumber - 1) && !isMainPlugin(rowNumber))))
+    {
+        g.setColour(findColour(ColouredPanel::ColourIds::backgroundColourId, true));
+        g.fillRect(0, 0, width, 1);
+    }
 }
 
 void PluginList::Table::returnKeyPressed([[maybe_unused]] int lastRowSelected)
