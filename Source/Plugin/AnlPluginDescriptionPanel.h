@@ -10,7 +10,10 @@ namespace Plugin
     : public juce::Component
     {
     public:
-        static auto constexpr optimalHeight = PropertyComponentBase::defaultHeight * 7;
+        //! @brief The optimal height of the panel
+        //! @details In the plugin list, the top of the panel is aligned with the top of the query editor of the Neuralyzer chat
+        //! (the height of the query editor plus the height of the buttons below it).
+        static auto constexpr optimalHeight = PropertyComponentBase::defaultHeight * 7 + 22;
 
         DescriptionPanel();
         ~DescriptionPanel() override = default;
