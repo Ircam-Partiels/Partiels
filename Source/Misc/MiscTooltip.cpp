@@ -35,6 +35,7 @@ void Tooltip::Server::timerCallback()
 
 Tooltip::Display::Display()
 {
+    mLabel.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(mLabel);
     mServer.onChanged = [&](juce::String const& tip)
     {
