@@ -1052,7 +1052,6 @@ countries: pt br
 "Rescan the list of installed plugins" = "Reverificar a lista de plugins instalados"
 "Options" = "Opções"
 "Change the plugin options" = "Alterar as opções do plugin"
-"Show Ircam plugins" = "Mostrar plugins Ircam"
 "Search for a plugin by name, feature, description or maker" = "Buscar um plugin por nome, recurso, descrição ou criador"
 "Plugins scan failed!" = "A verificação de plugins falhou!"
 "Partiels failed to scan the plugins due to: ERRSTR." = "Partiels falhou ao verificar os plugins devido a: ERRSTR."

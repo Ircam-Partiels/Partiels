@@ -1,7 +1,6 @@
 #include "AnlPluginListTable.h"
 #include "AnlPluginTools.h"
 #include <AnlIconsData.h>
-#include <AnlResourceData.h>
 
 ANALYSE_FILE_BEGIN
 
@@ -10,11 +9,9 @@ PluginList::Table::Table(Accessor& accessor, Scanner& scanner, juce::Application
 , mScanner(scanner)
 , mApplicationCommandManager(applicationCommandManager)
 , mSearchIcon(ScalableImage::fromSvg(AnlIconsData::Search_svg, AnlIconsData::Search_svgSize))
-, mIrcamIcon(juce::ImageCache::getFromMemory(AnlResourceData::PompidoulogonoirRS_png, AnlResourceData::PompidoulogonoirRS_pngSize))
 {
     addAndMakeVisible(mSearchIcon);
     addAndMakeVisible(mSearchField);
-    addAndMakeVisible(mIrcamIcon);
     addAndMakeVisible(mSeparator1);
     addAndMakeVisible(mPluginTable);
     addAndMakeVisible(mSeparator2);
@@ -28,12 +25,6 @@ PluginList::Table::Table(Accessor& accessor, Scanner& scanner, juce::Application
     mPluginTable.setRowHeight(22);
     mPluginTable.setMultipleSelectionEnabled(true);
     mPluginTable.setModel(this);
-
-    mIrcamIcon.setTooltip(juce::translate("Show Ircam plugins"));
-    mIrcamIcon.onClick = [&]()
-    {
-        mSearchField.setText("Ircam", true);
-    };
 
     mSearchIcon.setTooltip(juce::translate("Search for a plugin by name, feature, description or maker"));
     mSearchIcon.onClick = [this]()
@@ -136,7 +127,6 @@ void PluginList::Table::resized()
     auto bounds = getLocalBounds();
     auto searchBar = bounds.removeFromBottom(20);
     mSearchIcon.setBounds(searchBar.removeFromLeft(20).reduced(2));
-    mIrcamIcon.setBounds(searchBar.removeFromRight(22).reduced(2));
     mSearchField.setBounds(searchBar);
     mSeparator1.setBounds(bounds.removeFromBottom(1));
     mDescriptionPanel.setBounds(bounds.removeFromBottom(Plugin::DescriptionPanel::optimalHeight).withTrimmedRight(2));
