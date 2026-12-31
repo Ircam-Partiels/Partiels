@@ -107,6 +107,13 @@ namespace Application
             //! @return The number of tokens or 0 if the prompt cannot be rendered.
             size_t getSystemPromptSize(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools) const;
 
+            //! @brief Gets the number of tokens of the prompt that contains all the messages and the tools.
+            //! @details The messages don't have to be evaluated. The tokens of the media are not counted.
+            //! @param messages The messages of the conversation.
+            //! @param tools The tools that the model can call.
+            //! @return The number of tokens or 0 if the prompt cannot be rendered.
+            size_t getPromptSize(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools) const;
+
             //! @brief Gets if the model supports the media (with a multimodal projector).
             bool supportsMedia() const;
 

@@ -835,6 +835,23 @@ size_t Application::Neuralyzer::EngineLocal::getSystemPromptSize(std::vector<com
     return getSystemPromptTokens(messages, tools).size();
 }
 
+size_t Application::Neuralyzer::EngineLocal::getPromptSize(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools) const
+{
+    if(messages.empty() || !isInitialized())
+    {
+        return 0_z;
+    }
+    try
+    {
+        auto const inputs = createTemplateInputs(messages, tools, mReasoning, true);
+        return common_tokenize(mInitResult->context(), applyChatTemplates(mChatTemplates.get(), inputs).prompt.str(), true, true).size();
+    }
+    catch(...)
+    {
+        return 0_z;
+    }
+}
+
 llama_tokens Application::Neuralyzer::EngineLocal::getSystemPromptTokens(std::vector<common_chat_msg> const& messages, std::vector<common_chat_tool> const& tools) const
 {
     if(messages.empty() || !isInitialized())
