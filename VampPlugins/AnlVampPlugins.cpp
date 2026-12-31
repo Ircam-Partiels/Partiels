@@ -16,7 +16,7 @@ AnlVampPlugin::Base::Base(float sampleRate)
 
 std::string AnlVampPlugin::Base::getMaker() const
 {
-    return "Factory";
+    return "Partiels";
 }
 
 int AnlVampPlugin::Base::getPluginVersion() const
