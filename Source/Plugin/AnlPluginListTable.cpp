@@ -183,14 +183,17 @@ void PluginList::Table::notifyAddSelectedPlugins()
     for(int i = 0; i < indices.size(); ++i)
     {
         auto const index = indices[i];
-        MiscWeakAssert(index >= 0 && static_cast<size_t>(index) < mFilteredList.size());
+        MiscWeakAssert(index >= 0 && index < getNumRows());
+        // The internet plugins are not installed so they cannot be added
         if(index >= 0 && static_cast<size_t>(index) < mFilteredList.size())
         {
             selection.push_back(mFilteredList[static_cast<size_t>(index)].first);
         }
     }
-    MiscWeakAssert(!selection.empty());
-    onAddPlugins(std::move(selection));
+    if(!selection.empty())
+    {
+        onAddPlugins(std::move(selection));
+    }
 }
 
 void PluginList::Table::updateContent()
