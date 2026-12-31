@@ -282,7 +282,7 @@ If you are working on a new blank document, a default group is automatically cre
 
 ### 4.3. Factory plugins
 
-Partiels is installed with a set of Vamp plugins that provide the basic representations of the audio files and tools to create and process tracks. These plugins are listed with the maker *Factory* in the panel for adding analysis tracks (type *factory* in the text filter to display only these plugins). They should not be confused with the [Partiels Vamp Plugins](https://github.com/Ircam-Partiels/Partiels-Vamp-Plugins/releases/latest), a separate package of analysis plugins that can be downloaded.
+Partiels is installed with a set of Vamp plugins that provide the basic representations of the audio files and tools to create and process tracks. These plugins are listed with the maker *Partiels* in the panel for adding analysis tracks (type *partiels* in the text filter to display only these plugins). They should not be confused with the [Partiels Vamp Plugins](https://github.com/Ircam-Partiels/Partiels-Vamp-Plugins/releases/latest), a separate package of analysis plugins that can be downloaded.
 
 #### 4.3.1. Waveform
 
