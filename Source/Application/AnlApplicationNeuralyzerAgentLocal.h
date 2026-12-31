@@ -43,7 +43,9 @@ namespace Application
 
             //! @brief Sends a query and calls the tools requested by the model until the model responds.
             //! @details The session is summarized beforehand if the context is almost full and if the summary would
-            //! free a significant part of the context. The history is restored if the query fails.
+            //! free a significant part of the context. During the query, the results of the previous tool calls are
+            //! removed if the context is almost full, and the results that don't fit in the context are replaced by
+            //! errors. The empty responses are generated again. The history is restored if the query fails.
             juce::Result sendQuery(juce::String const& prompt) override;
 
             //! @brief Starts a new session with the instructions of the MCP dispatcher.

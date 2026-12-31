@@ -629,7 +629,8 @@ juce::Result Application::Neuralyzer::AgentLocal::sendQuery(juce::String const& 
     // system prompt that cannot be summarized) occupies a significant part of the context, otherwise the summary would
     // not free enough space and the user has to reset the history when the context is full
     auto const ctxCapacity = mEngine.getContextCapacity();
-    auto const ctxUsed = mEngine.getContextSize();
+    // The history may contain messages that are not evaluated yet and the context memory may contain media
+    auto const ctxUsed = std::max(mEngine.getContextSize(), mEngine.getPromptSize(getHistory(), mTools));
     if(static_cast<double>(ctxUsed) / static_cast<double>(ctxCapacity) > 0.8)
     {
         auto const systemPromptSize = mEngine.getSystemPromptSize(getHistory(), mTools);
@@ -675,6 +676,8 @@ juce::Result Application::Neuralyzer::AgentLocal::sendQuery(juce::String const& 
     notifyStateChanged();
 
     static auto constexpr maxIterations = 25_z; // Prevent infinite loops
+    static auto constexpr maxEmptyResponses = 3_z;
+    auto numEmptyResponses = 0_z;
     for(auto iteration = 0_z; iteration < maxIterations; ++iteration)
     {
         if(mShouldQuit.load())
@@ -712,13 +715,21 @@ juce::Result Application::Neuralyzer::AgentLocal::sendQuery(juce::String const& 
             return juce::Result::fail(juce::translate("Operation aborted"));
         }
 
-        if(response.empty())
+        // The model sometimes ends its response immediately or after its reasoning: the response is generated again (the
+        // sampling is random)
+        if(response.content.empty() && response.tool_calls.empty())
         {
+            if(++numEmptyResponses < maxEmptyResponses)
+            {
+                MiscDebug("Application::Neuralyzer::AgentLocal", "No model response: retry");
+                continue;
+            }
             restoreHistory();
             MiscDebug("Application::Neuralyzer::AgentLocal", "Inference failed - No model response");
             return juce::Result::fail(juce::translate("No model response"));
         }
 
+        numEmptyResponses = 0_z;
         auto const toolCalls = response.tool_calls;
         {
             std::unique_lock<std::mutex> sessionLock(mMessagesMutex);
@@ -732,11 +743,40 @@ juce::Result Application::Neuralyzer::AgentLocal::sendQuery(juce::String const& 
             return juce::Result::ok();
         }
 
+        auto const numPreviousMessages = getHistory().size();
         for(auto const& toolCall : toolCalls)
         {
             auto toolMessage = formatToolCall(mMcpDispatcher.callTool(mMcpMethods, toolCall), false);
+            auto messages = getHistory();
+            messages.push_back(toolMessage);
+            auto promptSize = mEngine.getPromptSize(messages, mTools);
+            // If there is less than 20% of the context available, the results of the previous tool calls (already used by
+            // the model) are removed. The tool calls and their status are kept so the model doesn't repeat the actions
+            // (a summary in the middle of the query would lose them).
+            if(static_cast<double>(promptSize) / static_cast<double>(ctxCapacity) > 0.8)
+            {
+                static auto constexpr resultTag = "- Result:\n";
+                static auto constexpr removedResult = "(The result has been removed to free up space in the context.)\n";
+                for(auto i = 0_z; i < std::min(numPreviousMessages, messages.size()); ++i)
+                {
+                    auto& content = messages.at(i).content;
+                    auto const position = messages.at(i).role == "tool" ? content.find(resultTag) : std::string::npos;
+                    if(position != std::string::npos)
+                    {
+                        content = content.substr(0_z, position) + resultTag + removedResult;
+                    }
+                }
+                promptSize = mEngine.getPromptSize(messages, mTools);
+            }
+            // A result that doesn't fit in the context is replaced by an error, otherwise this query and the next ones
+            // would fail. A part of the context is kept for the response or the summary.
+            if(promptSize > ctxCapacity - ctxCapacity / 8_z)
+            {
+                MiscDebug("Application::Neuralyzer::AgentLocal", "Tool result too long: " + juce::String(promptSize) + "/" + juce::String(ctxCapacity) + " tokens");
+                messages.back().content = "Tool Call Result:\n- ID: " + toolMessage.tool_call_id + "\n- Name: " + toolMessage.tool_name + "\n- Status: ERROR\n- Message:\nThe tool has been executed but its result is too long for the available context. Do not repeat the same call: request less data (such as fewer elements or a shorter time range) or inform the user.";
+            }
             std::unique_lock<std::mutex> sessionLock(mMessagesMutex);
-            mMessages.push_back(std::move(toolMessage));
+            mMessages = std::move(messages);
         }
         restorePoint = getHistory();
     }
@@ -1020,7 +1060,7 @@ juce::Result Application::Neuralyzer::AgentLocal::summarizeSession()
         return juce::Result::fail(juce::translate("The model is not initialized."));
     }
     auto const ctxCapacity = mEngine.getContextCapacity();
-    auto const ctxUsed = mEngine.getContextSize();
+    auto const ctxUsed = std::max(mEngine.getContextSize(), mEngine.getPromptSize(getHistory(), mTools));
     auto const ctxAvailable = ctxCapacity > ctxUsed ? ctxCapacity - ctxUsed : 0_z;
     auto const summaryPrompt = juce::String("Summarize our conversation in a concise way that preserves important details and context. This summary will replace the earlier messages in the context to free up space, so it should capture key points, decisions made, and any relevant information. The summary should be brief (MAXNUMTOKENS tokens max) but informative, allowing us to continue our discussion without losing important context.").replace("MAXNUMTOKENS", juce::String(ctxAvailable / 2_z));
 
@@ -1483,6 +1523,55 @@ public:
         if(history.size() == 5_z)
         {
             logMessage("Summary: " + juce::String::fromUTF8(history.at(2_z).content.c_str()));
+        }
+
+        // The result of the tool exceeds the context: it is replaced by an error so the query and the next ones succeed
+        beginTest("Tool Result Too Large");
+        {
+            expect(agent.startSession().wasOk());
+            juce::String numbers;
+            for(auto i = 0; i < 8000; ++i)
+            {
+                numbers << (i * 7919) % 100000 << " ";
+            }
+            juce::TemporaryFile textFile(".txt");
+            expect(textFile.getFile().replaceWithText(numbers));
+            auto const result = agent.sendQuery("Call the tool read_files once to read the file " + textFile.getFile().getFullPathName() + ", then tell me if the file could be read.");
+            expect(result.wasOk(), result.getErrorMessage());
+            auto const messages = agent.getHistory();
+            expect(std::any_of(messages.cbegin(), messages.cend(), [](auto const& message)
+                               {
+                                   return message.role == "tool" && juce::String(message.content).contains("too long");
+                               }));
+            expect(agent.getContextCapacityUsage() < 0.9f, juce::String(agent.getContextCapacityUsage()));
+            ask("Did you read a file?", {});
+        }
+
+        // The result of the first tool call is removed to free up space for the result of the second one
+        beginTest("Tool Results Removed");
+        {
+            expect(agent.startSession().wasOk());
+            juce::String numbers;
+            for(auto i = 0; i < 750; ++i)
+            {
+                numbers << (i * 7919) % 100000 << " ";
+            }
+            for(auto const* code : {"FANTASIO-1946", "SPIP-1938"})
+            {
+                juce::TemporaryFile textFile(".txt");
+                expect(textFile.getFile().replaceWithText("The secret code is " + juce::String(code) + ". " + numbers));
+                auto const result = agent.sendQuery("Call the tool read_files once to read the file " + textFile.getFile().getFullPathName() + ", then tell me the secret code written in this file.");
+                expect(result.wasOk(), result.getErrorMessage());
+                auto const messages = agent.getHistory();
+                logMessage("Tool results -> " + juce::String(messages.size()) + " messages (context usage " + juce::String(agent.getContextCapacityUsage(), 3) + ")");
+                expect(!messages.empty() && juce::String(messages.back().content).contains(code));
+            }
+            auto const messages = agent.getHistory();
+            auto const numRemoved = std::count_if(messages.cbegin(), messages.cend(), [](auto const& message)
+                                                  {
+                                                      return message.role == "tool" && juce::String(message.content).contains("has been removed");
+                                                  });
+            expectEquals(static_cast<int>(numRemoved), 1);
         }
 
         // The history is too short to be summarized and the query exceeds the context so the user is invited to reset
