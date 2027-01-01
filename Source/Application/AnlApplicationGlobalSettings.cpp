@@ -242,6 +242,10 @@ Application::GlobalSettingsContent::GlobalSettingsContent()
             }
             case AttrType::desktopGlobalScaleFactor:
             case AttrType::windowState:
+            case AttrType::pluginListPanelState:
+            case AttrType::pluginListWindowState:
+            case AttrType::neuralyzerPanelState:
+            case AttrType::neuralyzerWindowState:
             case AttrType::recentlyOpenedFilesList:
             case AttrType::currentDocumentFile:
             case AttrType::showInfoBubble:

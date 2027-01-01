@@ -43,6 +43,8 @@ Application::CommandTarget::CommandTarget()
             case AttrType::showTooltipBubble:
             case AttrType::pitchNotation:
             case AttrType::playbackToggleMode:
+            case AttrType::pluginListWindowState:
+            case AttrType::neuralyzerWindowState:
                 break;
         }
     };

@@ -176,6 +176,10 @@ Application::AudioSettingsContent::AudioSettingsContent()
             case AttrType::showTooltipBubble:
             case AttrType::pitchNotation:
             case AttrType::playbackToggleMode:
+            case AttrType::pluginListPanelState:
+            case AttrType::pluginListWindowState:
+            case AttrType::neuralyzerPanelState:
+            case AttrType::neuralyzerWindowState:
                 break;
             case AttrType::routingMatrix:
             {

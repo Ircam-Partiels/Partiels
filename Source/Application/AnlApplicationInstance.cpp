@@ -274,6 +274,10 @@ void Application::Instance::initialise(juce::String const& commandLine)
             case AttrType::timeZoomAnchorOnPlayhead:
             case AttrType::globalGraphicPreset:
             case AttrType::playbackToggleMode:
+            case AttrType::pluginListPanelState:
+            case AttrType::pluginListWindowState:
+            case AttrType::neuralyzerPanelState:
+            case AttrType::neuralyzerWindowState:
                 break;
             case AttrType::currentTranslationFile:
             {
