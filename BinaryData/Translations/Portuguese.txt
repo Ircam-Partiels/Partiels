@@ -1318,3 +1318,5 @@ countries: pt br
 "Index" = "Índice"
 "Erase Frame(s)" = "Apagar Quadro(s)"
 "No match" = "Nenhuma correspondência"
+"Attach the panel to the main window" = "Anexar o painel à janela principal"
+"Detach the panel from the main window" = "Desanexar o painel da janela principal"

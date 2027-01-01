@@ -1318,3 +1318,5 @@ countries: fr be
 "Index" = "Index"
 "Erase Frame(s)" = "Effacer les trames"
 "No match" = "Aucune correspondance"
+"Attach the panel to the main window" = "Attacher le panneau à la fenêtre principale"
+"Detach the panel from the main window" = "Détacher le panneau de la fenêtre principale"
