@@ -250,6 +250,8 @@ You can select one or more installed plugins and then press the `Return ⏎` key
 
 > 💡 **Tip**: Click on the settings button (**P5**) to open the plugins settings panel.
 
+> 💡 **Tip**: Click on the detach button (**P6**) to display the panel in its own window. The window can be moved by dragging its header and resized by dragging its borders. Click on the same button to attach the panel to the main window again. The state of the panel (closed, attached or detached) and the position and size of its window are restored when you restart Partiels.
+
 <br clear="left"/>
 
 If you want to modify the analysis and graphical properties of a track, please refer to the [Track properties](#9-track-properties) section.
@@ -1213,7 +1215,9 @@ Partiels includes an AI agent that allows you to analyze, explore and edit the c
 - Get the description of the installed Vamp plugins and read files (text, images and audio files when the model supports them).
 - Search the documentation of Partiels (this manual and a set of tutorials) to answer your questions about the application.
 
-The agent panel is displayed on the right side of the main window. You can show or hide it with the agent button on the right border of the main window, via the main menu `View → Show/Hide Agent Panel`, or with the keyboard shortcut `⌘ Cmd + ⇧ Shift + L` (Mac) or `Ctrl + ⇧ Shift + L` (Linux/Windows). The close button at the top left of the panel hides the panel, and the settings button at the top right of the panel opens the agent settings window.
+<p><img src="Images/section-agent.1-v3.0.0.png" alt="Example" width="110" align="right" style="border-left: 8px solid transparent;"></p>
+
+The agent panel is displayed on the right side of the main window. You can show or hide it with the agent button on the right border of the main window, via the main menu `View → Show/Hide Agent Panel`, or with the keyboard shortcut `⌘ Cmd + ⇧ Shift + L` (Mac) or `Ctrl + ⇧ Shift + L` (Linux/Windows). The close button at the top left of the panel hides the panel, and the settings button at the top right of the panel opens the agent settings window. The detach button, next to the close button, displays the panel in its own resizable window, or attaches it to the main window again, in the same way as the [panel of the plugins](#41-analysis-tracks).
 
 ### 17.1. Configuration
 
