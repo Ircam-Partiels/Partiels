@@ -246,7 +246,7 @@ void HideablePanelManager::performShow(HideablePanel& panel)
 {
     auto& desktop = juce::Desktop::getInstance();
 
-    mWindows.clear();
+    // The windows already hidden by another panel are preserved so they are all restored when the last panel is hidden
     auto const numWindows = desktop.getNumComponents();
     for(auto index = 0; index < numWindows; ++index)
     {
@@ -371,6 +371,7 @@ void HideablePanelManager::performHide()
             window->setVisible(true);
         }
     }
+    mWindows.clear();
 }
 
 ANALYSE_FILE_END
