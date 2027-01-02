@@ -242,8 +242,21 @@ void HideablePanelManager::show(HideablePanel& panel)
               });
 }
 
+void HideablePanelManager::showWindow(juce::Component& window)
+{
+    if(mIsShowingPanel)
+    {
+        mWindows.emplace_back(std::addressof(window));
+    }
+    else
+    {
+        window.setVisible(true);
+    }
+}
+
 void HideablePanelManager::performShow(HideablePanel& panel)
 {
+    mIsShowingPanel = true;
     auto& desktop = juce::Desktop::getInstance();
 
     // The windows already hidden by another panel are preserved so they are all restored when the last panel is hidden
@@ -355,6 +368,7 @@ void HideablePanelManager::askToHide(std::vector<juce::Component::SafePointer<Hi
 
 void HideablePanelManager::performHide()
 {
+    mIsShowingPanel = false;
     auto& animator = juce::Desktop::getInstance().getAnimator();
     if(mBackground != nullptr)
     {
@@ -373,5 +387,46 @@ void HideablePanelManager::performHide()
     }
     mWindows.clear();
 }
+
+class HideablePanelManagerTest
+: public juce::UnitTest
+{
+public:
+    HideablePanelManagerTest()
+    : juce::UnitTest("HideablePanelManager", "Misc")
+    {
+    }
+
+    ~HideablePanelManagerTest() override = default;
+
+    void runTest() override
+    {
+        beginTest("Windows");
+        juce::Component background;
+        HideablePanel panel1;
+        HideablePanel panel2;
+        HideablePanelManager manager;
+        manager.setContent(&background, {std::ref(panel1), std::ref(panel2)});
+
+        juce::Component window1;
+        manager.showWindow(window1);
+        expect(window1.isVisible());
+
+        // The window is only shown once the last panel is hidden
+        juce::Component window2;
+        manager.show(panel1);
+        manager.showWindow(window2);
+        expect(!window2.isVisible());
+        manager.show(panel2);
+        expect(!window2.isVisible());
+        manager.hide();
+        expect(window2.isVisible());
+
+        juce::Desktop::getInstance().getAnimator().cancelAllAnimations(false);
+        manager.setContent(nullptr, {});
+    }
+};
+
+static HideablePanelManagerTest hideablePanelManagerTest;
 
 ANALYSE_FILE_END

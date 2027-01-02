@@ -104,6 +104,11 @@ public:
     void show(HideablePanel& panel);
     void hide();
 
+    //! @brief Shows a window, once the current panel is hidden if there is one
+    //! @details The windows are hidden while a panel is displayed.
+    //! @param window The window to show
+    void showWindow(juce::Component& window);
+
     // juce::Component
     void resized() override;
     void mouseDown(juce::MouseEvent const& e) override;
@@ -118,6 +123,7 @@ private:
     std::vector<std::reference_wrapper<HideablePanel>> mHideablePanels;
     std::vector<juce::WeakReference<juce::Component>> mWindows;
     bool mIsAskingToHide = false;
+    bool mIsShowingPanel = false;
 };
 
 ANALYSE_FILE_END
