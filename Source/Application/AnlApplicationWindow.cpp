@@ -130,6 +130,8 @@ void Application::Window::refreshInterface()
 {
     auto const isPluginListTablePanelVisible = mInterface != nullptr ? mInterface->isPluginListTablePanelVisible() : false;
     auto const isNeuralyzerPanelVisible = mInterface != nullptr ? mInterface->isNeuralyzerPanelVisible() : false;
+    // The previous interface is deleted first because it unregisters the plugin table
+    mInterface.reset();
     mInterface = std::make_unique<Interface>();
     mCommandTargetInterface.addAndMakeVisible(mInterface.get());
     mCommandTargetInterface.resized();
