@@ -51,6 +51,10 @@ namespace Application
         , showTooltipBubble
         , pitchNotation
         , playbackToggleMode
+        , pluginListPanelState
+        , pluginListWindowState
+        , neuralyzerPanelState
+        , neuralyzerWindowState
     };
     
     enum class AcsrType : size_t
@@ -83,6 +87,10 @@ namespace Application
     , Model::Attr<AttrType::showTooltipBubble, bool, Model::Flag::basic>
     , Model::Attr<AttrType::pitchNotation, Format::PitchNotation, Model::Flag::basic>
     , Model::Attr<AttrType::playbackToggleMode, PlaybackToggleMode, Model::Flag::basic>
+    , Model::Attr<AttrType::pluginListPanelState, DetachablePanel::State, Model::Flag::basic>
+    , Model::Attr<AttrType::pluginListWindowState, juce::String, Model::Flag::basic>
+    , Model::Attr<AttrType::neuralyzerPanelState, DetachablePanel::State, Model::Flag::basic>
+    , Model::Attr<AttrType::neuralyzerWindowState, juce::String, Model::Flag::basic>
     >;
     
     using AcsrContainer = Model::Container
@@ -123,6 +131,10 @@ namespace Application
             , {true}
             , {Format::PitchNotation::scientific}
             , {PlaybackToggleMode::stop}
+            , {DetachablePanel::State::closedAttached}
+            , {juce::String{}}
+            , {DetachablePanel::State::closedAttached}
+            , {juce::String{}}
         }))
         {
         }

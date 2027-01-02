@@ -54,4 +54,39 @@ void Application::Accessor::setQuickExportDirectory(juce::File const& value, Not
     Model::Accessor<Accessor, AttrContainer, AcsrContainer>::setAttr<AttrType::quickExportDirectory, juce::File>(directory, notification);
 }
 
+class ApplicationModelTest
+: public juce::UnitTest
+{
+public:
+    ApplicationModelTest()
+    : juce::UnitTest("Model", "Application")
+    {
+    }
+
+    ~ApplicationModelTest() override = default;
+
+    void runTest() override
+    {
+        using namespace Application;
+        beginTest("Panels");
+        Accessor source;
+        source.setAttr<AttrType::pluginListPanelState>(DetachablePanel::State::visibleDetached, NotificationType::synchronous);
+        source.setAttr<AttrType::pluginListWindowState>(juce::String("10 20 300 400"), NotificationType::synchronous);
+        source.setAttr<AttrType::neuralyzerPanelState>(DetachablePanel::State::visibleAttached, NotificationType::synchronous);
+        auto const xml = source.toXml("AppSettings");
+        expect(xml != nullptr);
+        if(xml != nullptr)
+        {
+            Accessor copy;
+            expect(copy.getAttr<AttrType::pluginListPanelState>() == DetachablePanel::State::closedAttached);
+            copy.fromXml(*xml, "AppSettings", NotificationType::synchronous);
+            expect(copy.getAttr<AttrType::pluginListPanelState>() == DetachablePanel::State::visibleDetached);
+            expectEquals(copy.getAttr<AttrType::pluginListWindowState>(), juce::String("10 20 300 400"));
+            expect(copy.getAttr<AttrType::neuralyzerPanelState>() == DetachablePanel::State::visibleAttached);
+        }
+    }
+};
+
+static ApplicationModelTest applicationModelTest;
+
 ANALYSE_FILE_END
