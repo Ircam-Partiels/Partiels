@@ -1004,9 +1004,35 @@ static juce::String separateTables(juce::String const& markdown)
     return result.joinIntoString("\n");
 }
 
+void Application::Neuralyzer::ChatHistory::resized()
+{
+    auto const& children = getChildren();
+    auto const it = std::find_if(children.begin(), children.end(), [](auto const* child)
+                                 {
+                                     return dynamic_cast<juce::Viewport const*>(child) != nullptr;
+                                 });
+    auto* viewport = it != children.end() ? dynamic_cast<juce::Viewport*>(*it) : nullptr;
+    // The end of the history remains visible when the text is wrapped differently
+    auto const wasAtEnd = viewport != nullptr && (viewport->getViewHeight() <= 0 || viewport->getViewArea().getBottom() >= viewport->getViewedComponent()->getHeight());
+    juce::TextEditor::resized();
+    if(wasAtEnd)
+    {
+        viewport->setViewPosition(0, std::max(viewport->getViewedComponent()->getHeight() - viewport->getViewHeight(), 0));
+    }
+}
+
 void Application::Neuralyzer::ChatHistory::setHistory(History const& history)
 {
     auto const messageColour = getLookAndFeel().findColour(juce::TextEditor::ColourIds::textColourId);
+    auto const backgroundColour = getLookAndFeel().findColour(juce::TextEditor::ColourIds::backgroundColourId);
+    // Parsing and inserting the messages is slow, so the text is only updated if necessary
+    if(history == mHistory && messageColour == mMessageColour && backgroundColour == mBackgroundColour)
+    {
+        return;
+    }
+    mHistory = history;
+    mMessageColour = messageColour;
+    mBackgroundColour = backgroundColour;
     auto const userName = juce::String(juce::CharPointer_UTF8("\xf0\x9f\x91\xa4 ")) + juce::translate("User"); // 👤
     auto const userColour = messageColour;
     auto const assistantName = juce::String(juce::CharPointer_UTF8("\xf0\x9f\xa4\x96 ")) + juce::translate("Agent"); // 🤖
@@ -1157,6 +1183,36 @@ public:
             history.setHistory({{Application::Neuralyzer::MessageType::assistant, "Text\n\n- A\n\n- B\n\nText"}});
             auto const bullet = juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2 ")); // •
             expectEquals(history.getText().fromFirstOccurrenceOf(":\n", false, false), "Text\n\n" + bullet + "A\n\n" + bullet + "B\n\nText\n\n");
+        }
+
+        beginTest("Scroll Position");
+        {
+            Application::Neuralyzer::ChatHistory history;
+            Application::Neuralyzer::History const messages{{Application::Neuralyzer::MessageType::assistant, juce::String::repeatedString("A text that is long enough to be wrapped on several lines\n\n", 40)}};
+            history.setHistory(messages);
+            auto* viewport = TestSnapshot::findViewport(history);
+            expect(viewport != nullptr);
+            if(viewport != nullptr)
+            {
+                auto const isAtEnd = [&]()
+                {
+                    return viewport->getViewPositionY() > 0 && viewport->getViewArea().getBottom() >= viewport->getViewedComponent()->getHeight();
+                };
+                for(auto const& size : std::vector<juce::Point<int>>{{400, 300}, {200, 300}, {500, 200}})
+                {
+                    history.setSize(size.x, size.y);
+                    expect(isAtEnd());
+                }
+                // The same history doesn't change the position but a new message does
+                viewport->setViewPosition(0, 0);
+                history.setHistory(messages);
+                expectEquals(viewport->getViewPositionY(), 0);
+                auto newMessages = messages;
+                newMessages.emplace_back(Application::Neuralyzer::MessageType::user, "New message");
+                history.setHistory(newMessages);
+                expect(history.getText().contains("New message"));
+                expect(viewport->getViewPositionY() > 0);
+            }
         }
 
         beginTest("Horizontal Rule");

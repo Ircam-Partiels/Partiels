@@ -33,6 +33,7 @@ namespace Application
             std::function<void(juce::PopupMenu& menu)> onShowPopupMenu = nullptr;
 
             // juce::TextEditor
+            void resized() override;
             void mouseMove(juce::MouseEvent const& event) override;
             void mouseDown(juce::MouseEvent const& event) override;
             void addPopupMenuItems(juce::PopupMenu& menu, juce::MouseEvent const* mouseClickEvent) override;
@@ -51,6 +52,9 @@ namespace Application
             class GraphView;
             struct ParseState;
 
+            History mHistory;
+            juce::Colour mMessageColour;
+            juce::Colour mBackgroundColour;
             std::vector<std::pair<TextRange, juce::URL>> mLinks;
             std::vector<std::pair<TextRange, TableContent>> mTables;
             std::vector<std::pair<TextRange, juce::String>> mGraphs;

@@ -445,11 +445,6 @@ void Application::Neuralyzer::Chat::colourChanged()
     updateHistory();
 }
 
-void Application::Neuralyzer::Chat::parentHierarchyChanged()
-{
-    updateHistory();
-}
-
 void Application::Neuralyzer::Chat::sendUserQuery()
 {
     auto const query = mQueryEditor.getText().trim();

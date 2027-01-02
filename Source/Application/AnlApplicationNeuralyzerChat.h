@@ -25,7 +25,6 @@ namespace Application
             void paintOverChildren(juce::Graphics& g) override;
             void resized() override;
             void colourChanged() override;
-            void parentHierarchyChanged() override;
             void mouseDown(juce::MouseEvent const& event) override;
 
         private:
