@@ -133,12 +133,16 @@ Application::Interface::DocumentContainer::DocumentContainer()
         }
     };
 
-    mPluginListTable.setMultipleSelectionEnabled(true);
-    mPluginListTable.onAddPlugins = [this](std::vector<Plugin::Key> keys)
+    auto const resetPluginListTable = [this]()
     {
-        auto const groupIdentifier = Tools::getNewTrackGroup();
-        Tools::addPluginTracks(groupIdentifier, keys, &mPluginListTable);
+        mPluginListTable.setMultipleSelectionEnabled(true);
+        mPluginListTable.onAddPlugins = [this](std::vector<Plugin::Key> keys)
+        {
+            auto const groupIdentifier = Tools::getNewTrackGroup();
+            Tools::addPluginTracks(groupIdentifier, keys, &mPluginListTable);
+        };
     };
+    resetPluginListTable();
 
     mCreditsLabel.setText(juce::translate("Partiels by DEVNAME at COMPANYNAME").replace("DEVNAME", "Pierre Guillot").replace("COMPANYNAME", "IRCAM - Centre Pompidou - IMR department"), juce::NotificationType::dontSendNotification);
     mCreditsLabel.setFont(juce::Font(juce::FontOptions(12.0f, juce::Font::FontStyleFlags::italic)));
@@ -220,6 +224,11 @@ Application::Interface::DocumentContainer::DocumentContainer()
                 auto const state = acsr.getAttr<AttrType::pluginListPanelState>();
                 auto const isVisible = state == DetachablePanel::State::visibleAttached || state == DetachablePanel::State::visibleDetached;
                 mRightBorder.pluginListButton.setToggleState(isVisible, juce::NotificationType::dontSendNotification);
+                // A track can use the table to replace its plugin (see Track::Director::askToReloadPlugin()) until the panel is hidden
+                if(!isVisible)
+                {
+                    resetPluginListTable();
+                }
                 mPluginListTablePanel.setState(state);
             }
             break;

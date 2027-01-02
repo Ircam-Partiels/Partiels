@@ -216,7 +216,9 @@ void PluginList::Table::notifyAddSelectedPlugins()
     }
     if(!selection.empty())
     {
-        onAddPlugins(std::move(selection));
+        // The callback can be replaced during the call (e.g. when it hides the table)
+        auto const callback = onAddPlugins;
+        callback(std::move(selection));
     }
 }
 
