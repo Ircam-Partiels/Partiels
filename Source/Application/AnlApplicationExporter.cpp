@@ -209,6 +209,16 @@ Application::ExporterPanel::ExporterPanel()
 {
 }
 
+void Application::ExporterPanel::askToHide(std::function<void(bool)> callback)
+{
+    // The panel remains displayed while the process is running, otherwise the interface could be recreated (by changing the
+    // language) and would wait for the process that itself waits for the message thread
+    if(callback != nullptr)
+    {
+        callback(mContent.canCloseWindow());
+    }
+}
+
 bool Application::ExporterPanel::escapeKeyPressed()
 {
     if(!mContent.canCloseWindow())

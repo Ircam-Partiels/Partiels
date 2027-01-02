@@ -49,6 +49,7 @@ namespace Application
         ~ExporterPanel() override = default;
 
         // HideablePanel
+        void askToHide(std::function<void(bool)> callback) override;
         bool escapeKeyPressed() override;
         void setVisible(bool shouldBeVisible) override;
     };

@@ -55,6 +55,7 @@ namespace Application
         ~BatcherPanel() override = default;
 
         // HideablePanel
+        void askToHide(std::function<void(bool)> callback) override;
         bool escapeKeyPressed() override;
     };
 } // namespace Application
