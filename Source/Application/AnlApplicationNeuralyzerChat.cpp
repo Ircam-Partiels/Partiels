@@ -248,9 +248,10 @@ Application::Neuralyzer::Chat::Chat(BackgroundAgent& agent)
                                                   .withButton(juce::translate("Ok"), 1)
                                                   .withButton(juce::translate("Cancel"), 0)
                                                   .withAssociatedComponent(this);
-                         juce::AlertWindow::showAsync(options, [this](int result)
+                         juce::Component::SafePointer<Chat> safePointer(this);
+                         juce::AlertWindow::showAsync(options, [safePointer, this](int result)
                                                       {
-                                                          if(result != 1)
+                                                          if(safePointer == nullptr || result != 1)
                                                           {
                                                               return;
                                                           }
