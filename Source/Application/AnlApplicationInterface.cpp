@@ -37,100 +37,6 @@ void Application::Interface::PluginSearchPathPanel::askToHide(std::function<void
     mPluginSearchPath.askToClose(std::move(callback));
 }
 
-Application::Interface::PluginListTablePanel::PluginListTablePanel(juce::Component& content)
-: mTitleLabel("Title", juce::String::fromUTF8("\xf0\x9f\x94\x8c ") + juce::translate("Plugins")) // 🔌
-, mCloseButton(ScalableImage::fromSvg(AnlIconsData::Cancel_svg, AnlIconsData::Cancel_svgSize))
-, mSettingsButton(ScalableImage::fromSvg(AnlIconsData::Settings_svg, AnlIconsData::Settings_svgSize))
-, mContent(content)
-{
-    mCloseButton.onClick = []()
-    {
-        if(auto* window = Instance::get().getWindow())
-        {
-            window->getInterface().hidePluginListTablePanel();
-        }
-    };
-    mSettingsButton.onClick = []()
-    {
-        if(auto* window = Instance::get().getWindow())
-        {
-            window->getInterface().showPluginSearchPathPanel();
-        }
-    };
-    mCloseButton.setPadding(3);
-    mSettingsButton.setPadding(3);
-    mTitleLabel.setJustificationType(juce::Justification::centred);
-    addAndMakeVisible(mTitleLabel);
-    addAndMakeVisible(mCloseButton);
-    addAndMakeVisible(mSettingsButton);
-    addAndMakeVisible(mTopSeparator);
-    addAndMakeVisible(mLeftSeparator);
-    addAndMakeVisible(mContent);
-}
-
-void Application::Interface::PluginListTablePanel::paint(juce::Graphics& g)
-{
-    g.fillAll(findColour(juce::ResizableWindow::backgroundColourId));
-}
-
-void Application::Interface::PluginListTablePanel::resized()
-{
-    auto bounds = getLocalBounds();
-    mLeftSeparator.setBounds(bounds.removeFromLeft(1));
-    auto top = bounds.removeFromTop(24);
-    mCloseButton.setBounds(top.removeFromLeft(24).reduced(1));
-    mSettingsButton.setBounds(top.removeFromRight(24).reduced(1));
-    mTitleLabel.setBounds(top);
-    mTopSeparator.setBounds(bounds.removeFromTop(1));
-    mContent.setBounds(bounds);
-}
-
-Application::Interface::NeuralyzerPanel::NeuralyzerPanel(juce::Component& content)
-: mTitleLabel("Title", juce::String::fromUTF8("\xf0\x9f\xa4\x96 ") + juce::translate("Agent (Beta)")) // 🤖
-, mCloseButton(ScalableImage::fromSvg(AnlIconsData::Cancel_svg, AnlIconsData::Cancel_svgSize))
-, mSettingsButton(ScalableImage::fromSvg(AnlIconsData::Settings_svg, AnlIconsData::Settings_svgSize))
-, mContent(content)
-{
-    mCloseButton.onClick = []()
-    {
-        if(auto* window = Instance::get().getWindow())
-        {
-            window->getInterface().hideNeuralyzerPanel();
-        }
-    };
-    mSettingsButton.onClick = []()
-    {
-        if(auto* window = Instance::get().getWindow())
-        {
-            window->getInterface().showNeuralyzerSettingsPanel();
-        }
-    };
-    mTitleLabel.setJustificationType(juce::Justification::centred);
-    addAndMakeVisible(mTitleLabel);
-    addAndMakeVisible(mCloseButton);
-    addAndMakeVisible(mSettingsButton);
-    addAndMakeVisible(mTopSeparator);
-    addAndMakeVisible(mLeftSeparator);
-    addAndMakeVisible(mContent);
-}
-
-void Application::Interface::NeuralyzerPanel::resized()
-{
-    auto bounds = getLocalBounds();
-    mLeftSeparator.setBounds(bounds.removeFromLeft(1));
-    auto top = bounds.removeFromTop(24);
-    mCloseButton.setBounds(top.removeFromLeft(24).reduced(4));
-    mSettingsButton.setBounds(top.removeFromRight(24).reduced(4));
-    mTitleLabel.setBounds(top);
-    mTopSeparator.setBounds(bounds.removeFromTop(1));
-    mContent.setBounds(bounds);
-}
-
-void Application::Interface::NeuralyzerPanel::paint(juce::Graphics& g)
-{
-    g.fillAll(findColour(juce::ResizableWindow::backgroundColourId));
-}
-
 Application::Interface::RightBorder::RightBorder()
 : pluginListButton(ScalableImage::fromSvg(AnlIconsData::Plugin_svg, AnlIconsData::Plugin_svgSize))
 , neuralyzerButton(ScalableImage::fromSvg(AnlIconsData::Neuralyzer_svg, AnlIconsData::Neuralyzer_svgSize))
@@ -192,8 +98,41 @@ void Application::Interface::RightBorder::applicationCommandListChanged()
 Application::Interface::DocumentContainer::DocumentContainer()
 : mDocumentSection(Instance::get().getDocumentDirector(), Instance::get().getApplicationCommandManager(), Instance::get().getTrackPresetListAccessor())
 , mPluginListTable(Instance::get().getPluginListAccessor(), Instance::get().getPluginListScanner(), Instance::get().getApplicationCommandManager())
+, mPluginListTablePanel(juce::translate("Plugins"), juce::String::fromUTF8("\xf0\x9f\x94\x8c ") + juce::translate("Plugins"), mPluginListTable) // 🔌
 , mNeuralyzerChat(Instance::get().getNeuralyzerAgent())
+, mNeuralyzerChatPanel(juce::translate("Agent (Beta)"), juce::String::fromUTF8("\xf0\x9f\xa4\x96 ") + juce::translate("Agent (Beta)"), mNeuralyzerChat) // 🤖
 {
+    mPluginListTablePanel.onStateChanged = [](DetachablePanel::State state)
+    {
+        Instance::get().getApplicationAccessor().setAttr<AttrType::pluginListPanelState>(state, NotificationType::synchronous);
+    };
+    mPluginListTablePanel.onWindowStateChanged = [](juce::String const& state)
+    {
+        Instance::get().getApplicationAccessor().setAttr<AttrType::pluginListWindowState>(state, NotificationType::synchronous);
+    };
+    mPluginListTablePanel.settingsButton.onClick = []()
+    {
+        if(auto* window = Instance::get().getWindow())
+        {
+            window->getInterface().showPluginSearchPathPanel();
+        }
+    };
+    mNeuralyzerChatPanel.onStateChanged = [](DetachablePanel::State state)
+    {
+        Instance::get().getApplicationAccessor().setAttr<AttrType::neuralyzerPanelState>(state, NotificationType::synchronous);
+    };
+    mNeuralyzerChatPanel.onWindowStateChanged = [](juce::String const& state)
+    {
+        Instance::get().getApplicationAccessor().setAttr<AttrType::neuralyzerWindowState>(state, NotificationType::synchronous);
+    };
+    mNeuralyzerChatPanel.settingsButton.onClick = []()
+    {
+        if(auto* window = Instance::get().getWindow())
+        {
+            window->getInterface().showNeuralyzerSettingsPanel();
+        }
+    };
+
     mPluginListTable.setMultipleSelectionEnabled(true);
     mPluginListTable.onAddPlugins = [this](std::vector<Plugin::Key> keys)
     {
@@ -207,15 +146,29 @@ Application::Interface::DocumentContainer::DocumentContainer()
     mCreditsLabel.setBorderSize({});
     mCreditsLabel.setInterceptsMouseClicks(false, false);
 
-    addAndMakeVisible(mDocumentSection);
+    mPanelContainer.onWindowCreated = [](juce::Component& window)
+    {
+        // The shortcuts of the application remain available while the window of a detached panel is focused
+        window.addKeyListener(Instance::get().getApplicationCommandManager().getKeyMappings());
+    };
+    mPanelContainer.setContent(&mDocumentSection, {std::ref(mNeuralyzerChatPanel), std::ref(mPluginListTablePanel)});
+    addAndMakeVisible(mPanelContainer);
     addChildComponent(mLoaderDecorator);
-    addAndMakeVisible(mPluginListTablePanel);
-    addAndMakeVisible(mNeuralyzerChatPanel);
     addAndMakeVisible(mRightBorder);
     addAndMakeVisible(mRightSeparator);
     addAndMakeVisible(mToolTipSeparator);
     addAndMakeVisible(mToolTipDisplay);
     addAndMakeVisible(mCreditsLabel);
+
+    // The loader remains centred over the document while the panels are shown or hidden
+    mComponentListener.onComponentResized = [this](juce::Component& component)
+    {
+        auto bounds = getLocalArea(&component, component.getLocalBounds());
+        Document::Section::getMainSectionBorderSize().subtractFrom(bounds);
+        bounds.reduce(4, 4);
+        mLoaderDecorator.setBounds(bounds.withSizeKeepingCentre(std::min(800, bounds.getWidth()), std::min(600, bounds.getHeight())));
+    };
+    mComponentListener.attachTo(mDocumentSection);
 
     auto const showHideLoader = [this]()
     {
@@ -258,11 +211,70 @@ Application::Interface::DocumentContainer::DocumentContainer()
         showHideLoader();
     };
 
+    mApplicationListener.onAttrChanged = [=, this]([[maybe_unused]] Accessor const& acsr, AttrType attribute)
+    {
+        switch(attribute)
+        {
+            case AttrType::pluginListPanelState:
+            {
+                auto const state = acsr.getAttr<AttrType::pluginListPanelState>();
+                auto const isVisible = state == DetachablePanel::State::visibleAttached || state == DetachablePanel::State::visibleDetached;
+                mRightBorder.pluginListButton.setToggleState(isVisible, juce::NotificationType::dontSendNotification);
+                mPluginListTablePanel.setState(state);
+            }
+            break;
+            case AttrType::pluginListWindowState:
+            {
+                mPluginListTablePanel.setWindowState(acsr.getAttr<AttrType::pluginListWindowState>());
+            }
+            break;
+            case AttrType::neuralyzerPanelState:
+            {
+                auto const state = acsr.getAttr<AttrType::neuralyzerPanelState>();
+                auto const isVisible = state == DetachablePanel::State::visibleAttached || state == DetachablePanel::State::visibleDetached;
+                mRightBorder.neuralyzerButton.setToggleState(isVisible, juce::NotificationType::dontSendNotification);
+                mNeuralyzerChatPanel.setState(state);
+            }
+            break;
+            case AttrType::neuralyzerWindowState:
+            {
+                mNeuralyzerChatPanel.setWindowState(acsr.getAttr<AttrType::neuralyzerWindowState>());
+            }
+            break;
+            case AttrType::desktopGlobalScaleFactor:
+            case AttrType::windowState:
+            case AttrType::recentlyOpenedFilesList:
+            case AttrType::currentDocumentFile:
+            case AttrType::defaultTemplateFile:
+            case AttrType::quickExportDirectory:
+            case AttrType::currentTranslationFile:
+            case AttrType::colourMode:
+            case AttrType::showInfoBubble:
+            case AttrType::exportOptions:
+            case AttrType::adaptationToSampleRate:
+            case AttrType::silentFileManagement:
+            case AttrType::routingMatrix:
+            case AttrType::autoUpdate:
+            case AttrType::lastVersion:
+            case AttrType::includePreReleases:
+            case AttrType::timeZoomAnchorOnPlayhead:
+            case AttrType::globalGraphicPreset:
+            case AttrType::ignoreTimeSelectionDuringQuickExport:
+            case AttrType::preserveFullDurationWhenEditing:
+            case AttrType::showTooltipBubble:
+            case AttrType::pitchNotation:
+            case AttrType::playbackToggleMode:
+                break;
+        }
+    };
+
     Instance::get().getDocumentAccessor().addListener(mDocumentListener, NotificationType::synchronous);
+    Instance::get().getApplicationAccessor().addListener(mApplicationListener, NotificationType::synchronous);
 }
 
 Application::Interface::DocumentContainer::~DocumentContainer()
 {
+    Instance::get().getApplicationAccessor().removeListener(mApplicationListener);
     Instance::get().getDocumentAccessor().removeListener(mDocumentListener);
 }
 
@@ -273,29 +285,9 @@ void Application::Interface::DocumentContainer::resized()
     mCreditsLabel.setBounds(bottomBounds.removeFromRight(juce::GlyphArrangement::getStringWidthInt(mCreditsLabel.getFont(), mCreditsLabel.getText()) + 2));
     mToolTipDisplay.setBounds(bottomBounds);
     mToolTipSeparator.setBounds(bounds.removeFromBottom(1));
-    auto& animator = juce::Desktop::getInstance().getAnimator();
-    animator.cancelAnimation(&mPluginListTablePanel, false);
-    animator.cancelAnimation(&mNeuralyzerChatPanel, false);
-    animator.cancelAnimation(&mDocumentSection, false);
     mRightBorder.setBounds(bounds.removeFromRight(rightBorderWidth));
     mRightSeparator.setBounds(bounds.removeFromRight(rightSeparatorWidth));
-    auto const setRightPanelBounds = [&](juce::Component& component, bool visible)
-    {
-        if(visible)
-        {
-            component.setBounds(bounds.removeFromRight(rightPanelsWidth).withWidth(rightPanelsWidth));
-        }
-        else
-        {
-            component.setBounds(bounds.withX(bounds.getWidth()).withWidth(rightPanelsWidth));
-        }
-    };
-    setRightPanelBounds(mNeuralyzerChatPanel, mNeuralyzerChatVisible);
-    setRightPanelBounds(mPluginListTablePanel, mPluginListTableVisible);
-    mDocumentSection.setBounds(bounds);
-    Document::Section::getMainSectionBorderSize().subtractFrom(bounds);
-    bounds.reduce(4, 4);
-    mLoaderDecorator.setBounds(bounds.withSizeKeepingCentre(std::min(800, bounds.getWidth()), std::min(600, bounds.getHeight())));
+    mPanelContainer.setBounds(bounds);
 }
 
 Document::Section const& Application::Interface::DocumentContainer::getDocumentSection() const
@@ -308,88 +300,14 @@ PluginList::Table& Application::Interface::DocumentContainer::getPluginListTable
     return mPluginListTable;
 }
 
-void Application::Interface::DocumentContainer::setRightPanelsVisible(bool const pluginListTableVisible, bool const neuralyzerPanelVisible)
+DetachablePanel& Application::Interface::DocumentContainer::getPluginListTablePanel()
 {
-    auto& animator = juce::Desktop::getInstance().getAnimator();
-    auto bounds = getLocalBounds().withTrimmedBottom(23).withTrimmedRight(rightBorderWidth + rightSeparatorWidth);
-    auto const right = bounds.getRight();
-    auto const setPanelBounds = [&](juce::Component& component, bool visible, bool& previousState)
-    {
-        auto const panelBounds = [&]()
-        {
-            if(visible)
-            {
-                return bounds.removeFromRight(rightPanelsWidth).withWidth(rightPanelsWidth);
-            }
-            else
-            {
-                return bounds.withX(right).withWidth(rightPanelsWidth);
-            }
-        }();
-        animator.animateComponent(&component, panelBounds, 1.0f, HideablePanelManager::fadeTime, true, 1.0, 1.0);
-        previousState = visible;
-    };
-    setPanelBounds(mNeuralyzerChatPanel, neuralyzerPanelVisible, mNeuralyzerChatVisible);
-    setPanelBounds(mPluginListTablePanel, pluginListTableVisible, mPluginListTableVisible);
-    animator.animateComponent(&mDocumentSection, bounds, 1.0f, HideablePanelManager::fadeTime, false, 1.0, 1.0);
+    return mPluginListTablePanel;
 }
 
-void Application::Interface::DocumentContainer::showPluginListTablePanel()
+DetachablePanel& Application::Interface::DocumentContainer::getNeuralyzerPanel()
 {
-    mRightBorder.pluginListButton.setToggleState(true, juce::NotificationType::dontSendNotification);
-    setRightPanelsVisible(true, mNeuralyzerChatVisible);
-}
-
-void Application::Interface::DocumentContainer::hidePluginListTablePanel()
-{
-    mRightBorder.pluginListButton.setToggleState(false, juce::NotificationType::dontSendNotification);
-    setRightPanelsVisible(false, mNeuralyzerChatVisible);
-}
-
-void Application::Interface::DocumentContainer::togglePluginListTablePanel()
-{
-    if(mPluginListTableVisible)
-    {
-        hidePluginListTablePanel();
-    }
-    else
-    {
-        showPluginListTablePanel();
-    }
-}
-
-bool Application::Interface::DocumentContainer::isPluginListTablePanelVisible() const
-{
-    return mPluginListTableVisible;
-}
-
-void Application::Interface::DocumentContainer::showNeuralyzerPanel()
-{
-    mRightBorder.neuralyzerButton.setToggleState(true, juce::NotificationType::dontSendNotification);
-    setRightPanelsVisible(mPluginListTableVisible, true);
-}
-
-void Application::Interface::DocumentContainer::hideNeuralyzerPanel()
-{
-    mRightBorder.neuralyzerButton.setToggleState(false, juce::NotificationType::dontSendNotification);
-    setRightPanelsVisible(mPluginListTableVisible, false);
-}
-
-void Application::Interface::DocumentContainer::toggleNeuralyzerPanel()
-{
-    if(mNeuralyzerChatVisible)
-    {
-        hideNeuralyzerPanel();
-    }
-    else
-    {
-        showNeuralyzerPanel();
-    }
-}
-
-bool Application::Interface::DocumentContainer::isNeuralyzerPanelVisible() const
-{
-    return mNeuralyzerChatVisible;
+    return mNeuralyzerChatPanel;
 }
 
 Application::Interface::Interface()
@@ -526,42 +444,32 @@ void Application::Interface::showKeyMappingsPanel()
 
 void Application::Interface::showPluginListTablePanel()
 {
-    mDocumentContainer.showPluginListTablePanel();
+    mDocumentContainer.getPluginListTablePanel().show();
 }
 
 void Application::Interface::hidePluginListTablePanel()
 {
-    mDocumentContainer.hidePluginListTablePanel();
+    mDocumentContainer.getPluginListTablePanel().hide();
 }
 
 void Application::Interface::togglePluginListTablePanel()
 {
-    mDocumentContainer.togglePluginListTablePanel();
-}
-
-bool Application::Interface::isPluginListTablePanelVisible() const
-{
-    return mDocumentContainer.isPluginListTablePanelVisible();
+    mDocumentContainer.getPluginListTablePanel().toggle();
 }
 
 void Application::Interface::showNeuralyzerPanel()
 {
-    mDocumentContainer.showNeuralyzerPanel();
+    mDocumentContainer.getNeuralyzerPanel().show();
 }
 
 void Application::Interface::hideNeuralyzerPanel()
 {
-    mDocumentContainer.hideNeuralyzerPanel();
+    mDocumentContainer.getNeuralyzerPanel().hide();
 }
 
 void Application::Interface::toggleNeuralyzerPanel()
 {
-    mDocumentContainer.toggleNeuralyzerPanel();
-}
-
-bool Application::Interface::isNeuralyzerPanelVisible() const
-{
-    return mDocumentContainer.isNeuralyzerPanelVisible();
+    mDocumentContainer.getNeuralyzerPanel().toggle();
 }
 
 juce::Component const* Application::Interface::getPlot(juce::String const& identifier) const

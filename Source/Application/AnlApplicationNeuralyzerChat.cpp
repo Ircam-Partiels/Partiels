@@ -657,7 +657,7 @@ void Application::Neuralyzer::Chat::updated()
         auto const message = juce::translate("The agent is disabled. Restart the application to relaunch it.");
         mStatusLabel.setText(message, juce::dontSendNotification);
         mQueryEditor.setTextToShowWhenEmpty(message, findColour(juce::TextEditor::ColourIds::textColourId).withAlpha(0.5f));
-        // The whole component is disabled: the settings button is handled by the NeuralyzerPanel and remains accessible.
+        // The whole component is disabled: the settings button is handled by the DetachablePanel and remains accessible.
         setEnabled(false);
     }
     else if(!isConfigured())

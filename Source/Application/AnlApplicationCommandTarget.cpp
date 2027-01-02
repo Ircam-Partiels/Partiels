@@ -19,6 +19,8 @@ Application::CommandTarget::CommandTarget()
             case AttrType::quickExportDirectory:
             case AttrType::currentTranslationFile:
             case AttrType::silentFileManagement:
+            case AttrType::pluginListPanelState:
+            case AttrType::neuralyzerPanelState:
             {
                 Instance::get().getApplicationCommandManager().commandStatusChanged();
             }
@@ -318,8 +320,8 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         }
         case CommandIDs::editNewTrack:
         {
-            auto const* window = Instance::get().getWindow();
-            auto const hidePanel = window != nullptr && window->getInterface().isPluginListTablePanelVisible();
+            auto const panelState = Instance::get().getApplicationAccessor().getAttr<AttrType::pluginListPanelState>();
+            auto const hidePanel = panelState == DetachablePanel::State::visibleAttached || panelState == DetachablePanel::State::visibleDetached;
             result.setInfo(hidePanel ? juce::translate("Hide New Track Panel") : juce::translate("Show New Track Panel"), juce::translate("Shows or hides the list of plugins to add a new track"), "Edit", 0);
             result.defaultKeypresses.add(juce::KeyPress('t', juce::ModifierKeys::commandModifier, 0));
             result.setActive(!documentAcsr.getAttr<Document::AttrType::reader>().empty());
@@ -790,8 +792,8 @@ void Application::CommandTarget::getCommandInfo(juce::CommandID const commandID,
         }
         case CommandIDs::viewShowNeuralyzerPanel:
         {
-            auto* window = Instance::get().getWindow();
-            auto const isVisible = window != nullptr && window->getInterface().isNeuralyzerPanelVisible();
+            auto const panelState = Instance::get().getApplicationAccessor().getAttr<AttrType::neuralyzerPanelState>();
+            auto const isVisible = panelState == DetachablePanel::State::visibleAttached || panelState == DetachablePanel::State::visibleDetached;
             result.setInfo(isVisible ? juce::translate("Hide Agent Panel") : juce::translate("Show Agent Panel"),
                            juce::translate("Shows or hides the agent panel"), "View", 0);
             result.defaultKeypresses.add(juce::KeyPress('l', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0));
